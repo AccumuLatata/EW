@@ -38,7 +38,7 @@ public static class Triangle
             family = PatternFamily.ExpandingTriangle;
         else if (flatAC != flatBD && converges)
             family = PatternFamily.BarrierTriangle;
-        else if ((flatAC && flatBD) || (converges && !cPassesA && !dPassesB && !ePassesC))
+        else if (converges && !cPassesA && !dPassesB && !ePassesC)
             family = PatternFamily.ContractingTriangle;
 
         if (family is null)

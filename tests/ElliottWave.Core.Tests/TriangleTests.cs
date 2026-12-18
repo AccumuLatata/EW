@@ -45,6 +45,27 @@ public class TriangleTests
             (30, 140, SwingKind.High),
             (32, 116, SwingKind.Low),
             (40, 150, SwingKind.High))));
+        Assert.Null(Triangle.Classify(WaveDirection.Bullish, Six(
+            (0, 100, SwingKind.Low),
+            (1, 120, SwingKind.High),
+            (2, 100, SwingKind.Low),
+            (3, 124, SwingKind.High),
+            (4, 104, SwingKind.Low),
+            (5, 110, SwingKind.High))));
+        Assert.Null(Triangle.Classify(WaveDirection.Bullish, Six(
+            (0, 100, SwingKind.Low),
+            (1, 120, SwingKind.High),
+            (2, 100, SwingKind.Low),
+            (3, 124, SwingKind.High),
+            (4, 96, SwingKind.Low),
+            (5, 110, SwingKind.High))));
+        Assert.Null(Triangle.Classify(WaveDirection.Bullish, Six(
+            (0, 100, SwingKind.Low),
+            (1, 120, SwingKind.High),
+            (2, 100, SwingKind.Low),
+            (3, 120, SwingKind.High),
+            (4, 100, SwingKind.Low),
+            (5, 110, SwingKind.High))));
     }
 
     [Fact]
@@ -140,6 +161,26 @@ public class TriangleTests
         ChartScene scene = SceneBuilder.Build(count, SceneOptions.LabelsOnly);
         Assert.Contains(scene.Labels, label => label.Text == "(W)");
         Assert.Contains(scene.Labels, label => label.Text == "(Y)");
+
+        (int Bar, double Price, SwingKind Kind)[] withTriangle =
+        [
+            (0, 100, SwingKind.Low),
+            (1, 150, SwingKind.High),
+            (2, 120, SwingKind.Low),
+            (3, 170, SwingKind.High),
+            (4, 90, SwingKind.Low),
+            (14, 140, SwingKind.High),
+            (24, 100, SwingKind.Low),
+            (34, 120, SwingKind.High),
+            (36, 116, SwingKind.Low),
+            (44, 118, SwingKind.High),
+        ];
+        Pattern? joined = TriangleScanner.Find(Swings(withTriangle), 5, CorrectiveScanner.Find(Bars(withTriangle), Swings(withTriangle), 5))
+            .FirstOrDefault(pattern => pattern.Family == PatternFamily.DoubleThree && pattern.End.Price == 118);
+        Assert.NotNull(joined);
+        ChartScene channels = SceneBuilder.Build(joined, new SceneOptions(false, true, false));
+        Assert.Contains(channels.Lines, line => line.Label == "A-C");
+        Assert.Contains(channels.Lines, line => line.Label == "B-D");
     }
 
     [Fact]
@@ -166,6 +207,25 @@ public class TriangleTests
 
         Assert.NotNull(count);
         Assert.Equal(3, count.Children.Count);
+
+        (int Bar, double Price, SwingKind Kind)[] returned =
+        [
+            (0, 100, SwingKind.Low),
+            (1, 160, SwingKind.High),
+            (2, 120, SwingKind.Low),
+            (3, 180, SwingKind.High),
+            (4, 150, SwingKind.Low),
+            (5, 200, SwingKind.High),
+            (6, 170, SwingKind.Low),
+            (7, 210, SwingKind.High),
+            (8, 160, SwingKind.Low),
+            (9, 175, SwingKind.High),
+            (10, 165, SwingKind.Low),
+            (11, 170, SwingKind.High),
+        ];
+        Assert.Contains(
+            TriangleScanner.Find(Swings(returned), 5, CorrectiveScanner.Find(Bars(returned), Swings(returned), 5)),
+            pattern => pattern.Family == PatternFamily.TripleThree && pattern.End.Price == 170);
     }
 
     [Fact]

@@ -94,12 +94,9 @@ public static class TriangleScanner
         {
             foreach (Pattern y in After(byOrigin, w, maxSwingStep))
             {
-                if (!Sideways(w, y) || DirectionalZigzags(w, y))
-                    continue;
-                if (!PatternPositions.CombinationAllows([w, y], finalX: null))
-                    continue;
+                if (Sideways(w, y) && !DirectionalZigzags(w, y) && PatternPositions.CombinationAllows([w, y], finalX: null))
+                    found.Add(Join(PatternFamily.DoubleThree, [w, y], "Sideways W-X-Y."));
 
-                found.Add(Join(PatternFamily.DoubleThree, [w, y], "Sideways W-X-Y."));
                 foreach (Pattern z in After(byOrigin, y, maxSwingStep))
                 {
                     if (!Sideways(w, z) || !PatternPositions.CombinationAllows([w, y, z], finalX: null))
@@ -172,5 +169,5 @@ public static class TriangleScanner
             or PatternFamily.ExpandedFlat
             or PatternFamily.RunningFlat
             ? CorrectiveScorer.Score(pattern.Family, pattern.Direction, pattern.Pivots)
-            : new CorrectiveScorer.Scored(0, 0, [], []);
+            : new CorrectiveScorer.Scored(0, 0, [], pattern.Channels);
 }
