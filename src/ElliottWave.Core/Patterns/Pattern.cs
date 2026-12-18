@@ -3,6 +3,12 @@ namespace ElliottWave;
 public enum PatternFamily
 {
     Impulse,
+    Zigzag,
+    DoubleZigzag,
+    TripleZigzag,
+    RegularFlat,
+    ExpandedFlat,
+    RunningFlat,
 }
 
 public enum PatternPhase
@@ -17,8 +23,7 @@ public enum PivotStatus
 }
 
 /// <summary>
-/// One Elliott pattern. PR-02 carries a completed impulse with no children.
-/// Later pull requests add families and nested children on this same type.
+/// One Elliott pattern. PR-03 carries a completed impulse, zigzag, double or triple zigzag, or flat, with no children.
 /// </summary>
 public sealed record Pattern(
     PatternFamily Family,
@@ -47,7 +52,7 @@ public sealed record Pattern(
 
     public bool SamePivots(Pattern other)
     {
-        if (Pivots.Count != other.Pivots.Count || Direction != other.Direction)
+        if (Pivots.Count != other.Pivots.Count || Direction != other.Direction || Family != other.Family)
             return false;
 
         for (int i = 0; i < Pivots.Count; i++)

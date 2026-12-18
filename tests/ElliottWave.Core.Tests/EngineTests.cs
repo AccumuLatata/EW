@@ -405,7 +405,8 @@ public class CatalogImpulseTests
         Assert.Equal(PatternFamily.Impulse, count.Family);
         Assert.Empty(count.Children);
         Assert.Equal(PatternPhase.Complete, count.Phase);
-        Assert.Equal(count.Score, count.NormalizedScore);
+        Assert.InRange(count.NormalizedScore, 0, 100);
+        Assert.Equal(100 * count.Score / 130, count.NormalizedScore, precision: 1);
     }
 
     [Fact]
@@ -556,4 +557,264 @@ public class CatalogImpulseTests
         raw.Select(pivot => Bar.Point(pivot.Bar, pivot.Price)).ToArray();
 
     private static Swing[] Six(params (int Bar, double Price, SwingKind Kind)[] pivots) => Swings(pivots);
+}
+
+public class CatalogCorrectiveTests
+{
+    [Fact]
+    public void Zigzag_b_beyond_the_origin_is_invalid()
+    {
+        Assert.Contains(Corrective.Monowaves(WaveDirection.Bullish, Four(
+            (0, 100, SwingKind.Low),
+            (1, 140, SwingKind.High),
+            (2, 100, SwingKind.Low),
+            (3, 160, SwingKind.High))), pattern => pattern.Family == PatternFamily.Zigzag);
+
+        Assert.DoesNotContain(Corrective.Monowaves(WaveDirection.Bullish, Four(
+            (0, 100, SwingKind.Low),
+            (1, 140, SwingKind.High),
+            (2, 99, SwingKind.Low),
+            (3, 160, SwingKind.High))), pattern => pattern.Family == PatternFamily.Zigzag);
+
+        Assert.Contains(Corrective.Monowaves(WaveDirection.Bearish, Four(
+            (0, 160, SwingKind.High),
+            (1, 120, SwingKind.Low),
+            (2, 160, SwingKind.High),
+            (3, 100, SwingKind.Low))), pattern => pattern.Family == PatternFamily.Zigzag);
+        Assert.DoesNotContain(Corrective.Monowaves(WaveDirection.Bearish, Four(
+            (0, 160, SwingKind.High),
+            (1, 120, SwingKind.Low),
+            (2, 161, SwingKind.High),
+            (3, 100, SwingKind.Low))), pattern => pattern.Family == PatternFamily.Zigzag);
+    }
+
+    [Fact]
+    public void Zigzag_c_beyond_a_scores_higher()
+    {
+        Pattern beyond = Only(PatternFamily.Zigzag, 100, 150, 120, 170);
+        Pattern shortC = Only(PatternFamily.Zigzag, 100, 150, 120, 140);
+
+        Assert.True(beyond.NormalizedScore > shortC.NormalizedScore);
+    }
+
+    [Fact]
+    public void Double_zigzag_is_wxy()
+    {
+        Pattern? count = CorrectiveScanner.Find(Bars(Chain()), Swings(Chain()), 5)
+            .FirstOrDefault(pattern => pattern.Family == PatternFamily.DoubleZigzag && pattern.End.Price == 160);
+
+        Assert.NotNull(count);
+        Swing[] shifted = Swings(Chain()).Select(swing => swing with { Sequence = swing.Sequence + 100 }).ToArray();
+        Assert.Contains(
+            CorrectiveScanner.Find(Bars(Chain()), shifted, 5),
+            pattern => pattern.Family == PatternFamily.DoubleZigzag && pattern.End.Price == 160);
+        ChartScene scene = SceneBuilder.Build(count, SceneOptions.LabelsOnly);
+        Assert.Contains(scene.Labels, label => label.Text == "(W)");
+        Assert.Contains(scene.Labels, label => label.Text == "(X)");
+        Assert.Contains(scene.Labels, label => label.Text == "(Y)");
+    }
+
+    [Fact]
+    public void Triple_zigzag_is_wxyxz()
+    {
+        Pattern? count = CorrectiveScanner.Find(Bars(Chain(true)), Swings(Chain(true)), 5)
+            .FirstOrDefault(pattern => pattern.Family == PatternFamily.TripleZigzag && pattern.End.Price == 180);
+
+        Assert.NotNull(count);
+        ChartScene scene = SceneBuilder.Build(count, SceneOptions.LabelsOnly);
+        Assert.Equal(2, scene.Labels.Count(label => label.Text == "(X)"));
+        Assert.Contains(scene.Labels, label => label.Text == "(Z)");
+    }
+
+    [Fact]
+    public void Zigzag_x_holds_the_origin_of_w()
+    {
+        (int Bar, double Price, SwingKind Kind)[] touch = Chain();
+        touch[4] = (4, 100, SwingKind.Low);
+        Assert.Contains(
+            CorrectiveScanner.Find(Bars(touch), Swings(touch), 5),
+            pattern => pattern.Direction == WaveDirection.Bullish && pattern.Family == PatternFamily.DoubleZigzag);
+
+        (int Bar, double Price, SwingKind Kind)[] broken = Chain();
+        broken[4] = (4, 99, SwingKind.Low);
+
+        Assert.DoesNotContain(
+            CorrectiveScanner.Find(Bars(broken), Swings(broken), 5),
+            pattern => pattern.Direction == WaveDirection.Bullish
+                && pattern.Family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag);
+    }
+
+    [Fact]
+    public void Flat_b_retraces_at_least_90_percent()
+    {
+        IReadOnlyList<Pattern> shallow = Shapes(100, 200, 111, 210);
+        Assert.Contains(shallow, pattern => pattern.Family == PatternFamily.Zigzag);
+        Assert.DoesNotContain(shallow, pattern => pattern.Family != PatternFamily.Zigzag);
+
+        IReadOnlyList<Pattern> both = Shapes(100, 200, 110, 210);
+        CountSet ranked = PatternRank.Choose(both);
+        Assert.NotNull(ranked.Primary);
+        Assert.NotNull(ranked.Alternate);
+        Assert.NotEqual(ranked.Primary.Family, ranked.Alternate!.Family);
+    }
+
+    [Fact]
+    public void Regular_flat_shape()
+    {
+        Pattern flat = Shapes(100, 200, 110, 190).Single(pattern => pattern.Family == PatternFamily.RegularFlat);
+
+        Assert.Equal("regular flat", Family(flat));
+        Assert.Contains(Shapes(100, 200, 110, 190), pattern => pattern.Family == PatternFamily.Zigzag);
+    }
+
+    [Fact]
+    public void Expanded_flat_shape()
+    {
+        Assert.Equal(PatternFamily.ExpandedFlat, Shapes(100, 200, 90, 200).Single(pattern => pattern.Family != PatternFamily.Zigzag).Family);
+        Assert.Equal(PatternFamily.ExpandedFlat, Shapes(100, 200, 90, 220).Single().Family);
+        Assert.DoesNotContain(Shapes(100, 200, 90, 220), pattern => pattern.Family == PatternFamily.Zigzag);
+    }
+
+    [Fact]
+    public void Running_flat_shape()
+    {
+        Assert.Equal(PatternFamily.RunningFlat, Shapes(100, 200, 90, 199).Single().Family);
+        Assert.DoesNotContain(Shapes(100, 200, 90, 200), pattern => pattern.Family == PatternFamily.RunningFlat);
+    }
+
+    [Fact]
+    public void Zigzag_channel_is_evidence()
+    {
+        Pattern zigzag = Only(PatternFamily.Zigzag, 100, 150, 125, 175);
+
+        Assert.NotEmpty(zigzag.Channels);
+        Assert.Contains(zigzag.Channels, channel => channel.Name == "Corrective channel");
+    }
+
+    [Fact]
+    public void Zigzag_c_fib_is_evidence()
+    {
+        Pattern zigzag = Only(PatternFamily.Zigzag, 100, 150, 125, 175);
+
+        Assert.Contains(zigzag.Fibs, fib => fib.Name == "C of A" && fib.ExpectedRatio == 0.618);
+        Assert.Contains(zigzag.Fibs, fib => fib.Name == "C of A" && fib.ExpectedRatio == 1);
+        Assert.Contains(zigzag.Fibs, fib => fib.Name == "C of A" && fib.ExpectedRatio == 1.618);
+    }
+
+    [Fact]
+    public void Flat_c_fib_is_evidence()
+    {
+        Pattern flat = Shapes(100, 200, 110, 210).Single(pattern => pattern.Family == PatternFamily.RegularFlat);
+
+        Assert.Contains(flat.Fibs, fib => fib.Name == "C of A" && fib.ExpectedRatio == 1);
+        Assert.Contains(flat.Fibs, fib => fib.Name == "C of A" && fib.ExpectedRatio == 1.618);
+        Assert.DoesNotContain(flat.Fibs, fib => fib.ExpectedRatio == 0.618);
+    }
+
+    [Fact]
+    public void Impulse_pivots_stay_when_no_corrective_ends_later()
+    {
+        (int Bar, double Price, SwingKind Kind)[] clean =
+        [
+            (0, 100, SwingKind.Low),
+            (1, 120, SwingKind.High),
+            (2, 110, SwingKind.Low),
+            (3, 160, SwingKind.High),
+            (4, 145, SwingKind.Low),
+            (5, 175, SwingKind.High),
+        ];
+        Bar[] bars = Bars(clean);
+        Swing[] swings = Swings(clean);
+        Pattern impulse = ImpulseScanner.Select(bars, swings).Primary!;
+        List<Pattern> correctives = CorrectiveScanner.Find(bars, swings, 5);
+
+        Assert.Equal([100d, 120d, 110d, 160d, 145d, 175d], impulse.Pivots.Select(pivot => pivot.Price).ToArray());
+        Assert.DoesNotContain(correctives, pattern => pattern.End.BarIndex > impulse.End.BarIndex);
+    }
+
+    [Fact]
+    public void Textbook_zigzag_outranks_a_weak_impulse_on_the_same_end()
+    {
+        (int Bar, double Price, SwingKind Kind)[] raw =
+        [
+            (0, 90, SwingKind.Low),
+            (1, 120, SwingKind.High),
+            (2, 100, SwingKind.Low),
+            (3, 150, SwingKind.High),
+            (4, 125, SwingKind.Low),
+            (5, 175, SwingKind.High),
+        ];
+        Bar[] bars = Bars(raw);
+        Swing[] swings = Swings(raw);
+        var found = ImpulseScanner.Find(bars, swings, 5);
+        found.AddRange(CorrectiveScanner.Find(bars, swings, 5));
+
+        Pattern? primary = PatternRank.Choose(found).Primary;
+
+        Assert.NotNull(primary);
+        Assert.Equal(PatternFamily.Zigzag, primary.Family);
+        Assert.Equal(5, primary.End.BarIndex);
+        ChartScene scene = SceneBuilder.Build(primary, new SceneOptions(false, false, true));
+        Assert.Contains(scene.Labels, label => label.Text == "(A)");
+        Assert.Contains(scene.Labels, label => label.Text == "(C)");
+        Assert.Contains("guideline score", scene.Reasoning, StringComparison.Ordinal);
+    }
+
+    private static string Family(Pattern pattern) =>
+        SceneBuilder.Describe(pattern).Split(',', 2)[0].Split(' ', 2)[1];
+
+    private static Pattern Only(PatternFamily family, double origin, double a, double b, double c) =>
+        Shapes(origin, a, b, c).Single(pattern => pattern.Family == family);
+
+    private static IReadOnlyList<Pattern> Shapes(double origin, double a, double b, double c) =>
+        Corrective.Monowaves(WaveDirection.Bullish, Four(
+            (0, origin, SwingKind.Low),
+            (1, a, SwingKind.High),
+            (2, b, SwingKind.Low),
+            (3, c, SwingKind.High)));
+
+    private static (int Bar, double Price, SwingKind Kind)[] Chain(bool triple = false)
+    {
+        var pivots = new List<(int, double, SwingKind)>
+        {
+            (0, 100, SwingKind.Low),
+            (1, 130, SwingKind.High),
+            (2, 110, SwingKind.Low),
+            (3, 140, SwingKind.High),
+            (4, 115, SwingKind.Low),
+            (5, 150, SwingKind.High),
+            (6, 130, SwingKind.Low),
+            (7, 160, SwingKind.High),
+        };
+        if (triple)
+        {
+            pivots.Add((8, 145, SwingKind.Low));
+            pivots.Add((9, 170, SwingKind.High));
+            pivots.Add((10, 155, SwingKind.Low));
+            pivots.Add((11, 180, SwingKind.High));
+        }
+
+        return pivots.ToArray();
+    }
+
+    private static Swing[] Four(params (int Bar, double Price, SwingKind Kind)[] pivots) =>
+        pivots.Select((pivot, index) => new Swing(
+            index,
+            pivot.Bar,
+            DateTime.UnixEpoch.AddMinutes(pivot.Bar),
+            pivot.Price,
+            pivot.Kind,
+            false)).ToArray();
+
+    private static Swing[] Swings(IReadOnlyList<(int Bar, double Price, SwingKind Kind)> raw) =>
+        raw.Select((pivot, index) => new Swing(
+            index,
+            pivot.Bar,
+            DateTime.UnixEpoch.AddMinutes(pivot.Bar),
+            pivot.Price,
+            pivot.Kind,
+            false)).ToArray();
+
+    private static Bar[] Bars(IReadOnlyList<(int Bar, double Price, SwingKind Kind)> raw) =>
+        raw.Select(pivot => Bar.Point(pivot.Bar, pivot.Price)).ToArray();
 }

@@ -20,10 +20,15 @@ public static class ImpulseScanner
             ? swings
             : swings.Skip(swings.Count - maxSwings).ToArray();
 
+        return Choose(Find(bars, window, maxSwingStep));
+    }
+
+    public static List<Pattern> Find(IReadOnlyList<Bar> bars, IReadOnlyList<Swing> swings, int maxSwingStep)
+    {
         var found = new List<Pattern>();
-        Collect(bars, window, WaveDirection.Bullish, maxSwingStep, found);
-        Collect(bars, window, WaveDirection.Bearish, maxSwingStep, found);
-        return Choose(found);
+        Collect(bars, swings, WaveDirection.Bullish, maxSwingStep, found);
+        Collect(bars, swings, WaveDirection.Bearish, maxSwingStep, found);
+        return found;
     }
 
     private static void Collect(
@@ -79,7 +84,7 @@ public static class ImpulseScanner
         }
     }
 
-    private static bool LegIsExtreme(
+    internal static bool LegIsExtreme(
         IReadOnlyList<Swing> swings,
         WaveDirection direction,
         int depth,
@@ -212,7 +217,7 @@ public static class ImpulseScanner
             pivots[5].IsDeveloping ? PivotStatus.Developing : PivotStatus.Confirmed,
             inspection.Truncated,
             scored.Score,
-            scored.Score,
+            NormalizeImpulse(scored.Score, inspection),
             inspection.InvalidationPrice,
             inspection.InvalidationRule,
             inspection.Rules,
@@ -229,6 +234,7 @@ public static class ImpulseScanner
             .OrderByDescending(count => count.End.BarIndex)
             .ThenByDescending(count => count.Score)
             .ThenBy(count => count.Origin.BarIndex)
+            .ThenBy(count => PatternRank.FamilyOrder(count.Family))
             .First();
 
         Pattern? alternate = found
@@ -236,9 +242,20 @@ public static class ImpulseScanner
             .OrderByDescending(count => count.End.BarIndex == primary.End.BarIndex)
             .ThenByDescending(count => count.Score)
             .ThenByDescending(count => count.End.BarIndex)
+            .ThenBy(count => PatternRank.FamilyOrder(count.Family))
             .FirstOrDefault();
 
         return new CountSet(primary, alternate);
+    }
+
+    private static double NormalizeImpulse(double rawScore, ImpulseInspection inspection)
+    {
+        const double Denominator = 130;
+        double penalty = inspection.Truncated ? 8 : 0;
+        if (inspection.Wave4Retrace > 0.50)
+            penalty += Math.Min(15, (inspection.Wave4Retrace - 0.50) * 40);
+        double earned = rawScore + penalty;
+        return Math.Clamp((100 * earned / Denominator) - penalty, 0, 100);
     }
 
     private static bool OriginHolds(IReadOnlyList<Bar> bars, WaveDirection direction, IReadOnlyList<Swing> pivots)
