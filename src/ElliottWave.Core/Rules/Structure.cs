@@ -76,8 +76,6 @@ public static class Structure
         if (start < 0 || end < start)
             return false;
 
-        double low = Math.Min(legStart.Price, legEnd.Price);
-        double high = Math.Max(legStart.Price, legEnd.Price);
         for (int i = 0; i < child.Pivots.Count; i++)
         {
             Swing pivot = child.Pivots[i];
@@ -88,11 +86,10 @@ public static class Structure
             bool beyondOrigin = parentDirection == WaveDirection.Bullish
                 ? PriceMath.Less(pivot.Price, parentOrigin)
                 : PriceMath.Greater(pivot.Price, parentOrigin);
-            bool outsideLeg = PriceMath.Less(pivot.Price, low) || PriceMath.Greater(pivot.Price, high);
-            if (!beyondOrigin && !outsideLeg)
+            if (!beyondOrigin)
                 continue;
 
-            if (outsideLeg && IsConnector(child, i) && MayPassOrigin(child) && beyondOrigin)
+            if (IsConnector(child, i) && MayPassOrigin(child))
                 continue;
 
             return false;
@@ -106,8 +103,8 @@ public static class Structure
         WaveSlot.Wave1 => IsLeadingMotive(child),
         WaveSlot.Wave3 => child.Family == PatternFamily.Impulse,
         WaveSlot.Wave5 => IsEndingMotive(child),
-        WaveSlot.Wave2 => IsCorrective(child) && !IsTriangle(child.Family),
-        WaveSlot.Wave4 => IsCorrective(child) && (!IsTriangle(child.Family) || PatternPositions.TriangleAllowed(slot)),
+        WaveSlot.Wave2 or WaveSlot.Wave4 => IsCorrective(child)
+            && (!IsTriangle(child.Family) || PatternPositions.TriangleAllowed(slot)),
         _ => false,
     };
 
@@ -161,11 +158,21 @@ public static class Structure
         if (style != DiagonalStyle.Leading)
             return false;
 
+        if (IsDiagonal(child.Family))
+        {
+            return child.Style switch
+            {
+                DiagonalStyle.Leading => PatternPositions.LeadingDiagonalAllowed(slot),
+                DiagonalStyle.Ending => PatternPositions.EndingDiagonalAllowed(slot),
+                _ => false,
+            };
+        }
+
         bool actionary = number is 1 or 3 or 5;
-        if (IsCorrective(child) && (!IsTriangle(child.Family) || number == 4))
+        if (IsCorrective(child) && (!IsTriangle(child.Family) || PatternPositions.TriangleAllowed(slot)))
             return true;
 
-        return actionary && (child.Family == PatternFamily.Impulse || IsDiagonal(child.Family));
+        return actionary && child.Family == PatternFamily.Impulse;
     }
 
     private static bool IsFiveThreeFive(IReadOnlyList<Pattern> legs) =>

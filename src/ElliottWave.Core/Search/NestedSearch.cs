@@ -31,11 +31,13 @@ public static class NestedSearch
             return found;
 
         if (depth == 1)
-            return PatternRank.TakeBest(found.Select(pattern => Decorate(pattern, anchor)).ToList(), BeamWidth);
+            return PatternRank.TakeBest(found.Select(pattern => Decorate(pattern, anchor, stepChildren: true)).ToList(), BeamWidth);
 
         Dictionary<int, int> indexOf = Indexes(swings);
         string bottom = Degree.Lower(anchor, depth - 1);
-        List<Pattern> pool = found.Select(pattern => Decorate(pattern, bottom)).ToList();
+        List<Pattern> pool = found.Select(pattern => Decorate(pattern, bottom, stepChildren: false)).ToList();
+        if (swings.Count >= 48 && pool.Count > 80)
+            pool = BestFromStart(pool, 1);
         for (int level = 2; level <= depth; level++)
         {
             string degree = Degree.Lower(anchor, depth - level);
@@ -45,8 +47,7 @@ public static class NestedSearch
             assembled.AddRange(Correctives(indexOf, pool, degree, PatternFamily.RegularFlat));
             assembled.AddRange(Triangles(indexOf, pool, degree));
             assembled.AddRange(Diagonals(indexOf, pool, degree));
-            if (level == 2)
-                assembled.AddRange(Promote(found, pool, degree));
+            assembled.AddRange(Promote(found, pool, degree));
             pool = PatternRank.TakeBest(assembled, BeamWidth);
             if (pool.Count == 0)
                 break;
@@ -55,19 +56,21 @@ public static class NestedSearch
         return pool;
     }
 
-    private static Pattern Decorate(Pattern pattern, string degree)
+    private static Pattern Decorate(Pattern pattern, string degree, bool stepChildren)
     {
         DiagonalStyle style = Structure.IsDiagonal(pattern.Family) && pattern.Style == DiagonalStyle.Unassigned
             ? DiagonalStyle.Ending
             : pattern.Style;
+        string childDegree = stepChildren ? Degree.Child(degree) : degree;
         IReadOnlyList<Pattern> children = pattern.Children.Count == 0
             ? pattern.Children
-            : pattern.Children.Select(child => Decorate(child, degree)).ToArray();
+            : pattern.Children.Select(child => Decorate(child, childDegree, stepChildren)).ToArray();
         return pattern with { Degree = degree, Style = style, Children = children };
     }
 
     private static IEnumerable<Pattern> Promote(List<Pattern> found, List<Pattern> pool, string degree)
     {
+        Dictionary<(int Start, int End), List<Pattern>> spans = Spans(pool, found);
         foreach (Pattern combo in found)
         {
             if (!Structure.IsCombination(combo.Family) || combo.Children.Count == 0)
@@ -88,9 +91,64 @@ public static class NestedSearch
                 mapped[i] = child;
             }
 
-            if (matched)
+            if (matched && ConnectorsAllowed(combo.Family, mapped, spans))
                 yield return combo with { Degree = degree, Children = mapped };
         }
+    }
+
+    private static Dictionary<(int Start, int End), List<Pattern>> Spans(List<Pattern> pool, List<Pattern> found)
+    {
+        var spans = new Dictionary<(int Start, int End), List<Pattern>>();
+        AddSpans(spans, pool);
+        AddSpans(spans, found);
+        return spans;
+    }
+
+    private static void AddSpans(Dictionary<(int Start, int End), List<Pattern>> spans, List<Pattern> patterns)
+    {
+        foreach (Pattern pattern in patterns)
+        {
+            var key = (pattern.Origin.Sequence, pattern.End.Sequence);
+            if (!spans.TryGetValue(key, out List<Pattern>? list))
+            {
+                list = [];
+                spans[key] = list;
+            }
+
+            list.Add(pattern);
+        }
+    }
+
+    private static bool ConnectorsAllowed(
+        PatternFamily family,
+        Pattern[] actionary,
+        Dictionary<(int Start, int End), List<Pattern>> spans)
+    {
+        for (int i = 0; i < actionary.Length - 1; i++)
+        {
+            Pattern left = actionary[i];
+            Pattern right = actionary[i + 1];
+            if (!spans.TryGetValue((left.End.Sequence, right.Origin.Sequence), out List<Pattern>? patterns))
+                continue;
+
+            WaveSlot slot = i == actionary.Length - 2 ? WaveSlot.FinalX : WaveSlot.WaveA;
+            bool any = false;
+            bool allowed = false;
+            foreach (Pattern pattern in patterns)
+            {
+                if (pattern.Direction == left.Direction)
+                    continue;
+
+                any = true;
+                if (Structure.Allows(family, slot, pattern))
+                    allowed = true;
+            }
+
+            if (any && !allowed)
+                return false;
+        }
+
+        return true;
     }
 
     private static List<Pattern> Impulses(
@@ -337,6 +395,15 @@ public static class NestedSearch
         Array.Copy(node.Legs, children, node.Count);
         return children;
     }
+
+    private static List<Pattern> BestFromStart(List<Pattern> patterns, int width) =>
+        patterns
+            .GroupBy(pattern => (pattern.Origin.Sequence, pattern.Family))
+            .SelectMany(group => group
+                .OrderByDescending(pattern => pattern.NormalizedScore)
+                .ThenByDescending(pattern => pattern.End.BarIndex)
+                .Take(width))
+            .ToList();
 
     private static Dictionary<int, List<Pattern>> ByStart(List<Pattern> pool, Dictionary<int, int> indexOf)
     {

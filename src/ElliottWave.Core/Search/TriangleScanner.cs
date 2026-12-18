@@ -13,21 +13,14 @@ public static class TriangleScanner
         Collect(swings, WaveDirection.Bullish, maxSwingStep, triangles);
         Collect(swings, WaveDirection.Bearish, maxSwingStep, triangles);
 
-        List<Pattern> reported = triangles;
         List<Pattern> parts = alreadyFound.Where(IsComponent).Concat(triangles).ToList();
-        // A busy window can pair thousands of sideways components. Keep two per family
-        // from each start so the 2,000-bar budget still holds. Smaller windows are unchanged.
+        // Every triangle still reaches the search. Linking every sideways pair in a 64-swing
+        // window blows the time budget, so a busy window links the best component of each
+        // family from each start. Smaller windows link the full list.
         if (parts.Count > 40)
-        {
-            reported = PatternRank.TakeBestFromStart(triangles, 2);
-            parts = PatternRank.TakeBestFromStart(alreadyFound.Where(IsComponent).Concat(reported).ToList(), 2);
-        }
-
-        var found = new List<Pattern>(reported);
-        List<Pattern> linked = Link(parts, maxSwingStep);
-        if (linked.Count > 40)
-            linked = PatternRank.TakeBestFromStart(linked, 2);
-        found.AddRange(linked);
+            parts = BestFromStart(parts, 1);
+        var found = new List<Pattern>(triangles);
+        found.AddRange(Link(parts, maxSwingStep));
         return found;
     }
 
@@ -102,26 +95,77 @@ public static class TriangleScanner
             .GroupBy(pattern => pattern.Origin.Sequence)
             .ToDictionary(group => group.Key, group => (IReadOnlyList<Pattern>)group.ToList());
         var scored = new Dictionary<Pattern, CorrectiveScorer.Scored>();
-        var found = new List<Pattern>();
+        var beam = new Dictionary<(int Origin, int End, PatternFamily Family), List<Pattern>>();
         foreach (Pattern w in parts)
         {
             foreach (Pattern y in After(byOrigin, w, maxSwingStep))
             {
                 if (Sideways(w, y) && !DirectionalZigzags(w, y) && PatternPositions.CombinationAllows([w, y], finalX: null))
-                    found.Add(Join(PatternFamily.DoubleThree, [w, y], "Sideways W-X-Y.", scored));
+                {
+                    double pair = Score(w, scored).Normalized + Score(y, scored).Normalized;
+                    if (Room(beam, w.Origin.Sequence, y.End.Sequence, PatternFamily.DoubleThree, pair))
+                        Keep(beam, Join(PatternFamily.DoubleThree, [w, y], "Sideways W-X-Y.", scored));
+                }
 
                 foreach (Pattern z in After(byOrigin, y, maxSwingStep))
                 {
                     if (!Sideways(w, z) || !PatternPositions.CombinationAllows([w, y, z], finalX: null))
                         continue;
+                    double triple = Score(w, scored).Normalized + Score(y, scored).Normalized + Score(z, scored).Normalized;
+                    if (!Room(beam, w.Origin.Sequence, z.End.Sequence, PatternFamily.TripleThree, triple))
+                        continue;
 
-                    found.Add(Join(PatternFamily.TripleThree, [w, y, z], "Sideways W-X-Y-X-Z.", scored));
+                    Keep(beam, Join(PatternFamily.TripleThree, [w, y, z], "Sideways W-X-Y-X-Z.", scored));
                 }
             }
         }
 
-        return found;
+        return beam.Values.SelectMany(list => list).ToList();
     }
+
+    private static List<Pattern> BestFromStart(List<Pattern> patterns, int width) =>
+        patterns
+            .GroupBy(pattern => (pattern.Origin.Sequence, pattern.Family))
+            .SelectMany(group => group
+                .OrderByDescending(pattern => pattern.NormalizedScore)
+                .ThenByDescending(pattern => pattern.End.BarIndex)
+                .Take(width))
+            .ToList();
+
+    private static bool Room(
+        Dictionary<(int Origin, int End, PatternFamily Family), List<Pattern>> beam,
+        int origin,
+        int end,
+        PatternFamily family,
+        double score)
+    {
+        if (!beam.TryGetValue((origin, end, family), out List<Pattern>? list) || list.Count < NestedSearch.BeamWidth)
+            return true;
+
+        return score >= list[^1].NormalizedScore;
+    }
+
+    private static void Keep(Dictionary<(int Origin, int End, PatternFamily Family), List<Pattern>> beam, Pattern pattern)
+    {
+        var key = (pattern.Origin.Sequence, pattern.End.Sequence, pattern.Family);
+        if (!beam.TryGetValue(key, out List<Pattern>? list))
+        {
+            list = new List<Pattern>(NestedSearch.BeamWidth);
+            beam[key] = list;
+        }
+
+        int index = list.FindIndex(existing => existing.NormalizedScore < pattern.NormalizedScore);
+        if (index < 0)
+        {
+            if (list.Count < NestedSearch.BeamWidth)
+                list.Add(pattern);
+            return;
+        }
+
+        list.Insert(index, pattern);
+        if (list.Count > NestedSearch.BeamWidth)
+            list.RemoveAt(list.Count - 1);
+}
 
     private static IEnumerable<Pattern> After(
         Dictionary<int, IReadOnlyList<Pattern>> byOrigin,
