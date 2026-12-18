@@ -29,6 +29,11 @@ public static class ElliottWaveAnalyzer
             : bars.Skip(bars.Count - request.WindowBars).ToArray();
 
         IReadOnlyList<Swing> swings = ZigZag.Detect(window, Atr.Reversal(window, request.AtrLength, request.AtrMultiple));
-        return ImpulseScanner.Select(window, swings, request.ClampedSwingStep);
+        IReadOnlyList<Swing> capped = swings.Count <= ImpulseScanner.DefaultMaxSwings
+            ? swings
+            : swings.Skip(swings.Count - ImpulseScanner.DefaultMaxSwings).ToArray();
+        var found = ImpulseScanner.Find(window, capped, request.ClampedSwingStep);
+        found.AddRange(CorrectiveScanner.Find(window, capped, request.ClampedSwingStep));
+        return PatternRank.Choose(found);
     }
 }

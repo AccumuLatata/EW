@@ -65,11 +65,11 @@ These are decisions, not unimplemented rows. The catalog audit does not look for
 | ZIG-1 | Wave A subdivides as an impulse or a leading diagonal. | Hard | Orthodox | PR-06 | Planned | `Zigzag_a_is_motive` |
 | ZIG-2 | Wave B subdivides as a corrective pattern. | Hard | Orthodox | PR-06 | Planned | `Zigzag_b_is_corrective` |
 | ZIG-3 | Wave C subdivides as an impulse or an ending diagonal. | Hard | Orthodox | PR-06 | Planned | `Zigzag_c_is_motive` |
-| ZIG-4 | Wave B does not pass the start of wave A. A touch of the origin is still a zigzag. A trade beyond the origin is not a zigzag. | Hard | Orthodox | PR-03 | Planned | `Zigzag_b_beyond_the_origin_is_invalid` |
-| ZIG-5 | Wave C ends beyond wave A. Falling short lowers the guideline score and leaves the zigzag valid. | Guideline | Orthodox | PR-03 | Planned | `Zigzag_c_beyond_a_scores_higher` |
-| ZIG-6 | A double zigzag is two zigzags joined by one corrective X, labeled W-X-Y. Y ends beyond the end of W in W's direction. | Hard | Orthodox | PR-03 | Planned | `Double_zigzag_is_wxy` |
-| ZIG-7 | A triple zigzag is three zigzags joined by two corrective X waves, labeled W-X-Y-X-Z. Each actionary wave ends beyond the previous actionary wave in W's direction. | Hard | Orthodox | PR-03 | Planned | `Triple_zigzag_is_wxyxz` |
-| ZIG-8 | Wave X of a double or triple zigzag does not pass the origin of W. A touch holds. | Hard | Orthodox | PR-03 | Planned | `Zigzag_x_holds_the_origin_of_w` |
+| ZIG-4 | Wave B does not pass the start of wave A. A touch of the origin is still a zigzag. A trade beyond the origin is not a zigzag. | Hard | Orthodox | PR-03 | Implemented | `Zigzag_b_beyond_the_origin_is_invalid` |
+| ZIG-5 | Wave C ends beyond wave A. Falling short lowers the guideline score and leaves the zigzag valid. | Guideline | Orthodox | PR-03 | Implemented | `Zigzag_c_beyond_a_scores_higher` |
+| ZIG-6 | A double zigzag is two zigzags joined by one corrective X, labeled W-X-Y. Y ends beyond the end of W in W's direction. | Hard | Orthodox | PR-03 | Implemented | `Double_zigzag_is_wxy` |
+| ZIG-7 | A triple zigzag is three zigzags joined by two corrective X waves, labeled W-X-Y-X-Z. Each actionary wave ends beyond the previous actionary wave in W's direction. | Hard | Orthodox | PR-03 | Implemented | `Triple_zigzag_is_wxyxz` |
+| ZIG-8 | Wave X of a double or triple zigzag does not pass the origin of W. A touch holds. | Hard | Orthodox | PR-03 | Implemented | `Zigzag_x_holds_the_origin_of_w` |
 
 ## Flats
 
@@ -78,10 +78,10 @@ B bands are disjoint. "Beyond" means `PriceMath.Greater` than the origin. A touc
 | ID | Rule | Class | Profile | PR | Status | Test |
 | --- | --- | --- | --- | --- | --- | --- |
 | FLT-1 | A flat subdivides 3-3-5. | Hard | Orthodox | PR-06 | Planned | `Flat_subdivides_335` |
-| FLT-2 | A flat requires wave B to retrace at least 90% of wave A. Below 90% the pattern is not a flat. From 90% up to a touch of A's origin, a zigzag candidate and a regular-flat candidate may both exist, and the score ranks them. | Hard | Orthodox | PR-03 | Planned | `Flat_b_retraces_at_least_90_percent` |
-| FLT-3 | Regular flat: B retraces at least 90% of A and does not trade beyond the start of A. C's relation to A is GDE-18, not a class requirement. | Hard | Orthodox | PR-03 | Planned | `Regular_flat_shape` |
-| FLT-4 | Expanded flat: B trades beyond the start of A, and C trades beyond the end of A. | Hard | Orthodox | PR-03 | Planned | `Expanded_flat_shape` |
-| FLT-5 | Running flat: B trades beyond the start of A, and C fails to reach the end of A. A C that touches the end of A is expanded, not running. | Hard | Orthodox | PR-03 | Planned | `Running_flat_shape` |
+| FLT-2 | A flat requires wave B to retrace at least 90% of wave A. Below 90% the pattern is not a flat. From 90% up to a touch of A's origin, a zigzag candidate and a regular-flat candidate may both exist, and the score ranks them. | Hard | Orthodox | PR-03 | Implemented | `Flat_b_retraces_at_least_90_percent` |
+| FLT-3 | Regular flat: B retraces at least 90% of A and does not trade beyond the start of A. C's relation to A is GDE-18, not a class requirement. | Hard | Orthodox | PR-03 | Implemented | `Regular_flat_shape` |
+| FLT-4 | Expanded flat: B trades beyond the start of A, and C trades beyond the end of A. | Hard | Orthodox | PR-03 | Implemented | `Expanded_flat_shape` |
+| FLT-5 | Running flat: B trades beyond the start of A, and C fails to reach the end of A. A C that touches the end of A is expanded, not running. | Hard | Orthodox | PR-03 | Implemented | `Running_flat_shape` |
 | FLT-6 | Wave C of a flat subdivides as an impulse or an ending diagonal. | Hard | Orthodox | PR-06 | Planned | `Flat_c_is_motive` |
 
 ## Triangles
@@ -160,14 +160,14 @@ Proximity for price fibs is the PR-01 function: full credit at an absolute ratio
 | GDE-8 | Wave 5 is scored against equality with wave 1, 0.618 of wave 1, 1.618 of wave 1, and 0.618 of the net travel from the origin through the end of wave 3. The nearest ideal takes the single weight. PR-01 scores only the three multiples of wave 1. PR-07 adds the net-travel ideal. | Guideline | Orthodox | PR-07 | Planned | `Wave5_relations_are_evidence` |
 | GDE-9 | The wave-3 base channel is the trendline from the origin through wave 2, with a parallel through wave 1. It frames wave 3. Wave 4 is scored against a separate line from wave 1 through wave 3, with a parallel through wave 2. PR-01 scores wave 4 against the 0–2 line. PR-07 replaces that measurement. | Guideline | Orthodox | PR-07 | Partial | `Base_channel_is_evidence` |
 | GDE-10 | Elliott channel: trendline from wave 2 through wave 4, parallel through wave 3. Wave 5 is scored against the parallel. When wave 3's slope is at least twice the slope of wave 1, a second parallel through wave 1 is also scored, and the better of the two takes the single channel weight. | Guideline | Orthodox | PR-07 | Partial | `Elliott_channel_is_evidence` |
-| GDE-11 | Zigzag or flat channel: trendline from the origin through B, parallel through A. C is scored against the parallel. | Guideline | Orthodox | PR-03 | Planned | `Zigzag_channel_is_evidence` |
+| GDE-11 | Zigzag or flat channel: trendline from the origin through B, parallel through A. C is scored against the parallel. | Guideline | Orthodox | PR-03 | Implemented | `Zigzag_channel_is_evidence` |
 | GDE-12 | A fib cluster is two or more ratios that use different pivot pairs and whose prices differ by at most the greater of two ticks and 0.1 ATR. It adds score and draws one zone. The request carries the tick size. | Guideline | Orthodox | PR-07 | Planned | `Fib_cluster_is_one_zone` |
 | GDE-13 | Duration of waves 1 and 3, waves 1 and 5, and waves A and C, measured in closed bars of the series the analyzer received, is scored against 0.618, 1, and 1.618. The weight stays below the price-fib weights. | Guideline | Orthodox | PR-07 | Planned | `Time_ratio_weight_is_below_price` |
 | GDE-14 | When volume exists, an impulse scores higher when the summed volume of wave 3 is the greatest of waves 1, 3, and 5. A leg's volume is the sum from the bar after its start pivot through its end pivot. | Guideline | Orthodox | PR-07 | Planned | `Wave3_volume_peak_scores` |
 | GDE-15 | The close-to-close slope of wave 5 is compared with the slope of wave 3. A new price extreme on a smaller slope scores. A wave with fewer than 3 bars omits this item from the denominator. | Guideline | Orthodox | PR-07 | Planned | `Wave5_momentum_divergence_scores` |
 | GDE-16 | A leg whose price length is more than 2.618 times the median actionary leg in that pattern, and which is not the longest actionary leg, takes the right-look penalty, up to the cap. | Guideline | Orthodox | PR-07 | Planned | `Right_look_penalty_has_a_cap` |
-| GDE-17 | Zigzag C is scored against 0.618, 1, and 1.618 of A. | Guideline | Orthodox | PR-03 | Planned | `Zigzag_c_fib_is_evidence` |
-| GDE-18 | Flat C is scored against 1 and 1.618 of A. | Guideline | Orthodox | PR-03 | Planned | `Flat_c_fib_is_evidence` |
+| GDE-17 | Zigzag C is scored against 0.618, 1, and 1.618 of A. | Guideline | Orthodox | PR-03 | Implemented | `Zigzag_c_fib_is_evidence` |
+| GDE-18 | Flat C is scored against 1 and 1.618 of A. | Guideline | Orthodox | PR-03 | Implemented | `Flat_c_fib_is_evidence` |
 | GDE-19 | A fourth wave scores higher when it ends inside the price span of wave 4 of the previous impulse of one lesser degree, when that lesser fourth exists. | Guideline | Orthodox | PR-07 | Planned | `Fourth_wave_inside_prior_fourth_scores` |
 | GDE-20 | When wave 5 is extended under IMP-13, the following corrective scores higher if its price range reaches the price span of wave 2 of that impulse. | Guideline | Orthodox | PR-07 | Planned | `Extended_fifth_retrace_reaches_wave2_span` |
 | GDE-21 | Expanded-flat B is scored against 1.236 and 1.382 of A. | Guideline | Orthodox | PR-07 | Planned | `Expanded_flat_b_fib_is_evidence` |

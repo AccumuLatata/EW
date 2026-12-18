@@ -14,14 +14,12 @@ public static class SceneBuilder
     {
         if (count is null)
         {
-            return new ChartScene([], [], options.ShowReasoning ? emptyReason ?? "No valid impulse in this window." : null);
+            return new ChartScene([], [], options.ShowReasoning ? emptyReason ?? "No valid count in this window." : null);
         }
 
         var lines = new List<ChartLine>();
         var labels = new List<ChartLabel>();
-        bool bull = count.Direction == WaveDirection.Bullish;
-
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < count.Pivots.Count - 1; i++)
         {
             Swing from = count.Pivots[i];
             Swing to = count.Pivots[i + 1];
@@ -31,24 +29,30 @@ public static class SceneBuilder
                 from.Price,
                 to.TimeUtc,
                 to.Price,
-                (i + 1).ToString(CultureInfo.InvariantCulture)));
+                count.Family == PatternFamily.Impulse
+                    ? (i + 1).ToString(CultureInfo.InvariantCulture)
+                    : ""));
         }
 
-        for (int i = 1; i <= 5; i++)
+        foreach ((int index, string text) in Marks(count))
         {
-            Swing pivot = count.Pivots[i];
-            bool above = bull ? i % 2 == 1 : i % 2 == 0;
-            string text = i == 5 && count.Truncated ? "(5) truncated" : $"({i})";
-            labels.Add(new ChartLabel(pivot.TimeUtc, pivot.Price, text, above));
+            if (index < 0 || index >= count.Pivots.Count)
+                continue;
+
+            Swing pivot = count.Pivots[index];
+            labels.Add(new ChartLabel(pivot.TimeUtc, pivot.Price, text, pivot.Kind == SwingKind.High));
         }
 
-        lines.Add(new ChartLine(
-            StrokeKind.Invalidation,
-            count.Origin.TimeUtc,
-            count.InvalidationPrice,
-            count.End.TimeUtc,
-            count.InvalidationPrice,
-            "invalidation"));
+        if (count.Family == PatternFamily.Impulse)
+        {
+            lines.Add(new ChartLine(
+                StrokeKind.Invalidation,
+                count.Origin.TimeUtc,
+                count.InvalidationPrice,
+                count.End.TimeUtc,
+                count.InvalidationPrice,
+                "invalidation"));
+        }
 
         if (options.ShowFibs)
         {
@@ -90,14 +94,59 @@ public static class SceneBuilder
         string side = count.Direction == WaveDirection.Bullish ? "Bullish" : "Bearish";
         string developing = count.LastPivotDeveloping ? ", last pivot unconfirmed" : "";
         string truncated = count.Truncated ? ", fifth truncated" : "";
-        text.Append(CultureInfo.InvariantCulture, $"{side} impulse, guideline score {count.Score:0.##}{truncated}{developing}");
+        text.Append(CultureInfo.InvariantCulture, $"{side} {FamilyName(count.Family)}, guideline score {count.NormalizedScore:0.##}{truncated}{developing}");
 
         foreach (RuleCheck rule in count.Rules.Where(rule => rule.Required || !rule.Passed))
             text.Append('\n').Append(rule.Detail);
 
-        text.Append('\n').Append(CultureInfo.InvariantCulture, $"Invalidation {Format(count.InvalidationPrice)}: {count.InvalidationRule}");
+        if (count.Family == PatternFamily.Impulse)
+            text.Append('\n').Append(CultureInfo.InvariantCulture, $"Invalidation {Format(count.InvalidationPrice)}: {count.InvalidationRule}");
         return text.ToString();
     }
+
+    private static IEnumerable<(int Index, string Text)> Marks(Pattern count)
+    {
+        if (count.Family == PatternFamily.Impulse)
+        {
+            for (int i = 1; i <= 5 && i < count.Pivots.Count; i++)
+                yield return (i, i == 5 && count.Truncated ? "(5) truncated" : $"({i})");
+            yield break;
+        }
+
+        if (count.Family == PatternFamily.DoubleZigzag)
+        {
+            yield return (3, "(W)");
+            yield return (4, "(X)");
+            yield return (7, "(Y)");
+            yield break;
+        }
+
+        if (count.Family == PatternFamily.TripleZigzag)
+        {
+            yield return (3, "(W)");
+            yield return (4, "(X)");
+            yield return (7, "(Y)");
+            yield return (8, "(X)");
+            yield return (11, "(Z)");
+            yield break;
+        }
+
+        yield return (1, "(A)");
+        yield return (2, "(B)");
+        yield return (3, "(C)");
+    }
+
+    private static string FamilyName(PatternFamily family) => family switch
+    {
+        PatternFamily.Impulse => "impulse",
+        PatternFamily.Zigzag => "zigzag",
+        PatternFamily.DoubleZigzag => "double zigzag",
+        PatternFamily.TripleZigzag => "triple zigzag",
+        PatternFamily.RegularFlat => "regular flat",
+        PatternFamily.ExpandedFlat => "expanded flat",
+        PatternFamily.RunningFlat => "running flat",
+        _ => "pattern",
+    };
 
     private static string Format(double price) => price.ToString("0.########", CultureInfo.InvariantCulture);
 }
