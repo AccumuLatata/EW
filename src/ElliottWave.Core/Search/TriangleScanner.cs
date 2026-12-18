@@ -13,9 +13,21 @@ public static class TriangleScanner
         Collect(swings, WaveDirection.Bullish, maxSwingStep, triangles);
         Collect(swings, WaveDirection.Bearish, maxSwingStep, triangles);
 
-        var parts = alreadyFound.Where(IsComponent).Concat(triangles).ToList();
-        var found = new List<Pattern>(triangles);
-        found.AddRange(Link(parts, maxSwingStep));
+        List<Pattern> reported = triangles;
+        List<Pattern> parts = alreadyFound.Where(IsComponent).Concat(triangles).ToList();
+        // A busy window can pair thousands of sideways components. Keep two per family
+        // from each start so the 2,000-bar budget still holds. Smaller windows are unchanged.
+        if (parts.Count > 40)
+        {
+            reported = PatternRank.TakeBestFromStart(triangles, 2);
+            parts = PatternRank.TakeBestFromStart(alreadyFound.Where(IsComponent).Concat(reported).ToList(), 2);
+        }
+
+        var found = new List<Pattern>(reported);
+        List<Pattern> linked = Link(parts, maxSwingStep);
+        if (linked.Count > 40)
+            linked = PatternRank.TakeBestFromStart(linked, 2);
+        found.AddRange(linked);
         return found;
     }
 
@@ -89,20 +101,21 @@ public static class TriangleScanner
         var byOrigin = parts
             .GroupBy(pattern => pattern.Origin.Sequence)
             .ToDictionary(group => group.Key, group => (IReadOnlyList<Pattern>)group.ToList());
+        var scored = new Dictionary<Pattern, CorrectiveScorer.Scored>();
         var found = new List<Pattern>();
         foreach (Pattern w in parts)
         {
             foreach (Pattern y in After(byOrigin, w, maxSwingStep))
             {
                 if (Sideways(w, y) && !DirectionalZigzags(w, y) && PatternPositions.CombinationAllows([w, y], finalX: null))
-                    found.Add(Join(PatternFamily.DoubleThree, [w, y], "Sideways W-X-Y."));
+                    found.Add(Join(PatternFamily.DoubleThree, [w, y], "Sideways W-X-Y.", scored));
 
                 foreach (Pattern z in After(byOrigin, y, maxSwingStep))
                 {
                     if (!Sideways(w, z) || !PatternPositions.CombinationAllows([w, y, z], finalX: null))
                         continue;
 
-                    found.Add(Join(PatternFamily.TripleThree, [w, y, z], "Sideways W-X-Y-X-Z."));
+                    found.Add(Join(PatternFamily.TripleThree, [w, y, z], "Sideways W-X-Y-X-Z.", scored));
                 }
             }
         }
@@ -139,10 +152,14 @@ public static class TriangleScanner
             ? PriceMath.Greater(y.End.Price, w.End.Price)
             : PriceMath.Less(y.End.Price, w.End.Price));
 
-    private static Pattern Join(PatternFamily family, IReadOnlyList<Pattern> components, string detail)
+    private static Pattern Join(
+        PatternFamily family,
+        IReadOnlyList<Pattern> components,
+        string detail,
+        Dictionary<Pattern, CorrectiveScorer.Scored> scored)
     {
-        CorrectiveScorer.Scored scored = components
-            .Select(Evidence)
+        CorrectiveScorer.Scored total = components
+            .Select(component => Score(component, scored))
             .Aggregate(new CorrectiveScorer.Scored(0, 0, [], []), CorrectiveScorer.Scored.Sum);
         Swing[] pivots = components.SelectMany(component => component.Pivots).ToArray();
         return new Pattern(
@@ -154,13 +171,23 @@ public static class TriangleScanner
             PatternPhase.Complete,
             pivots[^1].IsDeveloping ? PivotStatus.Developing : PivotStatus.Confirmed,
             false,
-            scored.Score,
-            scored.Normalized,
+            total.Score,
+            total.Normalized,
             components[0].Origin.Price,
             "",
             [new RuleCheck(family.ToString(), true, true, detail)],
-            scored.Fibs,
-            scored.Channels);
+            total.Fibs,
+            total.Channels);
+    }
+
+    private static CorrectiveScorer.Scored Score(Pattern pattern, Dictionary<Pattern, CorrectiveScorer.Scored> scored)
+    {
+        if (scored.TryGetValue(pattern, out CorrectiveScorer.Scored cached))
+            return cached;
+
+        CorrectiveScorer.Scored fresh = Evidence(pattern);
+        scored[pattern] = fresh;
+        return fresh;
     }
 
     private static CorrectiveScorer.Scored Evidence(Pattern pattern) =>

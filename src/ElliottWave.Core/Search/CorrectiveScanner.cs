@@ -162,7 +162,7 @@ public static class CorrectiveScanner
         string detail)
     {
         Swing[] pivots = w.Pivots.Concat(y.Pivots).ToArray();
-        return Corrective.Join(family, w.Direction, pivots, scored, detail);
+        return Corrective.Join(family, w.Direction, pivots, scored, detail) with { Children = [w, y] };
     }
 
     private static Pattern Joined(
@@ -174,6 +174,6 @@ public static class CorrectiveScanner
         string detail)
     {
         Swing[] pivots = w.Pivots.Concat(y.Pivots).Concat(z.Pivots).ToArray();
-        return Corrective.Join(family, w.Direction, pivots, scored, detail);
+        return Corrective.Join(family, w.Direction, pivots, scored, detail) with { Children = [w, y, z] };
     }
 }

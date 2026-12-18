@@ -33,12 +33,12 @@ These are decisions, not unimplemented rows. The catalog audit does not look for
 | IMP-3 | This plugin also rejects a wave 3 that is the shortest of waves 1, 3, and 5 in percent of each leg's starting price. A tie under `PriceMath.Epsilon` fails. | Hard | Orthodox | PR-02 | Implemented | `Wave3_shortest_in_percent_is_invalid` |
 | IMP-4 | In an impulse, wave 4 does not enter the price territory of wave 1. Measured on wicks from the bar after wave 3's end through wave 4's end. A wick touch invalidates. | Hard | Orthodox | PR-02 | Implemented | `Wave4_wick_into_wave1_is_invalid` |
 | IMP-5 | Wave 3's extreme exceeds wave 1's extreme. | Hard | Orthodox | PR-02 | Implemented | `Wave3_must_exceed_wave1` |
-| IMP-6 | Wave 1 subdivides as an impulse or a leading diagonal. | Hard | Orthodox | PR-06 | Planned | `Wave1_subdivision_is_motive` |
-| IMP-7 | Wave 3 subdivides as an impulse and never as a diagonal. | Hard | Orthodox | PR-06 | Planned | `Wave3_subdivision_is_impulse` |
-| IMP-8 | Wave 5 subdivides as an impulse or an ending diagonal. | Hard | Orthodox | PR-06 | Planned | `Wave5_subdivision_is_motive` |
-| IMP-9 | Wave 2 subdivides as a corrective pattern. | Hard | Orthodox | PR-06 | Planned | `Wave2_subdivision_is_corrective` |
-| IMP-10 | Wave 4 subdivides as a corrective pattern. | Hard | Orthodox | PR-06 | Planned | `Wave4_subdivision_is_corrective` |
-| IMP-11 | The live search rejects a triangle in wave 2 of an impulse. The position table is TRI-2. | Position | Orthodox | PR-06 | Planned | `Wave2_triangle_is_invalid` |
+| IMP-6 | Wave 1 subdivides as an impulse or a leading diagonal. | Hard | Orthodox | PR-06 | Implemented | `Wave1_subdivision_is_motive` |
+| IMP-7 | Wave 3 subdivides as an impulse and never as a diagonal. | Hard | Orthodox | PR-06 | Implemented | `Wave3_subdivision_is_impulse` |
+| IMP-8 | Wave 5 subdivides as an impulse or an ending diagonal. | Hard | Orthodox | PR-06 | Implemented | `Wave5_subdivision_is_motive` |
+| IMP-9 | Wave 2 subdivides as a corrective pattern. | Hard | Orthodox | PR-06 | Implemented | `Wave2_subdivision_is_corrective` |
+| IMP-10 | Wave 4 subdivides as a corrective pattern. | Hard | Orthodox | PR-06 | Implemented | `Wave4_subdivision_is_corrective` |
+| IMP-11 | The live search rejects a triangle in wave 2 of an impulse. The position table is TRI-2. | Position | Orthodox | PR-06 | Implemented | `Wave2_triangle_is_invalid` |
 | IMP-12 | A fifth-wave truncation is valid when wave 5 fails to exceed wave 3 and the other impulse rules hold. The label says truncated. This row permits the pattern. It does not reject it. | Hard | Orthodox | PR-02 | Implemented | `Truncated_fifth_remains_valid` |
 | IMP-13 | The score is higher when exactly one of waves 1, 3, and 5 is extended, meaning its price length is at least 1.618 times the shortest of the other two. When wave 1 and wave 3 are within the fib full-credit band of each other, the extended wave is expected to be wave 5, and that case takes the same points rather than a second award. | Guideline | Orthodox | PR-07 | Planned | `Extension_raises_the_guideline_score` |
 | IMP-14 | The six pivots alternate in kind and move forward in time. | Hard | Orthodox | PR-02 | Implemented | `Pivot_sequence_alternates` |
@@ -52,8 +52,8 @@ These are decisions, not unimplemented rows. The catalog audit does not look for
 | DIA-3 | Wave 4's pivot enters the price span of wave 1, measured from the origin pivot to the wave-1 pivot. Wicks do not satisfy this rule. Without that pivot overlap the pattern is not a diagonal. A wick overlap that fails IMP-4 is an invalid impulse and is not promoted to a diagonal. | Hard | Orthodox | PR-05 | Implemented | `Diagonal_requires_overlap` |
 | DIA-4 | A contracting diagonal has converging boundaries through waves 1–3 and 2–4. Wave 3 is shorter than wave 1 in price, wave 5 is shorter than wave 3, wave 4 is shorter than wave 2, and wave 3's extreme still exceeds wave 1's extreme. | Hard | Orthodox | PR-05 | Implemented | `Contracting_diagonal_boundaries_converge` |
 | DIA-5 | An expanding diagonal has diverging boundaries and the mirror length rules: each actionary wave is longer than the previous, and each corrective wave is longer than the previous. The classification is hard. The score penalty is the weight in the weights table. | Hard | Orthodox | PR-05 | Implemented | `Expanding_diagonal_boundaries_diverge` |
-| DIA-6 | Each leg of an ending diagonal subdivides as a zigzag. | Hard | Orthodox | PR-06 | Planned | `Ending_diagonal_legs_are_zigzags` |
-| DIA-7 | A leading diagonal's legs are either 5-3-5-3-5 or 3-3-3-3-3. Both are valid. | Hard | Orthodox | PR-06 | Planned | `Leading_diagonal_accepts_both_internal_forms` |
+| DIA-6 | Each leg of an ending diagonal subdivides as a zigzag. | Hard | Orthodox | PR-06 | Implemented | `Ending_diagonal_legs_are_zigzags` |
+| DIA-7 | A leading diagonal's legs are either 5-3-5-3-5 or 3-3-3-3-3. Both are valid. | Hard | Orthodox | PR-06 | Implemented | `Leading_diagonal_accepts_both_internal_forms` |
 | DIA-8 | Wave 2 of a diagonal does not pass the start of wave 1. A touch invalidates. | Hard | Orthodox | PR-05 | Implemented | `Diagonal_wave2_holds_the_origin` |
 | DIA-9 | Wave 3 of a diagonal is never the shortest of waves 1, 3, and 5, in price and in percent, with the same tie rule as IMP-2 and IMP-3. | Hard | Orthodox | PR-05 | Implemented | `Diagonal_wave3_is_not_shortest` |
 | DIA-10 | A throw-over of the 1–3 boundary raises the guideline score. It is not required. | Guideline | Orthodox | PR-07 | Planned | `Diagonal_throwover_is_a_guideline` |
@@ -62,9 +62,9 @@ These are decisions, not unimplemented rows. The catalog audit does not look for
 
 | ID | Rule | Class | Profile | PR | Status | Test |
 | --- | --- | --- | --- | --- | --- | --- |
-| ZIG-1 | Wave A subdivides as an impulse or a leading diagonal. | Hard | Orthodox | PR-06 | Planned | `Zigzag_a_is_motive` |
-| ZIG-2 | Wave B subdivides as a corrective pattern. | Hard | Orthodox | PR-06 | Planned | `Zigzag_b_is_corrective` |
-| ZIG-3 | Wave C subdivides as an impulse or an ending diagonal. | Hard | Orthodox | PR-06 | Planned | `Zigzag_c_is_motive` |
+| ZIG-1 | Wave A subdivides as an impulse or a leading diagonal. | Hard | Orthodox | PR-06 | Implemented | `Zigzag_a_is_motive` |
+| ZIG-2 | Wave B subdivides as a corrective pattern. | Hard | Orthodox | PR-06 | Implemented | `Zigzag_b_is_corrective` |
+| ZIG-3 | Wave C subdivides as an impulse or an ending diagonal. | Hard | Orthodox | PR-06 | Implemented | `Zigzag_c_is_motive` |
 | ZIG-4 | Wave B does not pass the start of wave A. A touch of the origin is still a zigzag. A trade beyond the origin is not a zigzag. | Hard | Orthodox | PR-03 | Implemented | `Zigzag_b_beyond_the_origin_is_invalid` |
 | ZIG-5 | Wave C ends beyond wave A. Falling short lowers the guideline score and leaves the zigzag valid. | Guideline | Orthodox | PR-03 | Implemented | `Zigzag_c_beyond_a_scores_higher` |
 | ZIG-6 | A double zigzag is two zigzags joined by one corrective X, labeled W-X-Y. Y ends beyond the end of W in W's direction. | Hard | Orthodox | PR-03 | Implemented | `Double_zigzag_is_wxy` |
@@ -77,12 +77,12 @@ B bands are disjoint. "Beyond" means `PriceMath.Greater` than the origin. A touc
 
 | ID | Rule | Class | Profile | PR | Status | Test |
 | --- | --- | --- | --- | --- | --- | --- |
-| FLT-1 | A flat subdivides 3-3-5. | Hard | Orthodox | PR-06 | Planned | `Flat_subdivides_335` |
+| FLT-1 | A flat subdivides 3-3-5. | Hard | Orthodox | PR-06 | Implemented | `Flat_subdivides_335` |
 | FLT-2 | A flat requires wave B to retrace at least 90% of wave A. Below 90% the pattern is not a flat. From 90% up to a touch of A's origin, a zigzag candidate and a regular-flat candidate may both exist, and the score ranks them. | Hard | Orthodox | PR-03 | Implemented | `Flat_b_retraces_at_least_90_percent` |
 | FLT-3 | Regular flat: B retraces at least 90% of A and does not trade beyond the start of A. C's relation to A is GDE-18, not a class requirement. | Hard | Orthodox | PR-03 | Implemented | `Regular_flat_shape` |
 | FLT-4 | Expanded flat: B trades beyond the start of A, and C trades beyond the end of A. | Hard | Orthodox | PR-03 | Implemented | `Expanded_flat_shape` |
 | FLT-5 | Running flat: B trades beyond the start of A, and C fails to reach the end of A. A C that touches the end of A is expanded, not running. | Hard | Orthodox | PR-03 | Implemented | `Running_flat_shape` |
-| FLT-6 | Wave C of a flat subdivides as an impulse or an ending diagonal. | Hard | Orthodox | PR-06 | Planned | `Flat_c_is_motive` |
+| FLT-6 | Wave C of a flat subdivides as an impulse or an ending diagonal. | Hard | Orthodox | PR-06 | Implemented | `Flat_c_is_motive` |
 
 ## Triangles
 
@@ -90,7 +90,7 @@ The boundary class is one of contracting, barrier, or expanding. Running is an a
 
 | ID | Rule | Class | Profile | PR | Status | Test |
 | --- | --- | --- | --- | --- | --- | --- |
-| TRI-1 | A triangle has five corrective legs, 3-3-3-3-3. Wave E may itself be a triangle. The other four legs are not triangles. | Hard | Orthodox | PR-06 | Planned | `Triangle_legs_are_threes` |
+| TRI-1 | A triangle has five corrective legs, 3-3-3-3-3. Wave E may itself be a triangle. The other four legs are not triangles. | Hard | Orthodox | PR-06 | Implemented | `Triangle_legs_are_threes` |
 | TRI-2 | A triangle occurs only as wave 4, wave B, the last actionary component of a combination (Y or Z), or the final X of a double or triple zigzag or combination. It never occurs as wave 2. PR-04 tests this with a parent slot. IMP-11 tests the live search. | Position | Orthodox | PR-04 | Implemented | `Triangle_position_matches_the_table` |
 | TRI-3 | Contracting triangle: boundaries through A–C and B–D converge. E is not a point on the boundary. C does not pass the end of A, D does not pass the end of B, and E does not pass the end of C. | Hard | Orthodox | PR-04 | Implemented | `Contracting_triangle_converges` |
 | TRI-4 | Barrier triangle: one boundary changes by at most 25% of the triangle's height, and the other side converges. Height is the highest pivot minus the lowest pivot among A through E. Barrier wins over contracting when exactly one side is horizontal. When both sides are inside the band, the class is contracting. | Hard | Orthodox | PR-04 | Implemented | `Barrier_triangle_has_one_horizontal_side` |
@@ -107,7 +107,7 @@ Sideways means the price distance from the start of W to the end of the last act
 | --- | --- | --- | --- | --- | --- | --- |
 | COM-1 | A double three is a sideways W-X-Y. | Hard | Orthodox | PR-04 | Implemented | `Double_three_is_sideways_wxy` |
 | COM-2 | A triple three is a sideways W-X-Y-X-Z. | Hard | Orthodox | PR-04 | Implemented | `Triple_three_is_wxyxz` |
-| COM-3 | W, Y, Z, and X are corrective patterns. | Hard | Orthodox | PR-06 | Planned | `Combination_components_are_corrective` |
+| COM-3 | W, Y, Z, and X are corrective patterns. | Hard | Orthodox | PR-06 | Implemented | `Combination_components_are_corrective` |
 | COM-4 | A combination contains at most one triangle, and it is the last actionary component or the final X. | Position | Orthodox | PR-04 | Implemented | `Combination_has_at_most_one_triangle` |
 | COM-5 | Two zigzags joined by X whose Y ends beyond W are the double zigzag from ZIG-6, not a double three. | Hard | Orthodox | PR-04 | Implemented | `Directional_two_zigzags_are_not_a_double_three` |
 | COM-6 | X is shorter in price than both neighboring actionary waves. A longer X lowers the guideline score and stays valid. | Guideline | Orthodox | PR-07 | Planned | `Combination_x_is_not_the_extended_leg` |
@@ -119,13 +119,13 @@ The anchor degree is the degree of the top-level pattern. Depth counts the top p
 
 | ID | Rule | Class | Profile | PR | Status | Test |
 | --- | --- | --- | --- | --- | --- | --- |
-| DEG-1 | Degree is relative. The user anchors one degree and the engine assigns the top pattern that degree and its children from the list below. | Hard | Orthodox | PR-06 | Planned | `Degree_is_relative_to_the_anchor` |
-| DEG-2 | The names, from the smallest, are Submicro, Micro, Subminuette, Minuette, Minute, Minor, Intermediate, Primary, Cycle, Supercycle, Grand Supercycle. | Hard | Orthodox | PR-06 | Planned | `Degree_names_match_the_orthodox_list` |
+| DEG-1 | Degree is relative. The user anchors one degree and the engine assigns the top pattern that degree and its children from the list below. | Hard | Orthodox | PR-06 | Implemented | `Degree_is_relative_to_the_anchor` |
+| DEG-2 | The names, from the smallest, are Submicro, Micro, Subminuette, Minuette, Minute, Minor, Intermediate, Primary, Cycle, Supercycle, Grand Supercycle. | Hard | Orthodox | PR-06 | Implemented | `Degree_names_match_the_orthodox_list` |
 | DEG-3 | The chart paints only the degrees the user enables. Hiding a degree does not remove it from the result. | Product | Orthodox | PR-09 | Planned | `Hidden_degree_is_not_painted` |
-| DEG-4 | A subwave's time range lies inside its parent leg. The price range of waves 1, 3, 5, A, C, E, W, Y, and Z lies inside the parent leg. Waves B and X may trade beyond the parent's origin when the parent is an expanded flat, a running flat, a running triangle, or a zigzag or combination whose own rules allow that leg beyond the origin. | Hard | Orthodox | PR-06 | Planned | `Subwave_is_contained_by_its_parent` |
-| DEG-5 | Default search depth is 3. The maximum is 4. A request above 4 is clamped to 4. | Product | Orthodox | PR-06 | Planned | `Search_depth_is_capped_at_four` |
+| DEG-4 | A subwave's time range lies inside its parent leg. The price range of waves 1, 3, 5, A, C, E, W, Y, and Z lies inside the parent leg. Waves B and X may trade beyond the parent's origin when the parent is an expanded flat, a running flat, a running triangle, or a zigzag or combination whose own rules allow that leg beyond the origin. | Hard | Orthodox | PR-06 | Implemented | `Subwave_is_contained_by_its_parent` |
+| DEG-5 | Default search depth is 3. The maximum is 4. A request above 4 is clamped to 4. | Product | Orthodox | PR-06 | Implemented | `Search_depth_is_capped_at_four` |
 
-Chart glyphs, used by PR-09. Until PR-06 every label uses the Intermediate glyphs.
+Chart glyphs. A pattern whose degree is still Unassigned keeps the Intermediate glyphs. PR-06 assigns the anchor degree and uses that row.
 
 | Degree | Motive glyphs | Corrective glyphs |
 | --- | --- | --- |
@@ -212,7 +212,7 @@ A hypothesis is a completed pattern or a phase that has printed its pivots so fa
 | DAY-8 | A pinned origin, and any forced pivot, is honored by the search. Pins are keyed by bar time in UTC. | Product | Orthodox | PR-11 | Planned | `Pinned_origin_is_respected` |
 | DAY-9 | Switching primary and alternate reads the cached result and does not call `Analyze`. | Product | Orthodox | PR-09 | Planned | `Count_slot_selects_without_rescan` |
 | DAY-10 | Fib, channel, reasoning, invalidation, target, and degree-visibility toggles change the scene only. | Product | Orthodox | PR-09 | Planned | `Evidence_toggle_does_not_rescan` |
-| DAY-11 | A synthetic 2,000-bar window at depth 3 finishes in under 250 ms in the unit test. PR-06 must already pass this test. PR-14 runs it again. | Product | Orthodox | PR-06 | Planned | `Session_sized_window_meets_the_time_budget` |
+| DAY-11 | A synthetic 2,000-bar window at depth 3 finishes in under 250 ms in the unit test. PR-06 must already pass this test. PR-14 runs it again. | Product | Orthodox | PR-06 | Implemented | `Session_sized_window_meets_the_time_budget` |
 | COUNT-1 | Among valid hypotheses whose last pivot is the latest swing, the highest normalized score is primary. The last pivot may be Developing. Ties break toward the earlier origin, then toward this family order: impulse, diagonal, zigzag, double zigzag, triple zigzag, regular flat, expanded flat, running flat, triangle, double three, triple three. If none use the latest swing, the primary is the valid hypothesis with the latest end that the latest price has not invalidated, then the same tie breaks. | Product | Orthodox | PR-08 | Planned | `Primary_is_the_best_current_hypothesis` |
 | COUNT-2 | The alternate differs in pattern family or in at least two pivots, and is the best such hypothesis. A one-bar shift of the same family is not enough. | Product | Orthodox | PR-08 | Planned | `Alternate_is_structurally_different` |
 | COUNT-3 | A hypothesis that fails a hard rule is not drawn. | Product | Orthodox | PR-08 | Planned | `Failed_hard_rule_is_absent` |
@@ -267,7 +267,7 @@ Guideline weights live in `Guidelines/Weights.cs` from PR-07. PR-03 uses the row
 
 ## Search limits
 
-PR-01 keeps 48 swings. PR-06 raises the cap to 64, adds `Search_keeps_the_last_64_swings`, and records the score change if any PR-01 fixture changes winner. The cap is the number of zigzag pivots retained, counted from the most recent. Nested patterns assign groups of those pivots to children. When the cap drops an older pivot the search needed, the reasoning says the swing cap was hit.
+The live search keeps the last 64 swings. `Search_keeps_the_last_64_swings` covers that cap. Raising it from the PR-01 cap of 48 did not change the winner of any PR-01 fixture. Nested patterns assign groups of those pivots to children. When the cap drops an older pivot, the reasoning says the swing cap was hit.
 
 | Limit | Value |
 | --- | --- |

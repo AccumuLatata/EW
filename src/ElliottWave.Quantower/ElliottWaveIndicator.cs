@@ -50,6 +50,25 @@ public sealed class ElliottWaveIndicator : Indicator
     [InputParameter("Max swing step", 80, 1, 11, 2, 0)]
     public int MaxSwingStep { get; set; } = 5;
 
+    [InputParameter("Anchor degree", 90, variants: new object[]
+    {
+        "Submicro",
+        "Micro",
+        "Subminuette",
+        "Minuette",
+        "Minute",
+        "Minor",
+        "Intermediate",
+        "Primary",
+        "Cycle",
+        "Supercycle",
+        "Grand Supercycle",
+    })]
+    public string AnchorDegree { get; set; } = "Minute";
+
+    [InputParameter("Depth", 100, 1, 4, 1, 0)]
+    public int Depth { get; set; } = 3;
+
     public ElliottWaveIndicator()
     {
         Name = "Elliott Wave";
@@ -80,7 +99,7 @@ public sealed class ElliottWaveIndicator : Indicator
 
     public override void OnPaintChart(PaintChartEventArgs args)
     {
-        string signature = $"{Shown}|{ShowFibs}|{ShowChannels}|{ShowReasoning}|{AtrLength}|{AtrMultiple}|{WindowBars}|{MaxSwingStep}|{HistoricalData.Count}";
+        string signature = $"{Shown}|{ShowFibs}|{ShowChannels}|{ShowReasoning}|{AtrLength}|{AtrMultiple}|{WindowBars}|{MaxSwingStep}|{AnchorDegree}|{Depth}|{HistoricalData.Count}";
         if (dirty || signature != builtSignature)
         {
             Rebuild();
@@ -151,13 +170,17 @@ finally
 
         CountSet selection = ElliottWaveAnalyzer.Analyze(
             bars,
-            new AnalysisRequest(AtrLength, AtrMultiple, WindowBars, MaxSwingStep));
+            new AnalysisRequest(AtrLength, AtrMultiple, WindowBars, MaxSwingStep, Depth, AnchorDegree));
 
         Pattern? count = selection.Choose(Shown);
         string? empty = Shown == CountSlot.Alternate && selection.Alternate is null
             ? NoAlternate
             : null;
-        scene = SceneBuilder.Build(count, new SceneOptions(ShowFibs, ShowChannels, ShowReasoning), empty);
+        scene = SceneBuilder.Build(
+            count,
+            new SceneOptions(ShowFibs, ShowChannels, ShowReasoning),
+            empty,
+            selection.Notice);
     }
 
     private Pen? PenFor(StrokeKind kind) => kind switch

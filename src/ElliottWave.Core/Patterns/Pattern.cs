@@ -29,6 +29,14 @@ public enum PivotStatus
     Confirmed,
 }
 
+/// <summary>Ending versus leading is a structure label on a contracting or expanding diagonal, not a separate family.</summary>
+public enum DiagonalStyle
+{
+    Unassigned,
+    Ending,
+    Leading,
+}
+
 /// <summary>
 /// One Elliott pattern. PR-04 adds triangles and sideways combinations. Running is a flag on a triangle, not a separate boundary class.
 /// </summary>
@@ -48,7 +56,8 @@ public sealed record Pattern(
     IReadOnlyList<RuleCheck> Rules,
     IReadOnlyList<FibEvidence> Fibs,
     IReadOnlyList<ChannelEvidence> Channels,
-    bool Running = false)
+    bool Running = false,
+    DiagonalStyle Style = DiagonalStyle.Unassigned)
 {
     public const string UnassignedDegree = "Unassigned";
 

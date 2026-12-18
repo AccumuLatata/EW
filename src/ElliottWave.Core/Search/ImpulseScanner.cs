@@ -3,7 +3,7 @@ namespace ElliottWave;
 public static class ImpulseScanner
 {
     public const int DefaultMaxSwingStep = 5;
-    public const int DefaultMaxSwings = 48;
+    public const int DefaultMaxSwings = 64;
 
     public static CountSet Select(
         IReadOnlyList<Bar> bars,
@@ -201,6 +201,14 @@ public static class ImpulseScanner
         var pivots = new Swing[6];
         for (int i = 0; i < 6; i++)
             pivots[i] = swings[chosen[i]];
+
+        return Accept(bars, direction, pivots);
+    }
+
+    internal static Pattern? Accept(IReadOnlyList<Bar> bars, WaveDirection direction, IReadOnlyList<Swing> pivots)
+    {
+        if (pivots.Count != 6)
+            return null;
 
         ImpulseInspection inspection = Impulse.Inspect(direction, pivots);
         if (!inspection.IsValid || !OriginHolds(bars, direction, pivots))
