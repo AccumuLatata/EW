@@ -352,6 +352,18 @@ public class GuidelineTests
         Assert.Equal("Fib cluster", zone.Name);
         Assert.Equal(110.005, zone.LevelPrice, precision: 3);
         Assert.Null(GuidelinePass.Cluster(levels, 0.001));
+        FibEvidence[] sameProjection =
+        [
+            new("Equality of wave 1 and wave 5", DateTime.UnixEpoch, DateTime.UnixEpoch, 145, 165, 1, 1, 0),
+            new("Wave 5 versus wave 1", DateTime.UnixEpoch, DateTime.UnixEpoch, 145, 165, 1, 1, 0),
+        ];
+        FibEvidence[] differentRatios =
+        [
+            new("Equality of wave 3 and wave 5", DateTime.UnixEpoch, DateTime.UnixEpoch, 220, 281.8, 1, 1, 0),
+            new("Wave 5 versus wave 1", DateTime.UnixEpoch, DateTime.UnixEpoch, 220, 281.8, 0.618, 0.62, 0),
+        ];
+        Assert.Null(GuidelinePass.Cluster(sameProjection, 0.25));
+        Assert.NotNull(GuidelinePass.Cluster(differentRatios, 0.25));
     }
 
     [Fact]
@@ -442,6 +454,18 @@ public class GuidelineTests
         Assert.Equal(
             GuidelineMath.DeepWave4(inspection.Wave4Retrace) + (inspection.Truncated ? Weights.TruncationPenalty : 0) + Weights.RightLookPenalty,
             scored.Penalty);
+
+        (int Bar, double Price, SwingKind Kind)[] longB =
+        [
+            (0, 100, SwingKind.Low),
+            (1, 110, SwingKind.High),
+            (2, 70, SwingKind.Low),
+            (3, 85, SwingKind.High),
+        ];
+        Pattern flat = CorrectiveScanner.Find(Bars(longB), Swings(longB), 5)
+            .Single(pattern => pattern.Family == PatternFamily.RunningFlat);
+        Assert.InRange(flat.GuidelinePenalty, 5, 6);
+        Assert.True(flat.GuidelinePenalty < Weights.RightLookPenalty);
     }
 
     [Fact]

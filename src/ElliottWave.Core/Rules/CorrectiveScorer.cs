@@ -6,9 +6,10 @@ public static class CorrectiveScorer
         double Earned,
         double Denominator,
         IReadOnlyList<FibEvidence> Fibs,
-        IReadOnlyList<ChannelEvidence> Channels)
+        IReadOnlyList<ChannelEvidence> Channels,
+        double Penalty = 0)
     {
-        public double Normalized => Denominator <= 0 ? 0 : Math.Clamp(100 * Earned / Denominator, 0, 100);
+        public double Normalized => Denominator <= 0 ? 0 : Math.Clamp((100 * Earned / Denominator) - Penalty, 0, 100);
 
         public double Score => Math.Round(Normalized, 2);
 
@@ -16,7 +17,8 @@ public static class CorrectiveScorer
             left.Earned + right.Earned,
             left.Denominator + right.Denominator,
             left.Fibs.Concat(right.Fibs).ToArray(),
-            left.Channels.Concat(right.Channels).ToArray());
+            left.Channels.Concat(right.Channels).ToArray(),
+            left.Penalty + right.Penalty);
     }
 
     public static Scored YVersusW(Pattern w, Pattern y)
@@ -65,7 +67,9 @@ public static class CorrectiveScorer
 
         earned += Time(fibs, origin, endA, endB, endC, ref denominator);
         earned += Channel(channels, origin, endB, endA, endC, waveA, Weights.Channel, ref denominator);
-        return new Scored(earned, denominator, fibs, channels);
+        double waveB = Math.Abs(endA.Price - endB.Price);
+        double penalty = GuidelineMath.RightLook([Math.Abs(waveA), Math.Abs(waveC)], waveB);
+        return new Scored(earned, denominator, fibs, channels, penalty);
     }
 
     private static double Fib(

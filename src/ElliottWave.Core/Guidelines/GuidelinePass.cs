@@ -135,8 +135,10 @@ public static class GuidelinePass
             {
                 if (!IsPriceLevel(fibs[j].Name))
                     continue;
-                bool samePair = fibs[i].FromTime == fibs[j].FromTime && fibs[i].FromPrice == fibs[j].FromPrice;
-                if (samePair)
+                bool sameProjection = fibs[i].FromTime == fibs[j].FromTime
+                    && fibs[i].FromPrice == fibs[j].FromPrice
+                    && fibs[i].ExpectedRatio == fibs[j].ExpectedRatio;
+                if (sameProjection)
                     continue;
                 double gap = Math.Abs(fibs[i].LevelPrice - fibs[j].LevelPrice);
                 if (gap <= tolerance && gap < closest)
@@ -188,10 +190,12 @@ public static class GuidelinePass
 
         double previousDenominator = pattern.GuidelineDenominator;
         double previousEarned = previousDenominator > 0
-            ? pattern.NormalizedScore / 100.0 * previousDenominator
+            ? (pattern.NormalizedScore + pattern.GuidelinePenalty) / 100.0 * previousDenominator
             : 0;
         double denominatorNext = previousDenominator + extraDenominator;
-        double normalizedNext = denominatorNext <= 0 ? 0 : Math.Clamp(100 * (previousEarned + earned) / denominatorNext, 0, 100);
+        double normalizedNext = denominatorNext <= 0
+            ? 0
+            : Math.Clamp((100 * (previousEarned + earned) / denominatorNext) - pattern.GuidelinePenalty, 0, 100);
         return pattern with
         {
             Score = Math.Round(normalizedNext, 2),

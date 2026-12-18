@@ -79,7 +79,8 @@ public static class Corrective
             [new RuleCheck(family.ToString(), true, true, detail)],
             scored.Fibs,
             scored.Channels,
-            GuidelineDenominator: scored.Denominator);
+            GuidelineDenominator: scored.Denominator,
+            GuidelinePenalty: scored.Penalty);
     }
 
     private static bool Alternates(WaveDirection direction, IReadOnlyList<Swing> pivots)

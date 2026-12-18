@@ -85,6 +85,7 @@ public static class CorrectiveScanner
                 CorrectiveScorer.Scored wy = CorrectiveScorer.Scored.Sum(
                     CorrectiveScorer.Scored.Sum(Score(w), Score(y)),
                     CorrectiveScorer.YVersusW(w, y));
+                wy = CorrectiveScorer.Scored.Sum(wy, ConnectorPenalty(w, y));
                 found.Add(Joined(PatternFamily.DoubleZigzag, w, y, wy, "W-X-Y. Y ends beyond W."));
 
                 foreach (Pattern z in After(byOrigin, y, maxSwingStep))
@@ -97,7 +98,7 @@ public static class CorrectiveScanner
                         w,
                         y,
                         z,
-                        CorrectiveScorer.Scored.Sum(wy, Score(z)),
+                        CorrectiveScorer.Scored.Sum(CorrectiveScorer.Scored.Sum(wy, Score(z)), ConnectorPenalty(y, z)),
                         "W-X-Y-X-Z. Each actionary wave ends beyond the previous one."));
                 }
             }
@@ -155,6 +156,14 @@ public static class CorrectiveScanner
 
     private static CorrectiveScorer.Scored Score(Pattern zigzag) =>
         CorrectiveScorer.Score(PatternFamily.Zigzag, zigzag.Direction, zigzag.Pivots);
+
+    private static CorrectiveScorer.Scored ConnectorPenalty(Pattern previous, Pattern next)
+    {
+        double penalty = GuidelineMath.RightLook(
+            [Math.Abs(previous.End.Price - previous.Origin.Price), Math.Abs(next.End.Price - next.Origin.Price)],
+            Math.Abs(next.Origin.Price - previous.End.Price));
+        return new CorrectiveScorer.Scored(0, 0, [], [], penalty);
+    }
 
     private static Pattern Joined(
         PatternFamily family,

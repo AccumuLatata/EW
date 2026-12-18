@@ -205,8 +205,12 @@ public static class TriangleScanner
         CorrectiveScorer.Scored total = components
             .Select(component => Score(component, scored))
             .Aggregate(new CorrectiveScorer.Scored(0, 0, [], []), CorrectiveScorer.Scored.Sum);
-        if (family == PatternFamily.DoubleThree && components.Count >= 2)
-            total = CorrectiveScorer.Scored.Sum(total, CombinationGuidelines(components[0], components[1]));
+        if (components.Count >= 2)
+        {
+            if (family == PatternFamily.DoubleThree)
+                total = CorrectiveScorer.Scored.Sum(total, CombinationGuidelines(components[0], components[1]));
+            total = CorrectiveScorer.Scored.Sum(total, RightLook(components));
+        }
         Swing[] pivots = components.SelectMany(component => component.Pivots).ToArray();
         return new Pattern(
             family,
@@ -224,7 +228,8 @@ public static class TriangleScanner
             [new RuleCheck(family.ToString(), true, true, detail)],
             total.Fibs,
             total.Channels,
-            GuidelineDenominator: total.Denominator);
+            GuidelineDenominator: total.Denominator,
+            GuidelinePenalty: total.Penalty);
     }
 
     private static CorrectiveScorer.Scored CombinationGuidelines(Pattern w, Pattern y)
@@ -248,6 +253,16 @@ public static class TriangleScanner
         };
         double earned = (oneZigzag ? Weights.OneZigzagInDoubleThree : 0) - (longerX ? Weights.OneZigzagInDoubleThree : 0);
         return new CorrectiveScorer.Scored(earned, Weights.OneZigzagInDoubleThree, fibs, []);
+    }
+
+    private static CorrectiveScorer.Scored RightLook(IReadOnlyList<Pattern> components)
+    {
+        double[] actionary = components.Select(component => Math.Abs(component.End.Price - component.Origin.Price)).ToArray();
+        var connectors = new List<double>();
+        for (int i = 1; i < components.Count; i++)
+            connectors.Add(Math.Abs(components[i].Origin.Price - components[i - 1].End.Price));
+        double penalty = GuidelineMath.RightLook(actionary, connectors.ToArray());
+        return new CorrectiveScorer.Scored(0, 0, [], [], penalty);
     }
 
     private static CorrectiveScorer.Scored Score(Pattern pattern, Dictionary<Pattern, CorrectiveScorer.Scored> scored)
