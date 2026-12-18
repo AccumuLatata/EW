@@ -47,15 +47,15 @@ These are decisions, not unimplemented rows. The catalog audit does not look for
 
 | ID | Rule | Class | Profile | PR | Status | Test |
 | --- | --- | --- | --- | --- | --- | --- |
-| DIA-1 | An ending diagonal occurs only as wave 5 or wave C. A top-level diagonal with no parent is assigned in PR-06: zigzag legs make it Ending, a 5-3-5-3-5 internal form makes it Leading, and monowave legs at the bottom degree make it Ending. | Position | Orthodox | PR-05 | Planned | `Ending_diagonal_only_in_wave5_or_c` |
-| DIA-2 | A leading diagonal occurs only as wave 1 or wave A. | Position | Orthodox | PR-05 | Planned | `Leading_diagonal_only_in_wave1_or_a` |
-| DIA-3 | Wave 4's pivot enters the price span of wave 1, measured from the origin pivot to the wave-1 pivot. Wicks do not satisfy this rule. Without that pivot overlap the pattern is not a diagonal. A wick overlap that fails IMP-4 is an invalid impulse and is not promoted to a diagonal. | Hard | Orthodox | PR-05 | Planned | `Diagonal_requires_overlap` |
-| DIA-4 | A contracting diagonal has converging boundaries through waves 1–3 and 2–4. Wave 3 is shorter than wave 1 in price, wave 5 is shorter than wave 3, wave 4 is shorter than wave 2, and wave 3's extreme still exceeds wave 1's extreme. | Hard | Orthodox | PR-05 | Planned | `Contracting_diagonal_boundaries_converge` |
-| DIA-5 | An expanding diagonal has diverging boundaries and the mirror length rules: each actionary wave is longer than the previous, and each corrective wave is longer than the previous. The classification is hard. The score penalty is the weight in the weights table. | Hard | Orthodox | PR-05 | Planned | `Expanding_diagonal_boundaries_diverge` |
+| DIA-1 | An ending diagonal occurs only as wave 5 or wave C. A top-level diagonal with no parent is assigned in PR-06: zigzag legs make it Ending, a 5-3-5-3-5 internal form makes it Leading, and monowave legs at the bottom degree make it Ending. | Position | Orthodox | PR-05 | Implemented | `Ending_diagonal_only_in_wave5_or_c` |
+| DIA-2 | A leading diagonal occurs only as wave 1 or wave A. | Position | Orthodox | PR-05 | Implemented | `Leading_diagonal_only_in_wave1_or_a` |
+| DIA-3 | Wave 4's pivot enters the price span of wave 1, measured from the origin pivot to the wave-1 pivot. Wicks do not satisfy this rule. Without that pivot overlap the pattern is not a diagonal. A wick overlap that fails IMP-4 is an invalid impulse and is not promoted to a diagonal. | Hard | Orthodox | PR-05 | Implemented | `Diagonal_requires_overlap` |
+| DIA-4 | A contracting diagonal has converging boundaries through waves 1–3 and 2–4. Wave 3 is shorter than wave 1 in price, wave 5 is shorter than wave 3, wave 4 is shorter than wave 2, and wave 3's extreme still exceeds wave 1's extreme. | Hard | Orthodox | PR-05 | Implemented | `Contracting_diagonal_boundaries_converge` |
+| DIA-5 | An expanding diagonal has diverging boundaries and the mirror length rules: each actionary wave is longer than the previous, and each corrective wave is longer than the previous. The classification is hard. The score penalty is the weight in the weights table. | Hard | Orthodox | PR-05 | Implemented | `Expanding_diagonal_boundaries_diverge` |
 | DIA-6 | Each leg of an ending diagonal subdivides as a zigzag. | Hard | Orthodox | PR-06 | Planned | `Ending_diagonal_legs_are_zigzags` |
 | DIA-7 | A leading diagonal's legs are either 5-3-5-3-5 or 3-3-3-3-3. Both are valid. | Hard | Orthodox | PR-06 | Planned | `Leading_diagonal_accepts_both_internal_forms` |
-| DIA-8 | Wave 2 of a diagonal does not pass the start of wave 1. A touch invalidates. | Hard | Orthodox | PR-05 | Planned | `Diagonal_wave2_holds_the_origin` |
-| DIA-9 | Wave 3 of a diagonal is never the shortest of waves 1, 3, and 5, in price and in percent, with the same tie rule as IMP-2 and IMP-3. | Hard | Orthodox | PR-05 | Planned | `Diagonal_wave3_is_not_shortest` |
+| DIA-8 | Wave 2 of a diagonal does not pass the start of wave 1. A touch invalidates. | Hard | Orthodox | PR-05 | Implemented | `Diagonal_wave2_holds_the_origin` |
+| DIA-9 | Wave 3 of a diagonal is never the shortest of waves 1, 3, and 5, in price and in percent, with the same tie rule as IMP-2 and IMP-3. | Hard | Orthodox | PR-05 | Implemented | `Diagonal_wave3_is_not_shortest` |
 | DIA-10 | A throw-over of the 1–3 boundary raises the guideline score. It is not required. | Guideline | Orthodox | PR-07 | Planned | `Diagonal_throwover_is_a_guideline` |
 
 ## Zigzags

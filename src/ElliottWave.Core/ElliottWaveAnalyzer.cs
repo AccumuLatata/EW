@@ -35,6 +35,7 @@ public static class ElliottWaveAnalyzer
         var found = ImpulseScanner.Find(window, capped, request.ClampedSwingStep);
         found.AddRange(CorrectiveScanner.Find(window, capped, request.ClampedSwingStep));
         found.AddRange(TriangleScanner.Find(capped, request.ClampedSwingStep, found));
+        found.AddRange(DiagonalScanner.Find(capped, request.ClampedSwingStep));
         return PatternRank.Choose(found);
     }
 }
