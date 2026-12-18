@@ -19,6 +19,18 @@ public static class CorrectiveScorer
             left.Channels.Concat(right.Channels).ToArray());
     }
 
+    public static Scored YVersusW(Pattern w, Pattern y)
+    {
+        int sign = PriceMath.Sign(w.Direction);
+        double waveW = (w.End.Price - w.Origin.Price) * sign;
+        double waveY = (y.End.Price - y.Origin.Price) * sign;
+        double ratio = waveW > 0 ? waveY / waveW : double.NaN;
+        var fibs = new List<FibEvidence>();
+        double denominator = 0;
+        double earned = Fib(fibs, "Y of W", y.Origin, y.End, waveW, ratio, sign, Weights.YVersusW, ref denominator, 0.618, 1.0);
+        return new Scored(earned, denominator, fibs, []);
+    }
+
     public static Scored Score(PatternFamily family, WaveDirection direction, IReadOnlyList<Swing> pivots)
     {
         int sign = PriceMath.Sign(direction);
@@ -40,21 +52,25 @@ public static class CorrectiveScorer
 
         if (family == PatternFamily.Zigzag)
         {
-            denominator += 10;
-            earned += cBeyondA ? 10 : 0;
-            earned += Fib(fibs, endB, endC, waveA, ratio, sign, 15, ref denominator, 0.618, 1.0, 1.618);
+            denominator += Weights.CBeyondA;
+            earned += cBeyondA ? Weights.CBeyondA : 0;
+            earned += Fib(fibs, "C of A", endB, endC, waveA, ratio, sign, Weights.CorrectiveC, ref denominator, 0.618, 1.0, 1.618);
         }
         else if (family is PatternFamily.RegularFlat or PatternFamily.ExpandedFlat or PatternFamily.RunningFlat)
         {
-            earned += Fib(fibs, endB, endC, waveA, ratio, sign, 15, ref denominator, 1.0, 1.618);
+            earned += Fib(fibs, "C of A", endB, endC, waveA, ratio, sign, Weights.CorrectiveC, ref denominator, 1.0, 1.618);
+            if (family == PatternFamily.ExpandedFlat)
+                earned += ExpandedB(fibs, origin, endA, endB, waveA, sign, ref denominator);
         }
 
-        earned += Channel(channels, origin, endB, endA, endC, waveA, 15, ref denominator);
+        earned += Time(fibs, origin, endA, endB, endC, ref denominator);
+        earned += Channel(channels, origin, endB, endA, endC, waveA, Weights.Channel, ref denominator);
         return new Scored(earned, denominator, fibs, channels);
     }
 
     private static double Fib(
         List<FibEvidence> fibs,
+        string name,
         Swing from,
         Swing to,
         double waveA,
@@ -71,7 +87,7 @@ public static class CorrectiveScorer
         foreach (double ideal in ideals)
         {
             fibs.Add(new FibEvidence(
-                "C of A",
+                name,
                 from.TimeUtc,
                 to.TimeUtc,
                 from.Price,
@@ -82,6 +98,44 @@ public static class CorrectiveScorer
         }
 
         return weight * Proximity(deviation);
+    }
+
+    private static double ExpandedB(
+        List<FibEvidence> fibs,
+        Swing origin,
+        Swing endA,
+        Swing endB,
+        double waveA,
+        int sign,
+        ref double denominator)
+    {
+        double waveB = (endA.Price - endB.Price) * sign;
+        double ratio = waveA > 0 ? waveB / waveA : double.NaN;
+        return Fib(fibs, "B of A", origin, endB, waveA, ratio, -sign, Weights.ExpandedFlatB, ref denominator, 1.236, 1.382);
+    }
+
+    private static double Time(List<FibEvidence> fibs, Swing origin, Swing endA, Swing endB, Swing endC, ref double denominator)
+    {
+        double barsA = endA.X - origin.X;
+        double barsC = endC.X - endB.X;
+        double ratio = barsA > 0 ? barsC / barsA : double.NaN;
+        denominator += Weights.TimeRatio;
+        double[] ideals = [0.618, 1, 1.618];
+        double deviation = double.IsFinite(ratio) ? ideals.Min(ideal => Math.Abs(ratio - ideal)) : double.PositiveInfinity;
+        foreach (double ideal in ideals)
+        {
+            fibs.Add(new FibEvidence(
+                "Time of A and C",
+                endA.TimeUtc,
+                endC.TimeUtc,
+                endA.Price,
+                endC.Price,
+                ideal,
+                ratio,
+                Math.Abs(ratio - ideal)));
+        }
+
+        return Weights.TimeRatio * Proximity(deviation);
     }
 
     private static double Channel(

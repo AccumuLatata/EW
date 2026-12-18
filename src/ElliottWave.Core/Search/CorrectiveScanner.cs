@@ -82,7 +82,9 @@ public static class CorrectiveScanner
                 if (!EndsBeyond(w, y) || !XHolds(swings, indexOf, w, w.End.Sequence, y.Origin.Sequence))
                     continue;
 
-                CorrectiveScorer.Scored wy = CorrectiveScorer.Scored.Sum(Score(w), Score(y));
+                CorrectiveScorer.Scored wy = CorrectiveScorer.Scored.Sum(
+                    CorrectiveScorer.Scored.Sum(Score(w), Score(y)),
+                    CorrectiveScorer.YVersusW(w, y));
                 found.Add(Joined(PatternFamily.DoubleZigzag, w, y, wy, "W-X-Y. Y ends beyond W."));
 
                 foreach (Pattern z in After(byOrigin, y, maxSwingStep))

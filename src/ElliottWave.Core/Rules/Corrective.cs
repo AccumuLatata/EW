@@ -78,7 +78,8 @@ public static class Corrective
             family == PatternFamily.Zigzag ? "Wave B does not pass the start of wave A." : "",
             [new RuleCheck(family.ToString(), true, true, detail)],
             scored.Fibs,
-            scored.Channels);
+            scored.Channels,
+            GuidelineDenominator: scored.Denominator);
     }
 
     private static bool Alternates(WaveDirection direction, IReadOnlyList<Swing> pivots)

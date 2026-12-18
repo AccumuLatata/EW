@@ -214,7 +214,7 @@ public static class ImpulseScanner
         if (!inspection.IsValid || !OriginHolds(bars, direction, pivots) || !Wave4Holds(bars, direction, pivots))
             return null;
 
-        ScoredImpulse scored = ImpulseScorer.Score(direction, pivots, inspection);
+        ScoredImpulse scored = ImpulseScorer.Score(direction, pivots, inspection, bars);
         return new Pattern(
             PatternFamily.Impulse,
             direction,
@@ -225,12 +225,14 @@ public static class ImpulseScanner
             pivots[5].IsDeveloping ? PivotStatus.Developing : PivotStatus.Confirmed,
             inspection.Truncated,
             scored.Score,
-            NormalizeImpulse(scored.Score, inspection),
+            NormalizeImpulse(scored),
             inspection.InvalidationPrice,
             inspection.InvalidationRule,
             inspection.Rules,
             scored.Fibs,
-            scored.Channels);
+            scored.Channels,
+            GuidelineDenominator: scored.Denominator,
+            GuidelinePenalty: scored.Penalty);
     }
 
     private static CountSet Choose(List<Pattern> found)
@@ -256,14 +258,12 @@ public static class ImpulseScanner
         return new CountSet(primary, alternate);
     }
 
-    private static double NormalizeImpulse(double rawScore, ImpulseInspection inspection)
+    private static double NormalizeImpulse(ScoredImpulse scored)
     {
-        const double Denominator = 130;
-        double penalty = inspection.Truncated ? 8 : 0;
-        if (inspection.Wave4Retrace > 0.50)
-            penalty += Math.Min(15, (inspection.Wave4Retrace - 0.50) * 40);
-        double earned = rawScore + penalty;
-        return Math.Clamp((100 * earned / Denominator) - penalty, 0, 100);
+        if (scored.Denominator <= 0)
+            return 0;
+        double earned = scored.Score + scored.Penalty;
+        return Math.Clamp((100 * earned / scored.Denominator) - scored.Penalty, 0, 100);
     }
 
     private static bool Wave4Holds(IReadOnlyList<Bar> bars, WaveDirection direction, IReadOnlyList<Swing> pivots)

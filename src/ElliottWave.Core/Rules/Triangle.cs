@@ -45,6 +45,8 @@ public static class Triangle
             return null;
 
         var boundary = Boundaries(endA, endC, endB, endD, endE);
+        bool eMisses = EMisses(endA, endC, endE);
+        double earned = eMisses ? Weights.TriangleE : 0;
         return new Pattern(
             family.Value,
             direction,
@@ -54,14 +56,22 @@ public static class Triangle
             PatternPhase.Complete,
             endE.IsDeveloping ? PivotStatus.Developing : PivotStatus.Confirmed,
             false,
-            0,
-            0,
+            earned,
+            Weights.TriangleE <= 0 ? 0 : 100 * earned / Weights.TriangleE,
             origin.Price,
             "",
             [new RuleCheck(family.Value.ToString(), true, true, bExceedsOrigin ? "Running." : "Boundaries hold.")],
-            [],
+            [new FibEvidence("Triangle E", endC.TimeUtc, endE.TimeUtc, endC.Price, endE.Price, 1, eMisses ? 1 : 0, eMisses ? 0 : 1)],
             [boundary],
-            bExceedsOrigin);
+            bExceedsOrigin,
+            GuidelineDenominator: Weights.TriangleE);
+    }
+
+    private static bool EMisses(Swing endA, Swing endC, Swing endE)
+    {
+        var boundary = new TrendLine(endA.X, endA.Price, endC.X, endC.Price);
+        double line = boundary.PriceAt(endE.X);
+        return Math.Abs(endE.Price - line) > PriceMath.Epsilon(line);
     }
 
     private static bool Passes(WaveDirection direction, double price, double limit) =>

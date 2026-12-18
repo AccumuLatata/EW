@@ -205,6 +205,8 @@ public static class TriangleScanner
         CorrectiveScorer.Scored total = components
             .Select(component => Score(component, scored))
             .Aggregate(new CorrectiveScorer.Scored(0, 0, [], []), CorrectiveScorer.Scored.Sum);
+        if (family == PatternFamily.DoubleThree && components.Count >= 2)
+            total = CorrectiveScorer.Scored.Sum(total, CombinationGuidelines(components[0], components[1]));
         Swing[] pivots = components.SelectMany(component => component.Pivots).ToArray();
         return new Pattern(
             family,
@@ -221,7 +223,31 @@ public static class TriangleScanner
             "",
             [new RuleCheck(family.ToString(), true, true, detail)],
             total.Fibs,
-            total.Channels);
+            total.Channels,
+            GuidelineDenominator: total.Denominator);
+    }
+
+    private static CorrectiveScorer.Scored CombinationGuidelines(Pattern w, Pattern y)
+    {
+        double x = Math.Abs(y.Origin.Price - w.End.Price);
+        double wLength = Math.Abs(w.End.Price - w.Origin.Price);
+        double yLength = Math.Abs(y.End.Price - y.Origin.Price);
+        bool longerX = x > wLength + PriceMath.Epsilon(wLength) && x > yLength + PriceMath.Epsilon(yLength);
+        bool oneZigzag = (w.Family == PatternFamily.Zigzag) != (y.Family == PatternFamily.Zigzag);
+        var fibs = new List<FibEvidence>
+        {
+            new(
+                "Combination X",
+                w.End.TimeUtc,
+                y.Origin.TimeUtc,
+                w.End.Price,
+                y.Origin.Price,
+                1,
+                wLength > 0 ? x / wLength : 0,
+                longerX ? 1 : 0),
+        };
+        double earned = (oneZigzag ? Weights.OneZigzagInDoubleThree : 0) - (longerX ? Weights.OneZigzagInDoubleThree : 0);
+        return new CorrectiveScorer.Scored(earned, Weights.OneZigzagInDoubleThree, fibs, []);
     }
 
     private static CorrectiveScorer.Scored Score(Pattern pattern, Dictionary<Pattern, CorrectiveScorer.Scored> scored)
