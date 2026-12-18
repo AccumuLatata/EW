@@ -1,0 +1,48 @@
+namespace ElliottWave;
+
+public enum StrokeKind
+{
+    Impulse,
+    Fibonacci,
+    Channel,
+    Invalidation,
+}
+
+public sealed record RuleCheck(string Rule, bool Passed, bool Required, string Detail);
+
+public sealed record FibEvidence(
+    string Name,
+    DateTime FromTime,
+    DateTime ToTime,
+    double FromPrice,
+    double LevelPrice,
+    double ExpectedRatio,
+    double ActualRatio,
+    double Deviation)
+{
+    public bool WithinGuideline => Deviation <= 0.08;
+}
+
+public sealed record ChannelLine(
+    string Name,
+    DateTime Time1,
+    double Price1,
+    DateTime Time2,
+    double Price2);
+
+public sealed record ChannelEvidence(string Name, ChannelLine Base, ChannelLine Parallel, double Deviation);
+
+public sealed record ChartLine(
+    StrokeKind Kind,
+    DateTime Time1,
+    double Price1,
+    DateTime Time2,
+    double Price2,
+    string Label);
+
+public sealed record ChartLabel(DateTime Time, double Price, string Text, bool Above);
+
+public sealed record ChartScene(
+    IReadOnlyList<ChartLine> Lines,
+    IReadOnlyList<ChartLabel> Labels,
+    string? Reasoning);
