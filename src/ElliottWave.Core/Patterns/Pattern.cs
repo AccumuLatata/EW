@@ -9,6 +9,11 @@ public enum PatternFamily
     RegularFlat,
     ExpandedFlat,
     RunningFlat,
+    ContractingTriangle,
+    BarrierTriangle,
+    ExpandingTriangle,
+    DoubleThree,
+    TripleThree,
 }
 
 public enum PatternPhase
@@ -23,7 +28,7 @@ public enum PivotStatus
 }
 
 /// <summary>
-/// One Elliott pattern. PR-03 carries a completed impulse, zigzag, double or triple zigzag, or flat, with no children.
+/// One Elliott pattern. PR-04 adds triangles and sideways combinations. Running is a flag on a triangle, not a separate boundary class.
 /// </summary>
 public sealed record Pattern(
     PatternFamily Family,
@@ -40,7 +45,8 @@ public sealed record Pattern(
     string InvalidationRule,
     IReadOnlyList<RuleCheck> Rules,
     IReadOnlyList<FibEvidence> Fibs,
-    IReadOnlyList<ChannelEvidence> Channels)
+    IReadOnlyList<ChannelEvidence> Channels,
+    bool Running = false)
 {
     public const string UnassignedDegree = "Unassigned";
 

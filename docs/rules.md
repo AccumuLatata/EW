@@ -91,11 +91,11 @@ The boundary class is one of contracting, barrier, or expanding. Running is an a
 | ID | Rule | Class | Profile | PR | Status | Test |
 | --- | --- | --- | --- | --- | --- | --- |
 | TRI-1 | A triangle has five corrective legs, 3-3-3-3-3. Wave E may itself be a triangle. The other four legs are not triangles. | Hard | Orthodox | PR-06 | Planned | `Triangle_legs_are_threes` |
-| TRI-2 | A triangle occurs only as wave 4, wave B, the last actionary component of a combination (Y or Z), or the final X of a double or triple zigzag or combination. It never occurs as wave 2. PR-04 tests this with a parent slot. IMP-11 tests the live search. | Position | Orthodox | PR-04 | Planned | `Triangle_position_matches_the_table` |
-| TRI-3 | Contracting triangle: boundaries through A–C and B–D converge. E is not a point on the boundary. C does not pass the end of A, D does not pass the end of B, and E does not pass the end of C. | Hard | Orthodox | PR-04 | Planned | `Contracting_triangle_converges` |
-| TRI-4 | Barrier triangle: one boundary changes by at most 25% of the triangle's height, and the other side converges. Height is the highest pivot minus the lowest pivot among A through E. Barrier wins over contracting when exactly one side is horizontal. When both sides are inside the band, the class is contracting. | Hard | Orthodox | PR-04 | Planned | `Barrier_triangle_has_one_horizontal_side` |
-| TRI-5 | Expanding triangle: the two boundaries diverge. C passes the end of A, D passes the end of B, and E passes the end of C. | Hard | Orthodox | PR-04 | Planned | `Expanding_triangle_diverges` |
-| TRI-6 | Running is a flag: wave B exceeds the start of wave A, and the boundary class still holds. | Hard | Orthodox | PR-04 | Planned | `Running_triangle_b_exceeds_the_origin` |
+| TRI-2 | A triangle occurs only as wave 4, wave B, the last actionary component of a combination (Y or Z), or the final X of a double or triple zigzag or combination. It never occurs as wave 2. PR-04 tests this with a parent slot. IMP-11 tests the live search. | Position | Orthodox | PR-04 | Implemented | `Triangle_position_matches_the_table` |
+| TRI-3 | Contracting triangle: boundaries through A–C and B–D converge. E is not a point on the boundary. C does not pass the end of A, D does not pass the end of B, and E does not pass the end of C. | Hard | Orthodox | PR-04 | Implemented | `Contracting_triangle_converges` |
+| TRI-4 | Barrier triangle: one boundary changes by at most 25% of the triangle's height, and the other side converges. Height is the highest pivot minus the lowest pivot among A through E. Barrier wins over contracting when exactly one side is horizontal. When both sides are inside the band, the class is contracting. | Hard | Orthodox | PR-04 | Implemented | `Barrier_triangle_has_one_horizontal_side` |
+| TRI-5 | Expanding triangle: the two boundaries diverge. C passes the end of A, D passes the end of B, and E passes the end of C. | Hard | Orthodox | PR-04 | Implemented | `Expanding_triangle_diverges` |
+| TRI-6 | Running is a flag: wave B exceeds the start of wave A, and the boundary class still holds. | Hard | Orthodox | PR-04 | Implemented | `Running_triangle_b_exceeds_the_origin` |
 | TRI-7 | Wave E may undershoot or overthrow the A–C boundary. That does not relax the leg-length rule against C's end. | Guideline | Orthodox | PR-07 | Planned | `Triangle_e_overshoot_is_a_guideline` |
 | TRI-8 | The thrust after a triangle is a zone centered on the width of the widest part of the triangle. The half-width is the greater of two ticks and 0.1 ATR. | Guideline | Orthodox | PR-07 | Planned | `Triangle_thrust_target` |
 
@@ -105,11 +105,11 @@ Sideways means the price distance from the start of W to the end of the last act
 
 | ID | Rule | Class | Profile | PR | Status | Test |
 | --- | --- | --- | --- | --- | --- | --- |
-| COM-1 | A double three is a sideways W-X-Y. | Hard | Orthodox | PR-04 | Planned | `Double_three_is_sideways_wxy` |
-| COM-2 | A triple three is a sideways W-X-Y-X-Z. | Hard | Orthodox | PR-04 | Planned | `Triple_three_is_wxyxz` |
+| COM-1 | A double three is a sideways W-X-Y. | Hard | Orthodox | PR-04 | Implemented | `Double_three_is_sideways_wxy` |
+| COM-2 | A triple three is a sideways W-X-Y-X-Z. | Hard | Orthodox | PR-04 | Implemented | `Triple_three_is_wxyxz` |
 | COM-3 | W, Y, Z, and X are corrective patterns. | Hard | Orthodox | PR-06 | Planned | `Combination_components_are_corrective` |
-| COM-4 | A combination contains at most one triangle, and it is the last actionary component or the final X. | Position | Orthodox | PR-04 | Planned | `Combination_has_at_most_one_triangle` |
-| COM-5 | Two zigzags joined by X whose Y ends beyond W are the double zigzag from ZIG-6, not a double three. | Hard | Orthodox | PR-04 | Planned | `Directional_two_zigzags_are_not_a_double_three` |
+| COM-4 | A combination contains at most one triangle, and it is the last actionary component or the final X. | Position | Orthodox | PR-04 | Implemented | `Combination_has_at_most_one_triangle` |
+| COM-5 | Two zigzags joined by X whose Y ends beyond W are the double zigzag from ZIG-6, not a double three. | Hard | Orthodox | PR-04 | Implemented | `Directional_two_zigzags_are_not_a_double_three` |
 | COM-6 | X is shorter in price than both neighboring actionary waves. A longer X lowers the guideline score and stays valid. | Guideline | Orthodox | PR-07 | Planned | `Combination_x_is_not_the_extended_leg` |
 | COM-7 | A double three scores higher when exactly one of W and Y is a zigzag. | Guideline | Orthodox | PR-07 | Planned | `Double_three_prefers_one_zigzag` |
 

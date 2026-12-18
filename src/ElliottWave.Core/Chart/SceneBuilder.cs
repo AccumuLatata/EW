@@ -94,7 +94,8 @@ public static class SceneBuilder
         string side = count.Direction == WaveDirection.Bullish ? "Bullish" : "Bearish";
         string developing = count.LastPivotDeveloping ? ", last pivot unconfirmed" : "";
         string truncated = count.Truncated ? ", fifth truncated" : "";
-        text.Append(CultureInfo.InvariantCulture, $"{side} {FamilyName(count.Family)}, guideline score {count.NormalizedScore:0.##}{truncated}{developing}");
+        string running = count.Running ? ", running" : "";
+        text.Append(CultureInfo.InvariantCulture, $"{side} {FamilyName(count.Family)}{running}, guideline score {count.NormalizedScore:0.##}{truncated}{developing}");
 
         foreach (RuleCheck rule in count.Rules.Where(rule => rule.Required || !rule.Passed))
             text.Append('\n').Append(rule.Detail);
@@ -131,6 +132,37 @@ public static class SceneBuilder
             yield break;
         }
 
+        if (PatternPositions.IsTriangle(count))
+        {
+            yield return (1, "(A)");
+            yield return (2, "(B)");
+            yield return (3, "(C)");
+            yield return (4, "(D)");
+            yield return (5, "(E)");
+            yield break;
+        }
+
+        if (count.Family == PatternFamily.DoubleThree && count.Children.Count == 2)
+        {
+            int w = count.Children[0].Pivots.Count;
+            yield return (w - 1, "(W)");
+            yield return (w, "(X)");
+            yield return (w + count.Children[1].Pivots.Count - 1, "(Y)");
+            yield break;
+        }
+
+        if (count.Family == PatternFamily.TripleThree && count.Children.Count == 3)
+        {
+            int w = count.Children[0].Pivots.Count;
+            int y = count.Children[1].Pivots.Count;
+            yield return (w - 1, "(W)");
+            yield return (w, "(X)");
+            yield return (w + y - 1, "(Y)");
+            yield return (w + y, "(X)");
+            yield return (w + y + count.Children[2].Pivots.Count - 1, "(Z)");
+            yield break;
+        }
+
         yield return (1, "(A)");
         yield return (2, "(B)");
         yield return (3, "(C)");
@@ -145,6 +177,11 @@ public static class SceneBuilder
         PatternFamily.RegularFlat => "regular flat",
         PatternFamily.ExpandedFlat => "expanded flat",
         PatternFamily.RunningFlat => "running flat",
+        PatternFamily.ContractingTriangle => "contracting triangle",
+        PatternFamily.BarrierTriangle => "barrier triangle",
+        PatternFamily.ExpandingTriangle => "expanding triangle",
+        PatternFamily.DoubleThree => "double three",
+        PatternFamily.TripleThree => "triple three",
         _ => "pattern",
     };
 

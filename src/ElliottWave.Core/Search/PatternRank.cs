@@ -11,7 +11,10 @@ public static class PatternRank
         PatternFamily.RegularFlat => 5,
         PatternFamily.ExpandedFlat => 6,
         PatternFamily.RunningFlat => 7,
-        _ => 9,
+        PatternFamily.ContractingTriangle or PatternFamily.BarrierTriangle or PatternFamily.ExpandingTriangle => 8,
+        PatternFamily.DoubleThree => 9,
+        PatternFamily.TripleThree => 10,
+        _ => 20,
     };
 
     public static CountSet Choose(IReadOnlyList<Pattern> found)
