@@ -35,7 +35,7 @@ public static class NestedSearch
 
         Dictionary<int, int> indexOf = Indexes(swings);
         string bottom = Degree.Lower(anchor, depth - 1);
-        List<Pattern> pool = found.Select(pattern => Decorate(pattern, bottom, stepChildren: false)).ToList();
+        List<Pattern> pool = found.Select(pattern => Decorate(pattern, bottom, stepChildren: true)).ToList();
         if (swings.Count >= 48 && pool.Count > 80)
             pool = BestFromStart(pool, 1);
         for (int level = 2; level <= depth; level++)
@@ -49,6 +49,8 @@ public static class NestedSearch
             assembled.AddRange(Diagonals(indexOf, pool, degree));
             assembled.AddRange(Promote(found, pool, degree));
             pool = PatternRank.TakeBest(assembled, BeamWidth);
+            if (swings.Count >= 48 && pool.Count > 80)
+                pool = BestFromStart(pool, 1);
             if (pool.Count == 0)
                 break;
         }
@@ -140,7 +142,10 @@ public static class NestedSearch
                     continue;
 
                 any = true;
-                if (Structure.Allows(family, slot, pattern))
+                bool fits = Structure.Allows(family, slot, pattern);
+                if (fits && slot == WaveSlot.FinalX)
+                    fits = PatternPositions.CombinationAllows(actionary, pattern);
+                if (fits)
                     allowed = true;
             }
 
@@ -167,7 +172,7 @@ public static class NestedSearch
                     return [];
 
                 Pattern? shape = ImpulseScanner.Accept(bars, node.Direction, Endpoints(node));
-                if (shape is null || !LegsAllowed(PatternFamily.Impulse, MotiveSlots, node, DiagonalStyle.Unassigned))
+                if (shape is null || !LegsAllowed(PatternFamily.Impulse, MotiveSlots, node, DiagonalStyle.Unassigned) || !Wave4InteriorHolds(node))
                     return [];
 
                 return [shape with { Degree = degree, Children = Copy(node) }];
@@ -238,7 +243,7 @@ public static class NestedSearch
                     return [];
 
                 Pattern? shape = Diagonal.Classify(node.Direction, Endpoints(node));
-                if (shape is null || !LegsAllowed(shape.Family, MotiveSlots, node, style))
+                if (shape is null || !LegsAllowed(shape.Family, MotiveSlots, node, style) || !DiagonalWave2Holds(node))
                     return [];
 
                 return [shape with { Degree = degree, Children = Copy(node), Style = style }];
@@ -363,6 +368,32 @@ public static class NestedSearch
             if (i == 1 && (bullish ? !PriceMath.Greater(end, origin) : !PriceMath.Less(end, origin)))
                 return false;
             if (i is 2 or 3 && (bullish ? !PriceMath.Greater(end, wave1) : !PriceMath.Less(end, wave1)))
+                return false;
+        }
+
+        return true;
+    }
+
+    private static bool Wave4InteriorHolds(Node node)
+    {
+        double wave1 = node.Legs[0].End.Price;
+        bool bullish = node.Direction == WaveDirection.Bullish;
+        foreach (Swing pivot in node.Legs[3].Pivots)
+        {
+            if (bullish ? !PriceMath.Greater(pivot.Price, wave1) : !PriceMath.Less(pivot.Price, wave1))
+                return false;
+        }
+
+        return true;
+    }
+
+    private static bool DiagonalWave2Holds(Node node)
+    {
+        double origin = node.Legs[0].Origin.Price;
+        bool bullish = node.Direction == WaveDirection.Bullish;
+        foreach (Swing pivot in node.Legs[1].Pivots)
+        {
+            if (bullish ? !PriceMath.Greater(pivot.Price, origin) : !PriceMath.Less(pivot.Price, origin))
                 return false;
         }
 

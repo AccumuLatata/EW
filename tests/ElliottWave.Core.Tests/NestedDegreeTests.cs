@@ -54,6 +54,37 @@ public class NestedDegreeTests
         Pattern built = LiveImpulseWithTriangleWave4();
         Assert.True(PatternPositions.IsTriangle(built.Children[3]));
         Assert.True(built.Children[3].Pivots.Count > 2);
+
+        Swing[] wickSwings =
+        [
+            SwingAt(0, 100, SwingKind.Low),
+            SwingAt(1, 120, SwingKind.High),
+            SwingAt(2, 110, SwingKind.Low),
+            SwingAt(3, 160, SwingKind.High),
+            SwingAt(5, 130, SwingKind.Low),
+            SwingAt(6, 175, SwingKind.High),
+        ];
+        Bar[] wickBars =
+        [
+            Bar.Point(0, 100),
+            Bar.Point(1, 120),
+            Bar.Point(2, 110),
+            Bar.Point(3, 160),
+            new(4, DateTime.UnixEpoch.AddMinutes(4), 150, 150, 119, 140, 0),
+            Bar.Point(5, 130),
+            Bar.Point(6, 175),
+        ];
+        var wickLegs = new List<Pattern>
+        {
+            PatternOf(PatternFamily.Impulse, WaveDirection.Bullish, [wickSwings[0], wickSwings[1]]),
+            PatternOf(PatternFamily.Zigzag, WaveDirection.Bearish, [wickSwings[1], wickSwings[2]]),
+            PatternOf(PatternFamily.Impulse, WaveDirection.Bullish, [wickSwings[2], wickSwings[3]]),
+            PatternOf(PatternFamily.Zigzag, WaveDirection.Bearish, [wickSwings[3], wickSwings[4]]),
+            PatternOf(PatternFamily.Impulse, WaveDirection.Bullish, [wickSwings[4], wickSwings[5]]),
+        };
+        Assert.DoesNotContain(
+            NestedSearch.Complete(wickBars, wickSwings, wickLegs, 2, Degree.Minute),
+            pattern => pattern.Family == PatternFamily.Impulse);
     }
 
     [Fact]
@@ -295,6 +326,15 @@ public class NestedDegreeTests
         Pattern flat = PatternOf(PatternFamily.ExpandedFlat, WaveDirection.Bearish, [start, endA, endB, endC]);
         Assert.True(Structure.MayPassOrigin(flat));
         Assert.True(Structure.Contained(WaveDirection.Bullish, origin.Price, start, endC, flat, Index));
+        Pattern later = PatternOf(
+            PatternFamily.Zigzag,
+            WaveDirection.Bullish,
+            [SwingAt(5, 140, SwingKind.Low), SwingAt(6, 170, SwingKind.High), SwingAt(7, 150, SwingKind.Low), SwingAt(8, 180, SwingKind.High)]);
+        Pattern combination = PatternOf(
+            PatternFamily.DoubleThree,
+            WaveDirection.Bearish,
+            flat.Pivots.Concat(later.Pivots).ToArray()) with { Children = [flat, later] };
+        Assert.True(Structure.Contained(WaveDirection.Bullish, origin.Price, flat.Origin, later.End, combination, Index));
 
         Pattern breached = PatternOf(PatternFamily.ExpandedFlat, WaveDirection.Bearish, [start, SwingAt(2, 80, SwingKind.Low), endB, endC]);
         Assert.False(Structure.Contained(WaveDirection.Bullish, origin.Price, start, endC, breached, Index));
@@ -418,11 +458,11 @@ public class NestedDegreeTests
         Swing[] trianglePivots =
         [
             SwingAt(3, 200, SwingKind.High),
-            SwingAt(13, 100, SwingKind.Low),
-            SwingAt(23, 180, SwingKind.High),
-            SwingAt(33, 120, SwingKind.Low),
-            SwingAt(43, 160, SwingKind.High),
-            SwingAt(53, 140, SwingKind.Low),
+            SwingAt(13, 150, SwingKind.Low),
+            SwingAt(23, 190, SwingKind.High),
+            SwingAt(33, 160, SwingKind.Low),
+            SwingAt(43, 180, SwingKind.High),
+            SwingAt(53, 170, SwingKind.Low),
         ];
         Pattern? triangle = Triangle.Classify(WaveDirection.Bearish, trianglePivots);
         Assert.NotNull(triangle);

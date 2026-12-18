@@ -89,7 +89,7 @@ public static class Structure
             if (!beyondOrigin)
                 continue;
 
-            if (IsConnector(child, i) && MayPassOrigin(child))
+            if (BeyondOriginAllowed(child, i))
                 continue;
 
             return false;
@@ -193,6 +193,27 @@ public static class Structure
         child.Family == PatternFamily.Impulse || IsDiagonal(child.Family);
 
     private static bool IsCorrective(Pattern child) => !IsMotive(child);
+
+    private static bool BeyondOriginAllowed(Pattern child, int pivotIndex)
+    {
+        if (IsConnector(child, pivotIndex) && MayPassOrigin(child))
+            return true;
+
+        if (!IsCombination(child.Family))
+            return false;
+
+        int offset = 0;
+        foreach (Pattern component in child.Children)
+        {
+            int local = pivotIndex - offset;
+            if (local >= 0 && local < component.Pivots.Count)
+                return BeyondOriginAllowed(component, local);
+
+            offset += component.Pivots.Count;
+        }
+
+        return false;
+    }
 
     private static bool IsConnector(Pattern child, int pivotIndex) =>
         pivotIndex == 2 && (child.Family == PatternFamily.Zigzag || IsFlat(child.Family) || IsTriangle(child.Family));
