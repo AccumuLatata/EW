@@ -2,7 +2,7 @@ namespace ElliottWave;
 
 public static class Diagonal
 {
-    public const double ExpandingPenalty = 10;
+    public const double ExpandingPenalty = Weights.ExpandingDiagonalPenalty;
 
     public static Pattern? Classify(WaveDirection direction, IReadOnlyList<Swing> pivots)
     {
@@ -36,8 +36,16 @@ public static class Diagonal
             return null;
 
         PatternFamily family = contracting ? PatternFamily.ContractingDiagonal : PatternFamily.ExpandingDiagonal;
-        double penalty = expanding ? ExpandingPenalty : 0;
-        double score = Math.Clamp(0 - penalty, 0, 100);
+        bool throwOver = ThrowOver(direction, end1, end3, end5);
+        double award = throwOver ? Weights.ThrowOver : 0;
+        double penalty = (expanding ? ExpandingPenalty : 0) + GuidelineMath.RightLook([wave1, wave3, wave5], wave2, wave4);
+        double score = Math.Clamp((100 * award / Weights.ThrowOver) - penalty, 0, 100);
+        var boundary = new TrendLine(end1.X, end1.Price, end3.X, end3.Price);
+        ChannelEvidence throwLine = new(
+            "Throw-over",
+            new ChannelLine("1-3 boundary", end1.TimeUtc, end1.Price, end3.TimeUtc, end3.Price),
+            new ChannelLine("1-3 boundary extended", end3.TimeUtc, end3.Price, end5.TimeUtc, boundary.PriceAt(end5.X)),
+            throwOver ? 0 : 1);
         return new Pattern(
             family,
             direction,
@@ -52,8 +60,19 @@ public static class Diagonal
             origin.Price,
             "Wave 2 does not pass the start of wave 1.",
             [new RuleCheck(family.ToString(), true, true, expanding ? "Expanding diagonal penalty 10." : "Contracting diagonal.")],
-            [],
-            []);
+            [new FibEvidence("Throw-over", end4.TimeUtc, end5.TimeUtc, end4.Price, end5.Price, 1, throwOver ? 1 : 0, throwOver ? 0 : 1)],
+            [throwLine],
+            GuidelineDenominator: Weights.ThrowOver,
+            GuidelinePenalty: penalty);
+    }
+
+    private static bool ThrowOver(WaveDirection direction, Swing wave1, Swing wave3, Swing wave5)
+    {
+        var boundary = new TrendLine(wave1.X, wave1.Price, wave3.X, wave3.Price);
+        double line = boundary.PriceAt(wave5.X);
+        return direction == WaveDirection.Bullish
+            ? wave5.Price > line + PriceMath.Epsilon(line)
+            : wave5.Price < line - PriceMath.Epsilon(line);
     }
 
     private static bool HoldsOrigin(WaveDirection direction, Swing origin, Swing wave2) =>

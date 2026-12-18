@@ -99,7 +99,8 @@ public sealed class ElliottWaveIndicator : Indicator
 
     public override void OnPaintChart(PaintChartEventArgs args)
     {
-        string signature = $"{Shown}|{ShowFibs}|{ShowChannels}|{ShowReasoning}|{AtrLength}|{AtrMultiple}|{WindowBars}|{MaxSwingStep}|{AnchorDegree}|{Depth}|{HistoricalData.Count}";
+        double tick = Symbol != null && Symbol.TickSize > 0 ? Symbol.TickSize : 0.01;
+        string signature = $"{Shown}|{ShowFibs}|{ShowChannels}|{ShowReasoning}|{AtrLength}|{AtrMultiple}|{WindowBars}|{MaxSwingStep}|{AnchorDegree}|{Depth}|{tick}|{HistoricalData.Count}";
         if (dirty || signature != builtSignature)
         {
             Rebuild();
@@ -170,7 +171,7 @@ finally
 
         CountSet selection = ElliottWaveAnalyzer.Analyze(
             bars,
-            new AnalysisRequest(AtrLength, AtrMultiple, WindowBars, MaxSwingStep, Depth, AnchorDegree));
+            new AnalysisRequest(AtrLength, AtrMultiple, WindowBars, MaxSwingStep, Depth, AnchorDegree, Symbol != null && Symbol.TickSize > 0 ? Symbol.TickSize : 0.01));
 
         Pattern? count = selection.Choose(Shown);
         string? empty = Shown == CountSlot.Alternate && selection.Alternate is null

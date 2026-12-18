@@ -255,8 +255,11 @@ public class ScannerTests
         CountSet selection = ElliottWaveAnalyzer.Analyze(bars, new AnalysisRequest(3, 0.4, 50, 5, 1));
 
         Assert.NotNull(selection.Primary);
+        Assert.Equal(PatternFamily.Zigzag, selection.Primary.Family);
         Assert.Equal(WaveDirection.Bullish, selection.Primary.Direction);
         Assert.Equal(5, selection.Primary.End.BarIndex);
+        Assert.Equal(PatternFamily.Impulse, selection.Alternate!.Family);
+        Assert.Equal(5, selection.Alternate.End.BarIndex);
     }
 
     [Fact]
@@ -406,7 +409,9 @@ public class CatalogImpulseTests
         Assert.Empty(count.Children);
         Assert.Equal(PatternPhase.Complete, count.Phase);
         Assert.InRange(count.NormalizedScore, 0, 100);
-        Assert.Equal(100 * count.Score / 130, count.NormalizedScore, precision: 1);
+        Assert.Equal(175, count.GuidelineDenominator);
+        Assert.Equal(0, count.GuidelinePenalty);
+        Assert.Equal(100 * count.Score / count.GuidelineDenominator, count.NormalizedScore, precision: 1);
     }
 
     [Fact]
@@ -708,7 +713,7 @@ public class CatalogCorrectiveTests
 
         Assert.Contains(flat.Fibs, fib => fib.Name == "C of A" && fib.ExpectedRatio == 1);
         Assert.Contains(flat.Fibs, fib => fib.Name == "C of A" && fib.ExpectedRatio == 1.618);
-        Assert.DoesNotContain(flat.Fibs, fib => fib.ExpectedRatio == 0.618);
+        Assert.DoesNotContain(flat.Fibs, fib => fib.Name == "C of A" && fib.ExpectedRatio == 0.618);
     }
 
     [Fact]

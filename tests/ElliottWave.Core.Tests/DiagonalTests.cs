@@ -91,7 +91,7 @@ public class DiagonalTests
         Assert.NotNull(diagonal);
         Assert.Equal(PatternFamily.ExpandingDiagonal, diagonal.Family);
         Assert.Contains(diagonal.Rules, rule => rule.Detail.Contains("penalty 10", StringComparison.Ordinal));
-        Assert.Equal(0, diagonal.NormalizedScore);
+        Assert.Equal(90, diagonal.NormalizedScore);
         Assert.Equal(10, Diagonal.ExpandingPenalty);
     }
 

@@ -57,7 +57,9 @@ public sealed record Pattern(
     IReadOnlyList<FibEvidence> Fibs,
     IReadOnlyList<ChannelEvidence> Channels,
     bool Running = false,
-    DiagonalStyle Style = DiagonalStyle.Unassigned)
+    DiagonalStyle Style = DiagonalStyle.Unassigned,
+    double GuidelineDenominator = 0,
+    double GuidelinePenalty = 0)
 {
     public const string UnassignedDegree = "Unassigned";
 

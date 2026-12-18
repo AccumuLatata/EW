@@ -6,7 +6,8 @@ public sealed record AnalysisRequest(
     int WindowBars,
     int MaxSwingStep,
     int Depth = Degree.DefaultDepth,
-    string AnchorDegree = Degree.Minute)
+    string AnchorDegree = Degree.Minute,
+    double TickSize = 0.01)
 {
     public const int MinSwingStep = 1;
     public const int MaxSwingStepLimit = 11;
@@ -49,6 +50,9 @@ public static class ElliottWaveAnalyzer
             found,
             request.ClampedDepth,
             Degree.Normalize(request.AnchorDegree));
+        double[] atr = Atr.Wilder(window, Math.Max(1, request.AtrLength));
+        double lastAtr = atr.Length == 0 ? 0 : atr[^1];
+        found = GuidelinePass.Apply(found, request.TickSize, lastAtr);
         CountSet chosen = PatternRank.Choose(found);
         return capped ? chosen with { Notice = NestedSearch.SwingCapNotice } : chosen;
     }
