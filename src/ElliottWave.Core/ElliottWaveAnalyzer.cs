@@ -34,6 +34,7 @@ public static class ElliottWaveAnalyzer
             : swings.Skip(swings.Count - ImpulseScanner.DefaultMaxSwings).ToArray();
         var found = ImpulseScanner.Find(window, capped, request.ClampedSwingStep);
         found.AddRange(CorrectiveScanner.Find(window, capped, request.ClampedSwingStep));
+        found.AddRange(TriangleScanner.Find(capped, request.ClampedSwingStep, found));
         return PatternRank.Choose(found);
     }
 }
