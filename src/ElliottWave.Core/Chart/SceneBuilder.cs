@@ -114,6 +114,13 @@ public static class SceneBuilder
             yield break;
         }
 
+        if (count.Family is PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal)
+        {
+            for (int i = 1; i <= 5 && i < count.Pivots.Count; i++)
+                yield return (i, $"({i})");
+            yield break;
+        }
+
         if (count.Family == PatternFamily.DoubleZigzag)
         {
             yield return (3, "(W)");
@@ -180,6 +187,8 @@ public static class SceneBuilder
         PatternFamily.ContractingTriangle => "contracting triangle",
         PatternFamily.BarrierTriangle => "barrier triangle",
         PatternFamily.ExpandingTriangle => "expanding triangle",
+        PatternFamily.ContractingDiagonal => "contracting diagonal",
+        PatternFamily.ExpandingDiagonal => "expanding diagonal",
         PatternFamily.DoubleThree => "double three",
         PatternFamily.TripleThree => "triple three",
         _ => "pattern",

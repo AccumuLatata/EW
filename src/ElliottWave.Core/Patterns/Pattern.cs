@@ -12,6 +12,8 @@ public enum PatternFamily
     ContractingTriangle,
     BarrierTriangle,
     ExpandingTriangle,
+    ContractingDiagonal,
+    ExpandingDiagonal,
     DoubleThree,
     TripleThree,
 }

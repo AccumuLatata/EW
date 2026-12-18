@@ -5,6 +5,7 @@ public static class PatternRank
     public static int FamilyOrder(PatternFamily family) => family switch
     {
         PatternFamily.Impulse => 0,
+        PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal => 1,
         PatternFamily.Zigzag => 2,
         PatternFamily.DoubleZigzag => 3,
         PatternFamily.TripleZigzag => 4,
