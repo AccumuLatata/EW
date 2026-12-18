@@ -68,18 +68,25 @@ public class ZigZagTests
     }
 
     [Fact]
-    public void Does_not_emit_two_swings_on_the_bar_that_confirms()
+    public void Keeps_alternating_after_a_bar_that_extends_and_reverses()
     {
         Bar[] bars =
         [
             Bar.Point(0, 100),
-            Bar.Point(1, 120),
-            new(2, DateTime.UnixEpoch.AddMinutes(2), 120, 140, 100, 110, 0),
+            Bar.Point(1, 130),
+            Bar.Point(2, 115),
+            Bar.Point(3, 170),
+            new(4, DateTime.UnixEpoch.AddMinutes(4), 170, 180, 160, 165, 0),
+            Bar.Point(5, 175),
+            Bar.Point(6, 150),
+            Bar.Point(7, 210),
         ];
 
-        IReadOnlyList<Swing> swings = ZigZag.Detect(bars, reversal: 20);
+        IReadOnlyList<Swing> swings = ZigZag.Detect(bars, reversal: 10);
 
-        Assert.Equal(swings.Count, swings.Select(swing => swing.BarIndex).Distinct().Count());
+        for (int i = 1; i < swings.Count; i++)
+            Assert.NotEqual(swings[i - 1].Kind, swings[i].Kind);
+        Assert.NotNull(ImpulseScanner.Select(bars, swings, maxSwingStep: 5).Primary);
     }
 
     private static Bar[] Points(params double[] prices) =>

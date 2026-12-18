@@ -123,9 +123,6 @@ public static class ZigZag
 
     private static void Add(List<Swing> swings, Bar bar, SwingKind kind, bool developing)
     {
-        if (swings.Count > 0 && swings[^1].BarIndex == bar.Index)
-            return;
-
         double price = kind == SwingKind.High ? bar.High : bar.Low;
         swings.Add(new Swing(swings.Count, bar.Index, bar.TimeUtc, price, kind, developing));
     }
