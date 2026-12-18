@@ -46,32 +46,39 @@ public static class GuidelineMath
     }
 
     /// <summary>
-    /// A non-longest actionary leg longer than 2.618 times the median pays the right-look penalty, capped at 15.
+    /// The median and the longest leg come from the actionary lengths. A corrective leg, and any actionary leg that is not the longest, pays when it is longer than 2.618 times that median. The total is capped at 15.
     /// </summary>
-    public static double RightLook(params double[] lengths)
+    public static double RightLook(IReadOnlyList<double> actionary, params double[] otherLegs)
     {
-        if (lengths.Length < 4)
+        if (actionary.Count == 0)
             return 0;
 
-        double[] ordered = lengths.OrderBy(length => length).ToArray();
+        double[] ordered = actionary.OrderBy(length => length).ToArray();
         double median = ordered.Length % 2 == 1
             ? ordered[ordered.Length / 2]
-            : (ordered[ordered.Length / 2 - 1] + ordered[ordered.Length / 2]) / 2;
+            : (ordered[(ordered.Length / 2) - 1] + ordered[ordered.Length / 2]) / 2;
         double longest = ordered[^1];
         if (median <= 0)
             return 0;
 
         double penalty = 0;
-        foreach (double length in lengths)
+        foreach (double length in actionary)
         {
             if (length >= longest)
                 continue;
-            double multiple = length / median;
-            if (multiple > Weights.RightLookMultiple)
-                penalty += (multiple - Weights.RightLookMultiple) * 10;
+            penalty += RightLookCharge(length, median);
         }
 
+        foreach (double length in otherLegs)
+            penalty += RightLookCharge(length, median);
+
         return Math.Min(Weights.RightLookPenalty, penalty);
+    }
+
+    private static double RightLookCharge(double length, double median)
+    {
+        double multiple = length / median;
+        return multiple > Weights.RightLookMultiple ? (multiple - Weights.RightLookMultiple) * 10 : 0;
     }
 
     public static double DeepWave4(double retrace) =>

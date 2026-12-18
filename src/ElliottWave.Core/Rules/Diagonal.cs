@@ -39,7 +39,7 @@ public static class Diagonal
         bool throwOver = ThrowOver(direction, end1, end3, end5);
         double award = throwOver ? Weights.ThrowOver : 0;
         double penalty = expanding ? ExpandingPenalty : 0;
-        double score = Math.Clamp(award - penalty, 0, 100);
+        double score = Math.Clamp((100 * award / Weights.ThrowOver) - penalty, 0, 100);
         var boundary = new TrendLine(end1.X, end1.Price, end3.X, end3.Price);
         ChannelEvidence throwLine = new(
             "Throw-over",

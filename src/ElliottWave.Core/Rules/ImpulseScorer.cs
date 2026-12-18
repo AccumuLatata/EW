@@ -73,7 +73,10 @@ public static class ImpulseScorer
         score += AddVolume(fibs, bars, p0, p1, p2, p3, p4, p5, ref denominator);
         score += AddMomentum(fibs, bars, inspection, p2, p3, p4, p5, ref denominator);
 
-        double rightLook = GuidelineMath.RightLook(inspection.Wave1, inspection.Wave3, inspection.Wave5);
+        double rightLook = GuidelineMath.RightLook(
+            [inspection.Wave1, inspection.Wave3, inspection.Wave5],
+            inspection.Wave2Retrace * inspection.Wave1,
+            inspection.Wave4Retrace * inspection.Wave3);
         penalty += rightLook;
         score -= penalty;
 

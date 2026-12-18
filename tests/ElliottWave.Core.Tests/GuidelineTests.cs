@@ -418,13 +418,30 @@ public class GuidelineTests
     [Fact]
     public void Right_look_penalty_has_a_cap()
     {
-        double modest = GuidelineMath.RightLook(10, 20, 30, 90, 1000);
-        double capped = GuidelineMath.RightLook(10, 20, 30, 500, 10000);
+        double modest = GuidelineMath.RightLook([10, 20, 30, 90, 1000]);
+        double capped = GuidelineMath.RightLook([10, 100, 15], 80);
+        Swing[] pivots = Pivots(
+            (0, 100, SwingKind.Low),
+            (1, 110, SwingKind.High),
+            (2, 105, SwingKind.Low),
+            (3, 205, SwingKind.High),
+            (4, 125, SwingKind.Low),
+            (5, 140, SwingKind.High));
+        ImpulseInspection inspection = Impulse.Inspect(WaveDirection.Bullish, pivots);
+        ScoredImpulse scored = Score(pivots);
 
         Assert.True(modest > 0);
         Assert.True(modest < Weights.RightLookPenalty);
         Assert.Equal(Weights.RightLookPenalty, capped);
-        Assert.Equal(0, GuidelineMath.RightLook(20, 50, 30));
+        Assert.Equal(0, GuidelineMath.RightLook([20, 50, 30]));
+        Assert.True(inspection.IsValid);
+        Assert.Equal(Weights.RightLookPenalty, GuidelineMath.RightLook(
+            [inspection.Wave1, inspection.Wave3, inspection.Wave5],
+            inspection.Wave2Retrace * inspection.Wave1,
+            inspection.Wave4Retrace * inspection.Wave3));
+        Assert.Equal(
+            GuidelineMath.DeepWave4(inspection.Wave4Retrace) + (inspection.Truncated ? Weights.TruncationPenalty : 0) + Weights.RightLookPenalty,
+            scored.Penalty);
     }
 
     [Fact]
@@ -463,8 +480,8 @@ public class GuidelineTests
         Pattern flat = CorrectiveScanner.Find(Bars(Flat()), Swings(Flat()), 5)
             .Single(pattern => pattern.Family == PatternFamily.ExpandedFlat);
 
-        Assert.Contains(flat.Fibs, fib => fib.Name == "B of A" && fib.ExpectedRatio == 1.236);
-        Assert.Contains(flat.Fibs, fib => fib.Name == "B of A" && fib.ExpectedRatio == 1.382);
+        Assert.Contains(flat.Fibs, fib => fib.Name == "B of A" && fib.ExpectedRatio == 1.236 && Math.Abs(fib.LevelPrice - 90.56) < 0.01);
+        Assert.Contains(flat.Fibs, fib => fib.Name == "B of A" && fib.ExpectedRatio == 1.382 && Math.Abs(fib.LevelPrice - 84.72) < 0.01);
     }
 
     [Fact]

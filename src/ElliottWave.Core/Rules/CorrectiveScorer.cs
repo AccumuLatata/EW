@@ -60,7 +60,7 @@ public static class CorrectiveScorer
         {
             earned += Fib(fibs, "C of A", endB, endC, waveA, ratio, sign, Weights.CorrectiveC, ref denominator, 1.0, 1.618);
             if (family == PatternFamily.ExpandedFlat)
-                earned += ExpandedB(fibs, origin, endA, endB, waveA, sign, ref denominator);
+                earned += ExpandedB(fibs, endA, endB, waveA, sign, ref denominator);
         }
 
         earned += Time(fibs, origin, endA, endB, endC, ref denominator);
@@ -102,7 +102,6 @@ public static class CorrectiveScorer
 
     private static double ExpandedB(
         List<FibEvidence> fibs,
-        Swing origin,
         Swing endA,
         Swing endB,
         double waveA,
@@ -111,7 +110,7 @@ public static class CorrectiveScorer
     {
         double waveB = (endA.Price - endB.Price) * sign;
         double ratio = waveA > 0 ? waveB / waveA : double.NaN;
-        return Fib(fibs, "B of A", origin, endB, waveA, ratio, -sign, Weights.ExpandedFlatB, ref denominator, 1.236, 1.382);
+        return Fib(fibs, "B of A", endA, endB, waveA, ratio, -sign, Weights.ExpandedFlatB, ref denominator, 1.236, 1.382);
     }
 
     private static double Time(List<FibEvidence> fibs, Swing origin, Swing endA, Swing endB, Swing endC, ref double denominator)

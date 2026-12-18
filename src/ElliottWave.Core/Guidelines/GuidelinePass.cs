@@ -135,9 +135,7 @@ public static class GuidelinePass
             {
                 if (!IsPriceLevel(fibs[j].Name))
                     continue;
-                bool samePair = fibs[i].Name == fibs[j].Name
-                    && fibs[i].FromTime == fibs[j].FromTime
-                    && fibs[i].FromPrice == fibs[j].FromPrice;
+                bool samePair = fibs[i].FromTime == fibs[j].FromTime && fibs[i].FromPrice == fibs[j].FromPrice;
                 if (samePair)
                     continue;
                 double gap = Math.Abs(fibs[i].LevelPrice - fibs[j].LevelPrice);
