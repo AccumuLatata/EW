@@ -31,11 +31,16 @@ public static class NestedSearch
             return found;
 
         if (depth == 1)
-            return PatternRank.TakeBest(found.Select(pattern => Decorate(pattern, anchor, stepChildren: true)).ToList(), BeamWidth);
+        {
+            List<Pattern> decorated = found.Select(pattern => Decorate(pattern, anchor, stepChildren: true)).ToList();
+            return PatternRank.TakeBest(WithoutIllegalCombinations(decorated, found), BeamWidth);
+        }
 
         Dictionary<int, int> indexOf = Indexes(swings);
         string bottom = Degree.Lower(anchor, depth - 1);
-        List<Pattern> pool = found.Select(pattern => Decorate(pattern, bottom, stepChildren: true)).ToList();
+        List<Pattern> pool = WithoutIllegalCombinations(
+            found.Select(pattern => Decorate(pattern, bottom, stepChildren: true)).ToList(),
+            found);
         if (swings.Count >= 48 && pool.Count > 80)
             pool = BestFromStart(pool, 1);
         for (int level = 2; level <= depth; level++)
@@ -96,6 +101,16 @@ public static class NestedSearch
             if (matched && ConnectorsAllowed(combo.Family, mapped, spans))
                 yield return combo with { Degree = degree, Children = mapped };
         }
+    }
+
+    private static List<Pattern> WithoutIllegalCombinations(List<Pattern> patterns, List<Pattern> found)
+    {
+        Dictionary<(int Start, int End), List<Pattern>> spans = Spans(patterns, found);
+        return patterns
+            .Where(pattern => !Structure.IsCombination(pattern.Family)
+                || pattern.Children.Count == 0
+                || ConnectorsAllowed(pattern.Family, pattern.Children.ToArray(), spans))
+            .ToList();
     }
 
     private static Dictionary<(int Start, int End), List<Pattern>> Spans(List<Pattern> pool, List<Pattern> found)
@@ -378,22 +393,27 @@ public static class NestedSearch
     {
         double wave1 = node.Legs[0].End.Price;
         bool bullish = node.Direction == WaveDirection.Bullish;
-        foreach (Swing pivot in node.Legs[3].Pivots)
-        {
-            if (bullish ? !PriceMath.Greater(pivot.Price, wave1) : !PriceMath.Less(pivot.Price, wave1))
-                return false;
-        }
-
-        return true;
+        return PricesClear(node.Legs[3], price => bullish ? PriceMath.Greater(price, wave1) : PriceMath.Less(price, wave1));
     }
 
     private static bool DiagonalWave2Holds(Node node)
     {
         double origin = node.Legs[0].Origin.Price;
         bool bullish = node.Direction == WaveDirection.Bullish;
-        foreach (Swing pivot in node.Legs[1].Pivots)
+        return PricesClear(node.Legs[1], price => bullish ? PriceMath.Greater(price, origin) : PriceMath.Less(price, origin));
+    }
+
+    private static bool PricesClear(Pattern pattern, Func<double, bool> clear)
+    {
+        foreach (Swing pivot in pattern.Pivots)
         {
-            if (bullish ? !PriceMath.Greater(pivot.Price, origin) : !PriceMath.Less(pivot.Price, origin))
+            if (!clear(pivot.Price))
+                return false;
+        }
+
+        foreach (Pattern child in pattern.Children)
+        {
+            if (!PricesClear(child, clear))
                 return false;
         }
 
