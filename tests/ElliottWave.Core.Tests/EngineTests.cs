@@ -41,6 +41,47 @@ public class ZigZagTests
         Assert.Equal(2, swings[0].BarIndex);
     }
 
+    [Fact]
+    public void Anchors_a_bearish_origin_on_the_highest_high()
+    {
+        Bar[] bars = Points(100, 110, 70);
+
+        IReadOnlyList<Swing> swings = ZigZag.Detect(bars, reversal: 20);
+
+        Assert.Equal((SwingKind.High, 110d), (swings[0].Kind, swings[0].Price));
+        Assert.Equal(1, swings[0].BarIndex);
+    }
+
+    [Fact]
+    public void Flat_bars_do_not_throw_when_the_reversal_is_zero()
+    {
+        Bar[] bars =
+        [
+            Bar.Point(0, 10),
+            Bar.Point(1, 10),
+            Bar.Point(2, 40),
+        ];
+
+        IReadOnlyList<Swing> swings = ZigZag.Detect(bars, Atr.Reversal(bars, length: 14, multiple: 1.5));
+
+        Assert.NotEmpty(swings);
+    }
+
+    [Fact]
+    public void Does_not_emit_two_swings_on_the_bar_that_confirms()
+    {
+        Bar[] bars =
+        [
+            Bar.Point(0, 100),
+            Bar.Point(1, 120),
+            new(2, DateTime.UnixEpoch.AddMinutes(2), 120, 140, 100, 110, 0),
+        ];
+
+        IReadOnlyList<Swing> swings = ZigZag.Detect(bars, reversal: 20);
+
+        Assert.Equal(swings.Count, swings.Select(swing => swing.BarIndex).Distinct().Count());
+    }
+
     private static Bar[] Points(params double[] prices) =>
         prices.Select((price, index) => Bar.Point(index, price)).ToArray();
 }
@@ -238,6 +279,66 @@ public class ScannerTests
 
         Assert.Null(selection.Primary);
     }
+
+    [Fact]
+    public void Rejects_a_leg_whose_interior_trades_through_its_start()
+    {
+        (int Bar, double Price, SwingKind Kind)[] raw =
+        [
+            (0, 100, SwingKind.Low),
+            (1, 120, SwingKind.High),
+            (2, 110, SwingKind.Low),
+            (3, 150, SwingKind.High),
+            (4, 140, SwingKind.Low),
+            (5, 165, SwingKind.High),
+            (6, 130, SwingKind.Low),
+            (7, 180, SwingKind.High),
+        ];
+        Swing[] swings = raw.Select((pivot, index) => new Swing(
+            index, pivot.Bar, DateTime.UnixEpoch.AddMinutes(pivot.Bar), pivot.Price, pivot.Kind, false)).ToArray();
+        Bar[] bars = raw.Select(pivot => Bar.Point(pivot.Bar, pivot.Price)).ToArray();
+
+        CountSelection selection = ImpulseScanner.Select(bars, swings);
+        int[] broken = [0, 1, 2, 3, 4, 7];
+
+        Assert.NotNull(selection.Primary);
+        Assert.False(broken.SequenceEqual(selection.Primary.Pivots.Select(pivot => pivot.BarIndex)));
+        Assert.False(selection.Alternate is not null && broken.SequenceEqual(selection.Alternate.Pivots.Select(pivot => pivot.BarIndex)));
+    }
+
+    [Fact]
+    public void Allows_a_wave_1_bar_to_touch_the_origin_when_wave_2_holds()
+    {
+        Swing[] swings = CleanImpulse();
+        Bar[] bars = swings.Select(pivot => Bar.Point(pivot.BarIndex, pivot.Price)).ToArray();
+        bars[1] = new(1, DateTime.UnixEpoch.AddMinutes(1), 120, 120, 100, 120, 0);
+
+        CountSelection selection = ImpulseScanner.Select(bars, swings);
+
+        Assert.NotNull(selection.Primary);
+    }
+
+    [Fact]
+    public void Rejects_a_wave_5_wick_through_the_origin()
+    {
+        Swing[] swings = CleanImpulse();
+        Bar[] bars = swings.Select(pivot => Bar.Point(pivot.BarIndex, pivot.Price)).ToArray();
+        bars[5] = new(5, DateTime.UnixEpoch.AddMinutes(5), 175, 175, 99, 175, 0);
+
+        CountSelection selection = ImpulseScanner.Select(bars, swings);
+
+        Assert.Null(selection.Primary);
+    }
+
+    private static Swing[] CleanImpulse() =>
+    [
+        SwingAt(0, 0, 100, SwingKind.Low),
+        SwingAt(1, 1, 120, SwingKind.High),
+        SwingAt(2, 2, 110, SwingKind.Low),
+        SwingAt(3, 3, 160, SwingKind.High),
+        SwingAt(4, 4, 145, SwingKind.Low),
+        SwingAt(5, 5, 175, SwingKind.High),
+    ];
 
     private static Swing SwingAt(int sequence, int bar, double price, SwingKind kind) =>
         new(sequence, bar, DateTime.UnixEpoch.AddMinutes(bar), price, kind, false);

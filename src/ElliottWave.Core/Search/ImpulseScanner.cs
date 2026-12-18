@@ -68,7 +68,7 @@ public static class ImpulseScanner
 
             if (depth == 5)
             {
-                ImpulseCount? count = TryAccept(swings, direction, chosen);
+                ImpulseCount? count = TryAccept(bars, swings, direction, chosen);
                 if (count is not null)
                     found.Add(count);
             }
@@ -96,26 +96,32 @@ public static class ImpulseScanner
                 return false;
 
             double end = swings[to].Price;
+            double start = swings[from].Price;
             for (int i = from + 1; i <= to; i++)
             {
                 if (swings[i].Kind == SwingKind.High && PriceMath.Greater(swings[i].Price, end))
                     return false;
+                if (i < to && swings[i].Kind == SwingKind.Low && PriceMath.Less(swings[i].Price, start))
+                    return false;
             }
 
-            return PriceMath.Greater(end, swings[from].Price);
+            return PriceMath.Greater(end, start);
         }
 
         if (swings[to].Kind != SwingKind.Low)
             return false;
 
         double low = swings[to].Price;
+        double downStart = swings[from].Price;
         for (int i = from + 1; i <= to; i++)
         {
             if (swings[i].Kind == SwingKind.Low && PriceMath.Less(swings[i].Price, low))
                 return false;
+            if (i < to && swings[i].Kind == SwingKind.High && PriceMath.Greater(swings[i].Price, downStart))
+                return false;
         }
 
-        return PriceMath.Less(low, swings[from].Price);
+        return PriceMath.Less(low, downStart);
     }
 
     private static bool PrefixHolds(
@@ -128,19 +134,20 @@ public static class ImpulseScanner
         Swing p0 = swings[chosen[0]];
         if (depth >= 2)
         {
+            Swing p1 = swings[chosen[1]];
             Swing p2 = swings[chosen[2]];
             if (direction == WaveDirection.Bullish)
             {
                 if (!PriceMath.Greater(p2.Price, p0.Price))
                     return false;
-                if (Lowest(bars, p0.BarIndex + 1, p2.BarIndex) <= p0.Price + PriceMath.Epsilon(p0.Price))
+                if (Lowest(bars, p1.BarIndex + 1, p2.BarIndex) <= p0.Price + PriceMath.Epsilon(p0.Price))
                     return false;
             }
             else
             {
                 if (!PriceMath.Less(p2.Price, p0.Price))
                     return false;
-                if (Highest(bars, p0.BarIndex + 1, p2.BarIndex) >= p0.Price - PriceMath.Epsilon(p0.Price))
+                if (Highest(bars, p1.BarIndex + 1, p2.BarIndex) >= p0.Price - PriceMath.Epsilon(p0.Price))
                     return false;
             }
         }
@@ -180,14 +187,18 @@ public static class ImpulseScanner
         return true;
     }
 
-    private static ImpulseCount? TryAccept(IReadOnlyList<Swing> swings, WaveDirection direction, int[] chosen)
+    private static ImpulseCount? TryAccept(
+        IReadOnlyList<Bar> bars,
+        IReadOnlyList<Swing> swings,
+        WaveDirection direction,
+        int[] chosen)
     {
         var pivots = new Swing[6];
         for (int i = 0; i < 6; i++)
             pivots[i] = swings[chosen[i]];
 
         ImpulseInspection inspection = ImpulseRules.Inspect(direction, pivots);
-        if (!inspection.IsValid)
+        if (!inspection.IsValid || !OriginHolds(bars, direction, pivots))
             return null;
 
         ScoredImpulse scored = ImpulseScorer.Score(direction, pivots, inspection);
@@ -223,6 +234,17 @@ public static class ImpulseScanner
             .FirstOrDefault();
 
         return new CountSelection(primary, alternate);
+    }
+
+    private static bool OriginHolds(IReadOnlyList<Bar> bars, WaveDirection direction, IReadOnlyList<Swing> pivots)
+    {
+        Swing origin = pivots[0];
+        int from = pivots[1].BarIndex + 1;
+        int to = pivots[5].BarIndex;
+        if (direction == WaveDirection.Bullish)
+            return Lowest(bars, from, to) > origin.Price + PriceMath.Epsilon(origin.Price);
+
+        return Highest(bars, from, to) < origin.Price - PriceMath.Epsilon(origin.Price);
     }
 
     private static double Lowest(IReadOnlyList<Bar> bars, int fromIndex, int toIndex)

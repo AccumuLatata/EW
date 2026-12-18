@@ -23,7 +23,8 @@ public static class ZigZag
         if (bars.Count == 0)
             return swings;
 
-        int originIndex = 0;
+        int lowIndex = 0;
+        int highIndex = 0;
         int direction = 0;
         int extremeIndex = 0;
         double extremePrice = bars[0].High;
@@ -31,31 +32,48 @@ public static class ZigZag
         for (int i = 1; i < bars.Count; i++)
         {
             double reversal = reversalAt(i);
-            if (reversal <= 0)
-                throw new ArgumentOutOfRangeException(nameof(reversalAt), "Reversal must be positive.");
-
             Bar bar = bars[i];
             if (direction == 0)
             {
-                double rise = bar.High - bars[originIndex].Low;
-                double drop = bars[originIndex].High - bar.Low;
+                if (bar.High > bars[highIndex].High)
+                    highIndex = i;
+                if (bar.Low < bars[lowIndex].Low)
+                    lowIndex = i;
+
+                if (reversal <= 0)
+                    continue;
+
+                double rise = bar.High - bars[lowIndex].Low;
+                double drop = bars[highIndex].High - bar.Low;
                 if (rise >= reversal && rise >= drop)
                 {
-                    Add(swings, bars[originIndex], SwingKind.Low, developing: false);
+                    Add(swings, bars[lowIndex], SwingKind.Low, developing: false);
                     direction = 1;
                     extremeIndex = i;
                     extremePrice = bar.High;
                 }
                 else if (drop >= reversal)
                 {
-                    Add(swings, bars[originIndex], SwingKind.High, developing: false);
+                    Add(swings, bars[highIndex], SwingKind.High, developing: false);
                     direction = -1;
                     extremeIndex = i;
                     extremePrice = bar.Low;
                 }
-                else if (bar.Low < bars[originIndex].Low)
+
+                continue;
+            }
+
+            if (reversal <= 0)
+            {
+                if (direction > 0 && bar.High >= extremePrice)
                 {
-                    originIndex = i;
+                    extremePrice = bar.High;
+                    extremeIndex = i;
+                }
+                else if (direction < 0 && bar.Low <= extremePrice)
+                {
+                    extremePrice = bar.Low;
+                    extremeIndex = i;
                 }
 
                 continue;
@@ -105,6 +123,9 @@ public static class ZigZag
 
     private static void Add(List<Swing> swings, Bar bar, SwingKind kind, bool developing)
     {
+        if (swings.Count > 0 && swings[^1].BarIndex == bar.Index)
+            return;
+
         double price = kind == SwingKind.High ? bar.High : bar.Low;
         swings.Add(new Swing(swings.Count, bar.Index, bar.TimeUtc, price, kind, developing));
     }
