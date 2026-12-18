@@ -106,7 +106,7 @@ public class ImpulseRuleTests
             (4, 145, SwingKind.Low),
             (5, 175, SwingKind.High));
 
-        ImpulseInspection bullish = ImpulseRules.Inspect(WaveDirection.Bullish, bull);
+        ImpulseInspection bullish = Impulse.Inspect(WaveDirection.Bullish, bull);
         Assert.True(bullish.IsValid);
         Assert.False(bullish.Truncated);
 
@@ -117,13 +117,13 @@ public class ImpulseRuleTests
             (3, 115, SwingKind.Low),
             (4, 130, SwingKind.High),
             (5, 100, SwingKind.Low));
-        Assert.True(ImpulseRules.Inspect(WaveDirection.Bearish, bear).IsValid);
+        Assert.True(Impulse.Inspect(WaveDirection.Bearish, bear).IsValid);
     }
 
     [Fact]
     public void Rejects_wave_2_through_the_origin_wave_3_shortest_and_wave_4_overlap()
     {
-        Assert.False(ImpulseRules.Inspect(WaveDirection.Bullish, Six(
+        Assert.False(Impulse.Inspect(WaveDirection.Bullish, Six(
             (0, 100, SwingKind.Low),
             (1, 120, SwingKind.High),
             (2, 100, SwingKind.Low),
@@ -131,7 +131,7 @@ public class ImpulseRuleTests
             (4, 145, SwingKind.Low),
             (5, 175, SwingKind.High))).IsValid);
 
-        Assert.False(ImpulseRules.Inspect(WaveDirection.Bullish, Six(
+        Assert.False(Impulse.Inspect(WaveDirection.Bullish, Six(
             (0, 100, SwingKind.Low),
             (1, 120, SwingKind.High),
             (2, 110, SwingKind.Low),
@@ -139,7 +139,7 @@ public class ImpulseRuleTests
             (4, 122, SwingKind.Low),
             (5, 150, SwingKind.High))).IsValid);
 
-        Assert.False(ImpulseRules.Inspect(WaveDirection.Bullish, Six(
+        Assert.False(Impulse.Inspect(WaveDirection.Bullish, Six(
             (0, 100, SwingKind.Low),
             (1, 120, SwingKind.High),
             (2, 110, SwingKind.Low),
@@ -151,7 +151,7 @@ public class ImpulseRuleTests
     [Fact]
     public void Keeps_a_truncated_fifth_when_the_hard_rules_hold()
     {
-        ImpulseInspection inspection = ImpulseRules.Inspect(WaveDirection.Bullish, Six(
+        ImpulseInspection inspection = Impulse.Inspect(WaveDirection.Bullish, Six(
             (0, 100, SwingKind.Low),
             (1, 110, SwingKind.High),
             (2, 104, SwingKind.Low),
@@ -166,7 +166,7 @@ public class ImpulseRuleTests
     [Fact]
     public void Rejects_wave_3_when_it_is_shortest_in_percent_even_if_price_length_is_not()
     {
-        ImpulseInspection inspection = ImpulseRules.Inspect(WaveDirection.Bullish, Six(
+        ImpulseInspection inspection = Impulse.Inspect(WaveDirection.Bullish, Six(
             (0, 10, SwingKind.Low),
             (1, 20, SwingKind.High),
             (2, 18, SwingKind.Low),
@@ -208,7 +208,7 @@ public class ScannerTests
             index, pivot.Bar, DateTime.UnixEpoch.AddMinutes(pivot.Bar), pivot.Price, pivot.Kind, index == raw.Length - 1)).ToArray();
         Bar[] bars = raw.Select(pivot => Bar.Point(pivot.Bar, pivot.Price)).ToArray();
 
-        CountSelection selection = ImpulseScanner.Select(bars, swings);
+        CountSet selection = ImpulseScanner.Select(bars, swings);
 
         Assert.NotNull(selection.Primary);
         Assert.NotNull(selection.Alternate);
@@ -237,7 +237,7 @@ public class ScannerTests
             index, pivot.Bar, DateTime.UnixEpoch.AddMinutes(pivot.Bar), pivot.Price, pivot.Kind, false)).ToArray();
         Bar[] bars = raw.Select(pivot => Bar.Point(pivot.Bar, pivot.Price)).ToArray();
 
-        CountSelection selection = ImpulseScanner.Select(bars, swings);
+        CountSet selection = ImpulseScanner.Select(bars, swings);
 
         Assert.NotNull(selection.Primary);
         Assert.Equal(WaveDirection.Bearish, selection.Primary.Direction);
@@ -252,7 +252,7 @@ public class ScannerTests
         double[] prices = [100, 120, 110, 160, 145, 175];
         Bar[] bars = prices.Select((price, index) => Bar.Point(index, price)).ToArray();
 
-        CountSelection selection = ElliottWaveAnalyzer.Analyze(bars, new AnalyzerSettings(3, 0.4, 50, 5));
+        CountSet selection = ElliottWaveAnalyzer.Analyze(bars, new AnalysisRequest(3, 0.4, 50, 5));
 
         Assert.NotNull(selection.Primary);
         Assert.Equal(WaveDirection.Bullish, selection.Primary.Direction);
@@ -282,7 +282,7 @@ public class ScannerTests
             Bar.Point(6, 175),
         ];
 
-        CountSelection selection = ImpulseScanner.Select(bars, swings);
+        CountSet selection = ImpulseScanner.Select(bars, swings);
 
         Assert.Null(selection.Primary);
     }
@@ -305,7 +305,7 @@ public class ScannerTests
             index, pivot.Bar, DateTime.UnixEpoch.AddMinutes(pivot.Bar), pivot.Price, pivot.Kind, false)).ToArray();
         Bar[] bars = raw.Select(pivot => Bar.Point(pivot.Bar, pivot.Price)).ToArray();
 
-        CountSelection selection = ImpulseScanner.Select(bars, swings);
+        CountSet selection = ImpulseScanner.Select(bars, swings);
         int[] broken = [0, 1, 2, 3, 4, 7];
 
         Assert.NotNull(selection.Primary);
@@ -320,7 +320,7 @@ public class ScannerTests
         Bar[] bars = swings.Select(pivot => Bar.Point(pivot.BarIndex, pivot.Price)).ToArray();
         bars[1] = new(1, DateTime.UnixEpoch.AddMinutes(1), 120, 120, 100, 120, 0);
 
-        CountSelection selection = ImpulseScanner.Select(bars, swings);
+        CountSet selection = ImpulseScanner.Select(bars, swings);
 
         Assert.NotNull(selection.Primary);
     }
@@ -332,7 +332,7 @@ public class ScannerTests
         Bar[] bars = swings.Select(pivot => Bar.Point(pivot.BarIndex, pivot.Price)).ToArray();
         bars[5] = new(5, DateTime.UnixEpoch.AddMinutes(5), 175, 175, 99, 175, 0);
 
-        CountSelection selection = ImpulseScanner.Select(bars, swings);
+        CountSet selection = ImpulseScanner.Select(bars, swings);
 
         Assert.Null(selection.Primary);
     }
@@ -366,7 +366,7 @@ public class SceneTests
             SwingAt(5, 175, SwingKind.High),
         ];
         Bar[] bars = pivots.Select(pivot => Bar.Point(pivot.BarIndex, pivot.Price)).ToArray();
-        ImpulseCount count = ImpulseScanner.Select(bars, pivots).Primary!;
+        Pattern count = ImpulseScanner.Select(bars, pivots).Primary!;
 
         ChartScene plain = SceneBuilder.Build(count, SceneOptions.LabelsOnly);
         ChartScene evidence = SceneBuilder.Build(count, new SceneOptions(true, true, true));
@@ -392,4 +392,168 @@ public class SceneTests
 
     private static Swing SwingAt(int bar, double price, SwingKind kind) =>
         new(bar, bar, DateTime.UnixEpoch.AddMinutes(bar), price, kind, false);
+}
+
+public class CatalogImpulseTests
+{
+    [Fact]
+    public void Valid_impulse_is_one_node_with_no_children()
+    {
+        Pattern? count = ImpulseScanner.Select(Bars(Clean()), Swings(Clean())).Primary;
+
+        Assert.NotNull(count);
+        Assert.Equal(PatternFamily.Impulse, count.Family);
+        Assert.Empty(count.Children);
+        Assert.Equal(PatternPhase.Complete, count.Phase);
+        Assert.Equal(count.Score, count.NormalizedScore);
+    }
+
+    [Fact]
+    public void Wave2_through_the_origin_is_invalid()
+    {
+        Swing[] swings = Swings(Clean());
+        Bar[] bars = Bars(Clean());
+        bars[2] = new Bar(2, DateTime.UnixEpoch.AddMinutes(2), 110, 110, 100, 110, 0);
+
+        Assert.Null(ImpulseScanner.Select(bars, swings).Primary);
+    }
+
+    [Fact]
+    public void Wave3_tie_for_shortest_price_is_invalid()
+    {
+        ImpulseInspection inspection = Impulse.Inspect(WaveDirection.Bullish, Six(
+            (0, 100, SwingKind.Low),
+            (1, 120, SwingKind.High),
+            (2, 110, SwingKind.Low),
+            (3, 130, SwingKind.High),
+            (4, 121, SwingKind.Low),
+            (5, 151, SwingKind.High)));
+
+        Assert.False(inspection.IsValid);
+        Assert.Contains(inspection.Rules, rule => rule.Rule.Contains("shortest", StringComparison.Ordinal) && !rule.Passed);
+    }
+
+    [Fact]
+    public void Wave3_shortest_in_percent_is_invalid()
+    {
+        ImpulseInspection inspection = Impulse.Inspect(WaveDirection.Bullish, Six(
+            (0, 10, SwingKind.Low),
+            (1, 20, SwingKind.High),
+            (2, 18, SwingKind.Low),
+            (3, 30, SwingKind.High),
+            (4, 28, SwingKind.Low),
+            (5, 50, SwingKind.High)));
+
+        Assert.False(inspection.IsValid);
+        Assert.Contains(inspection.Rules, rule => rule.Rule.Contains("shortest", StringComparison.Ordinal) && !rule.Passed);
+    }
+
+    [Fact]
+    public void Wave4_wick_into_wave1_is_invalid()
+    {
+        Swing[] swings = Swings(
+        [
+            (0, 100, SwingKind.Low),
+            (1, 120, SwingKind.High),
+            (2, 110, SwingKind.Low),
+            (3, 160, SwingKind.High),
+            (5, 130, SwingKind.Low),
+            (6, 175, SwingKind.High),
+        ]);
+        Bar[] bars =
+        [
+            Bar.Point(0, 100),
+            Bar.Point(1, 120),
+            Bar.Point(2, 110),
+            Bar.Point(3, 160),
+            new(4, DateTime.UnixEpoch.AddMinutes(4), 150, 150, 119, 140, 0),
+            Bar.Point(5, 130),
+            Bar.Point(6, 175),
+        ];
+
+        Assert.Null(ImpulseScanner.Select(bars, swings).Primary);
+    }
+
+    [Fact]
+    public void Wave3_must_exceed_wave1()
+    {
+        ImpulseInspection inspection = Impulse.Inspect(WaveDirection.Bullish, Six(
+            (0, 100, SwingKind.Low),
+            (1, 130, SwingKind.High),
+            (2, 110, SwingKind.Low),
+            (3, 125, SwingKind.High),
+            (4, 132, SwingKind.Low),
+            (5, 160, SwingKind.High)));
+
+        Assert.False(inspection.IsValid);
+        Assert.Contains(inspection.Rules, rule => rule.Rule.Contains("exceed", StringComparison.Ordinal) && !rule.Passed);
+    }
+
+    [Fact]
+    public void Truncated_fifth_remains_valid()
+    {
+        ImpulseInspection inspection = Impulse.Inspect(WaveDirection.Bullish, Six(
+            (0, 100, SwingKind.Low),
+            (1, 110, SwingKind.High),
+            (2, 104, SwingKind.Low),
+            (3, 140, SwingKind.High),
+            (4, 130, SwingKind.Low),
+            (5, 136, SwingKind.High)));
+
+        Assert.True(inspection.IsValid);
+        Assert.True(inspection.Truncated);
+    }
+
+    [Fact]
+    public void Pivot_sequence_alternates()
+    {
+        ImpulseInspection repeated = Impulse.Inspect(WaveDirection.Bullish, Six(
+            (0, 100, SwingKind.Low),
+            (1, 120, SwingKind.High),
+            (2, 110, SwingKind.Low),
+            (3, 160, SwingKind.Low),
+            (4, 145, SwingKind.Low),
+            (5, 175, SwingKind.High)));
+        ImpulseInspection sameBar = Impulse.Inspect(WaveDirection.Bullish, Six(
+            (0, 100, SwingKind.Low),
+            (1, 120, SwingKind.High),
+            (1, 110, SwingKind.Low),
+            (3, 160, SwingKind.High),
+            (4, 145, SwingKind.Low),
+            (5, 175, SwingKind.High)));
+
+        Assert.False(repeated.IsValid);
+        Assert.False(sameBar.IsValid);
+    }
+
+    [Fact]
+    public void Swing_step_is_clamped_to_the_catalog_range()
+    {
+        Assert.Equal(11, new AnalysisRequest(14, 1.5, 400, 20).ClampedSwingStep);
+        Assert.Equal(1, new AnalysisRequest(14, 1.5, 400, 0).ClampedSwingStep);
+    }
+
+    private static (int Bar, double Price, SwingKind Kind)[] Clean() =>
+    [
+        (0, 100, SwingKind.Low),
+        (1, 120, SwingKind.High),
+        (2, 110, SwingKind.Low),
+        (3, 160, SwingKind.High),
+        (4, 145, SwingKind.Low),
+        (5, 175, SwingKind.High),
+    ];
+
+    private static Swing[] Swings(IReadOnlyList<(int Bar, double Price, SwingKind Kind)> raw) =>
+        raw.Select((pivot, index) => new Swing(
+            index,
+            pivot.Bar,
+            DateTime.UnixEpoch.AddMinutes(pivot.Bar),
+            pivot.Price,
+            pivot.Kind,
+            false)).ToArray();
+
+    private static Bar[] Bars(IReadOnlyList<(int Bar, double Price, SwingKind Kind)> raw) =>
+        raw.Select(pivot => Bar.Point(pivot.Bar, pivot.Price)).ToArray();
+
+    private static Swing[] Six(params (int Bar, double Price, SwingKind Kind)[] pivots) => Swings(pivots);
 }

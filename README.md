@@ -1,6 +1,6 @@
 # EW
 
-Elliott Wave indicator for Quantower (.NET 10, Quantower 1.146.1 or later).
+Elliott Wave indicator for Quantower (.NET 10, Quantower 1.146.1 or later). The build contract is [docs/implementation-plan.md](docs/implementation-plan.md).
 
 The counting engine is in `src/ElliottWave.Core`. It has no Quantower reference, so the rules can be tested on their own. `src/ElliottWave.Quantower` is the chart indicator: it reads the chart bars, runs the engine, and paints the count.
 

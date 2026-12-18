@@ -5,7 +5,7 @@ public static class ImpulseScanner
     public const int DefaultMaxSwingStep = 5;
     public const int DefaultMaxSwings = 48;
 
-    public static CountSelection Select(
+    public static CountSet Select(
         IReadOnlyList<Bar> bars,
         IReadOnlyList<Swing> swings,
         int maxSwingStep = DefaultMaxSwingStep,
@@ -20,7 +20,7 @@ public static class ImpulseScanner
             ? swings
             : swings.Skip(swings.Count - maxSwings).ToArray();
 
-        var found = new List<ImpulseCount>();
+        var found = new List<Pattern>();
         Collect(bars, window, WaveDirection.Bullish, maxSwingStep, found);
         Collect(bars, window, WaveDirection.Bearish, maxSwingStep, found);
         return Choose(found);
@@ -31,7 +31,7 @@ public static class ImpulseScanner
         IReadOnlyList<Swing> swings,
         WaveDirection direction,
         int maxSwingStep,
-        List<ImpulseCount> found)
+        List<Pattern> found)
     {
         SwingKind first = direction == WaveDirection.Bullish ? SwingKind.Low : SwingKind.High;
         var chosen = new int[6];
@@ -54,7 +54,7 @@ public static class ImpulseScanner
         int[] chosen,
         int depth,
         int previous,
-        List<ImpulseCount> found)
+        List<Pattern> found)
     {
         int last = Math.Min(swings.Count - 1, previous + maxSwingStep);
         for (int index = previous + 1; index <= last; index += 2)
@@ -68,7 +68,7 @@ public static class ImpulseScanner
 
             if (depth == 5)
             {
-                ImpulseCount? count = TryAccept(bars, swings, direction, chosen);
+                Pattern? count = TryAccept(bars, swings, direction, chosen);
                 if (count is not null)
                     found.Add(count);
             }
@@ -187,7 +187,7 @@ public static class ImpulseScanner
         return true;
     }
 
-    private static ImpulseCount? TryAccept(
+    private static Pattern? TryAccept(
         IReadOnlyList<Bar> bars,
         IReadOnlyList<Swing> swings,
         WaveDirection direction,
@@ -197,16 +197,21 @@ public static class ImpulseScanner
         for (int i = 0; i < 6; i++)
             pivots[i] = swings[chosen[i]];
 
-        ImpulseInspection inspection = ImpulseRules.Inspect(direction, pivots);
+        ImpulseInspection inspection = Impulse.Inspect(direction, pivots);
         if (!inspection.IsValid || !OriginHolds(bars, direction, pivots))
             return null;
 
         ScoredImpulse scored = ImpulseScorer.Score(direction, pivots, inspection);
-        return new ImpulseCount(
+        return new Pattern(
+            PatternFamily.Impulse,
             direction,
+            Pattern.UnassignedDegree,
             pivots,
+            [],
+            PatternPhase.Complete,
+            pivots[5].IsDeveloping ? PivotStatus.Developing : PivotStatus.Confirmed,
             inspection.Truncated,
-            pivots[5].IsDeveloping,
+            scored.Score,
             scored.Score,
             inspection.InvalidationPrice,
             inspection.InvalidationRule,
@@ -215,25 +220,25 @@ public static class ImpulseScanner
             scored.Channels);
     }
 
-    private static CountSelection Choose(List<ImpulseCount> found)
+    private static CountSet Choose(List<Pattern> found)
     {
         if (found.Count == 0)
-            return CountSelection.Empty;
+            return CountSet.Empty;
 
-        ImpulseCount primary = found
+        Pattern primary = found
             .OrderByDescending(count => count.End.BarIndex)
             .ThenByDescending(count => count.Score)
             .ThenBy(count => count.Origin.BarIndex)
             .First();
 
-        ImpulseCount? alternate = found
+        Pattern? alternate = found
             .Where(count => !count.SamePivots(primary))
             .OrderByDescending(count => count.End.BarIndex == primary.End.BarIndex)
             .ThenByDescending(count => count.Score)
             .ThenByDescending(count => count.End.BarIndex)
             .FirstOrDefault();
 
-        return new CountSelection(primary, alternate);
+        return new CountSet(primary, alternate);
     }
 
     private static bool OriginHolds(IReadOnlyList<Bar> bars, WaveDirection direction, IReadOnlyList<Swing> pivots)

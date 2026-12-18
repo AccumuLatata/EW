@@ -7,7 +7,7 @@ namespace ElliottWave;
 /// Wave 4 cannot enter wave 1 price territory. Diagonals, which allow overlap, are not this pattern.
 /// A fifth-wave truncation stays valid.
 /// </summary>
-public static class ImpulseRules
+public static class Impulse
 {
     public static ImpulseInspection Inspect(WaveDirection direction, IReadOnlyList<Swing> pivots)
     {
@@ -119,11 +119,11 @@ public static class ImpulseRules
         double start3,
         double start5)
     {
-        bool priceShortest = wave3 <= wave1 && wave3 <= wave5;
+        bool priceShortest = !PriceMath.Greater(wave3, wave1) && !PriceMath.Greater(wave3, wave5);
         double percent1 = PercentMove(wave1, start1);
         double percent3 = PercentMove(wave3, start3);
         double percent5 = PercentMove(wave5, start5);
-        bool percentShortest = percent3 <= percent1 && percent3 <= percent5;
+        bool percentShortest = !PriceMath.Greater(percent3, percent1) && !PriceMath.Greater(percent3, percent5);
         bool passed = wave1 > 0 && wave3 > 0 && wave5 > 0 && !priceShortest && !percentShortest;
 
         string detail = passed
