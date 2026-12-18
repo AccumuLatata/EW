@@ -1,0 +1,287 @@
+using Xunit;
+
+namespace ElliottWave.Tests;
+
+public class ZigZagTests
+{
+    [Fact]
+    public void Confirms_pivots_when_the_reversal_is_reached()
+    {
+        Bar[] bars = Points(0, 10, 4, 14, 8);
+
+        IReadOnlyList<Swing> swings = ZigZag.Detect(bars, reversal: 5);
+
+        Assert.Equal(
+            [(SwingKind.Low, 0d), (SwingKind.High, 10d), (SwingKind.Low, 4d), (SwingKind.High, 14d), (SwingKind.Low, 8d)],
+            swings.Select(swing => (swing.Kind, swing.Price)).ToArray());
+        Assert.True(swings[^1].IsDeveloping);
+        Assert.False(swings[0].IsDeveloping);
+    }
+
+    [Fact]
+    public void Ignores_a_probe_that_does_not_reverse()
+    {
+        Bar[] bars = Points(0, 10, 7, 12, 6);
+
+        IReadOnlyList<Swing> swings = ZigZag.Detect(bars, reversal: 5);
+
+        Assert.Equal(
+            [(SwingKind.Low, 0d), (SwingKind.High, 12d), (SwingKind.Low, 6d)],
+            swings.Select(swing => (swing.Kind, swing.Price)).ToArray());
+    }
+
+    [Fact]
+    public void Anchors_the_origin_on_the_extreme_before_the_first_reversal()
+    {
+        Bar[] bars = Points(5, 4, 3, 10);
+
+        IReadOnlyList<Swing> swings = ZigZag.Detect(bars, reversal: 5);
+
+        Assert.Equal((SwingKind.Low, 3d), (swings[0].Kind, swings[0].Price));
+        Assert.Equal(2, swings[0].BarIndex);
+    }
+
+    private static Bar[] Points(params double[] prices) =>
+        prices.Select((price, index) => Bar.Point(index, price)).ToArray();
+}
+
+public class ImpulseRuleTests
+{
+    [Fact]
+    public void Accepts_a_bull_impulse_and_a_mirrored_bear_impulse()
+    {
+        Swing[] bull = Six(
+            (0, 100, SwingKind.Low),
+            (1, 120, SwingKind.High),
+            (2, 110, SwingKind.Low),
+            (3, 160, SwingKind.High),
+            (4, 145, SwingKind.Low),
+            (5, 175, SwingKind.High));
+
+        ImpulseInspection bullish = ImpulseRules.Inspect(WaveDirection.Bullish, bull);
+        Assert.True(bullish.IsValid);
+        Assert.False(bullish.Truncated);
+
+        Swing[] bear = Six(
+            (0, 175, SwingKind.High),
+            (1, 155, SwingKind.Low),
+            (2, 165, SwingKind.High),
+            (3, 115, SwingKind.Low),
+            (4, 130, SwingKind.High),
+            (5, 100, SwingKind.Low));
+        Assert.True(ImpulseRules.Inspect(WaveDirection.Bearish, bear).IsValid);
+    }
+
+    [Fact]
+    public void Rejects_wave_2_through_the_origin_wave_3_shortest_and_wave_4_overlap()
+    {
+        Assert.False(ImpulseRules.Inspect(WaveDirection.Bullish, Six(
+            (0, 100, SwingKind.Low),
+            (1, 120, SwingKind.High),
+            (2, 100, SwingKind.Low),
+            (3, 160, SwingKind.High),
+            (4, 145, SwingKind.Low),
+            (5, 175, SwingKind.High))).IsValid);
+
+        Assert.False(ImpulseRules.Inspect(WaveDirection.Bullish, Six(
+            (0, 100, SwingKind.Low),
+            (1, 120, SwingKind.High),
+            (2, 110, SwingKind.Low),
+            (3, 125, SwingKind.High),
+            (4, 122, SwingKind.Low),
+            (5, 150, SwingKind.High))).IsValid);
+
+        Assert.False(ImpulseRules.Inspect(WaveDirection.Bullish, Six(
+            (0, 100, SwingKind.Low),
+            (1, 120, SwingKind.High),
+            (2, 110, SwingKind.Low),
+            (3, 160, SwingKind.High),
+            (4, 115, SwingKind.Low),
+            (5, 175, SwingKind.High))).IsValid);
+    }
+
+    [Fact]
+    public void Keeps_a_truncated_fifth_when_the_hard_rules_hold()
+    {
+        ImpulseInspection inspection = ImpulseRules.Inspect(WaveDirection.Bullish, Six(
+            (0, 100, SwingKind.Low),
+            (1, 110, SwingKind.High),
+            (2, 104, SwingKind.Low),
+            (3, 140, SwingKind.High),
+            (4, 130, SwingKind.Low),
+            (5, 136, SwingKind.High)));
+
+        Assert.True(inspection.IsValid);
+        Assert.True(inspection.Truncated);
+    }
+
+    [Fact]
+    public void Rejects_wave_3_when_it_is_shortest_in_percent_even_if_price_length_is_not()
+    {
+        ImpulseInspection inspection = ImpulseRules.Inspect(WaveDirection.Bullish, Six(
+            (0, 10, SwingKind.Low),
+            (1, 20, SwingKind.High),
+            (2, 18, SwingKind.Low),
+            (3, 30, SwingKind.High),
+            (4, 28, SwingKind.Low),
+            (5, 50, SwingKind.High)));
+
+        Assert.False(inspection.IsValid);
+        Assert.Contains(inspection.Rules, rule => rule.Rule.Contains("shortest", StringComparison.Ordinal) && !rule.Passed);
+    }
+
+    private static Swing[] Six(params (int Bar, double Price, SwingKind Kind)[] pivots) =>
+        pivots.Select((pivot, index) => new Swing(
+            index,
+            pivot.Bar,
+            DateTime.UnixEpoch.AddMinutes(pivot.Bar),
+            pivot.Price,
+            pivot.Kind,
+            false)).ToArray();
+}
+
+public class ScannerTests
+{
+    [Fact]
+    public void Groups_an_extended_wave_3_and_keeps_a_different_alternate()
+    {
+        (int Bar, double Price, SwingKind Kind)[] raw =
+        [
+            (0, 100, SwingKind.Low),
+            (1, 120, SwingKind.High),
+            (2, 110, SwingKind.Low),
+            (3, 125, SwingKind.High),
+            (4, 118, SwingKind.Low),
+            (5, 160, SwingKind.High),
+            (6, 145, SwingKind.Low),
+            (7, 175, SwingKind.High),
+        ];
+        Swing[] swings = raw.Select((pivot, index) => new Swing(
+            index, pivot.Bar, DateTime.UnixEpoch.AddMinutes(pivot.Bar), pivot.Price, pivot.Kind, index == raw.Length - 1)).ToArray();
+        Bar[] bars = raw.Select(pivot => Bar.Point(pivot.Bar, pivot.Price)).ToArray();
+
+        CountSelection selection = ImpulseScanner.Select(bars, swings);
+
+        Assert.NotNull(selection.Primary);
+        Assert.NotNull(selection.Alternate);
+        Assert.Equal(7, selection.Primary.End.BarIndex);
+        Assert.Equal(7, selection.Alternate.End.BarIndex);
+        Assert.False(selection.Primary.SamePivots(selection.Alternate));
+        Assert.True(selection.Primary.Score >= selection.Alternate.Score);
+        int[] naive = [0, 1, 2, 3, 4, 5];
+        Assert.False(naive.SequenceEqual(selection.Primary.Pivots.Select(pivot => pivot.BarIndex)));
+        Assert.False(naive.SequenceEqual(selection.Alternate!.Pivots.Select(pivot => pivot.BarIndex)));
+    }
+
+    [Fact]
+    public void Finds_a_bearish_impulse()
+    {
+        (int Bar, double Price, SwingKind Kind)[] raw =
+        [
+            (0, 175, SwingKind.High),
+            (1, 155, SwingKind.Low),
+            (2, 165, SwingKind.High),
+            (3, 115, SwingKind.Low),
+            (4, 130, SwingKind.High),
+            (5, 100, SwingKind.Low),
+        ];
+        Swing[] swings = raw.Select((pivot, index) => new Swing(
+            index, pivot.Bar, DateTime.UnixEpoch.AddMinutes(pivot.Bar), pivot.Price, pivot.Kind, false)).ToArray();
+        Bar[] bars = raw.Select(pivot => Bar.Point(pivot.Bar, pivot.Price)).ToArray();
+
+        CountSelection selection = ImpulseScanner.Select(bars, swings);
+
+        Assert.NotNull(selection.Primary);
+        Assert.Equal(WaveDirection.Bearish, selection.Primary.Direction);
+        Assert.False(selection.Primary.Truncated);
+        Assert.Equal(175, selection.Primary.Origin.Price);
+        Assert.Equal(100, selection.Primary.End.Price);
+    }
+
+    [Fact]
+    public void Analyzer_reads_a_clean_impulse_from_bars()
+    {
+        double[] prices = [100, 120, 110, 160, 145, 175];
+        Bar[] bars = prices.Select((price, index) => Bar.Point(index, price)).ToArray();
+
+        CountSelection selection = ElliottWaveAnalyzer.Analyze(bars, new AnalyzerSettings(3, 0.4, 50, 5));
+
+        Assert.NotNull(selection.Primary);
+        Assert.Equal(WaveDirection.Bullish, selection.Primary.Direction);
+        Assert.Equal(5, selection.Primary.End.BarIndex);
+    }
+
+    [Fact]
+    public void Rejects_an_impulse_whose_wick_overlaps_wave_1()
+    {
+        Swing[] swings =
+        [
+            SwingAt(0, 0, 100, SwingKind.Low),
+            SwingAt(1, 1, 120, SwingKind.High),
+            SwingAt(2, 2, 110, SwingKind.Low),
+            SwingAt(3, 3, 160, SwingKind.High),
+            SwingAt(4, 5, 130, SwingKind.Low),
+            SwingAt(5, 6, 175, SwingKind.High),
+        ];
+        Bar[] bars =
+        [
+            Bar.Point(0, 100),
+            Bar.Point(1, 120),
+            Bar.Point(2, 110),
+            Bar.Point(3, 160),
+            new(4, DateTime.UnixEpoch.AddMinutes(4), 150, 150, 119, 140, 0),
+            Bar.Point(5, 130),
+            Bar.Point(6, 175),
+        ];
+
+        CountSelection selection = ImpulseScanner.Select(bars, swings);
+
+        Assert.Null(selection.Primary);
+    }
+
+    private static Swing SwingAt(int sequence, int bar, double price, SwingKind kind) =>
+        new(sequence, bar, DateTime.UnixEpoch.AddMinutes(bar), price, kind, false);
+}
+
+public class SceneTests
+{
+    [Fact]
+    public void Draws_fibs_and_channels_only_when_asked()
+    {
+        Swing[] pivots =
+        [
+            SwingAt(0, 100, SwingKind.Low),
+            SwingAt(1, 120, SwingKind.High),
+            SwingAt(2, 110, SwingKind.Low),
+            SwingAt(3, 160, SwingKind.High),
+            SwingAt(4, 145, SwingKind.Low),
+            SwingAt(5, 175, SwingKind.High),
+        ];
+        Bar[] bars = pivots.Select(pivot => Bar.Point(pivot.BarIndex, pivot.Price)).ToArray();
+        ImpulseCount count = ImpulseScanner.Select(bars, pivots).Primary!;
+
+        ChartScene plain = SceneBuilder.Build(count, SceneOptions.LabelsOnly);
+        ChartScene evidence = SceneBuilder.Build(count, new SceneOptions(true, true, true));
+
+        Assert.Equal(["(1)", "(2)", "(3)", "(4)", "(5)"], plain.Labels.Select(label => label.Text).ToArray());
+        Assert.DoesNotContain(plain.Lines, line => line.Kind is StrokeKind.Fibonacci or StrokeKind.Channel);
+        Assert.Contains(plain.Lines, line => line.Kind == StrokeKind.Invalidation);
+        Assert.Contains(evidence.Lines, line => line.Kind == StrokeKind.Fibonacci);
+        Assert.Contains(evidence.Lines, line => line.Kind == StrokeKind.Channel);
+        Assert.Contains("guideline score", evidence.Reasoning, StringComparison.Ordinal);
+        Assert.Contains("Invalidation 100", evidence.Reasoning, StringComparison.Ordinal);
+        Assert.Null(plain.Reasoning);
+    }
+
+    [Fact]
+    public void Says_when_the_alternate_does_not_exist()
+    {
+        ChartScene scene = SceneBuilder.Build(null, new SceneOptions(false, false, true), "No diverse alternate in this window.");
+
+        Assert.Equal("No diverse alternate in this window.", scene.Reasoning);
+        Assert.Empty(scene.Lines);
+    }
+
+    private static Swing SwingAt(int bar, double price, SwingKind kind) =>
+        new(bar, bar, DateTime.UnixEpoch.AddMinutes(bar), price, kind, false);
+}
