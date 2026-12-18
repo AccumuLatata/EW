@@ -10,7 +10,7 @@ public sealed record SceneOptions(bool ShowFibs, bool ShowChannels, bool ShowRea
 
 public static class SceneBuilder
 {
-    public static ChartScene Build(ImpulseCount? count, SceneOptions options, string? emptyReason = null)
+    public static ChartScene Build(Pattern? count, SceneOptions options, string? emptyReason = null)
     {
         if (count is null)
         {
@@ -84,7 +84,7 @@ public static class SceneBuilder
     private static ChartLine ToChart(ChannelLine line) =>
         new(StrokeKind.Channel, line.Time1, line.Price1, line.Time2, line.Price2, line.Name);
 
-    public static string Describe(ImpulseCount count)
+    public static string Describe(Pattern count)
     {
         var text = new StringBuilder();
         string side = count.Direction == WaveDirection.Bullish ? "Bullish" : "Bearish";

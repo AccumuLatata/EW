@@ -1,29 +1,34 @@
 namespace ElliottWave;
 
-public sealed record AnalyzerSettings(int AtrLength, double AtrMultiple, int WindowBars, int MaxSwingStep)
+public sealed record AnalysisRequest(int AtrLength, double AtrMultiple, int WindowBars, int MaxSwingStep)
 {
-    public static AnalyzerSettings Default { get; } = new(14, 1.5, 400, ImpulseScanner.DefaultMaxSwingStep);
+    public const int MinSwingStep = 1;
+    public const int MaxSwingStepLimit = 11;
 
-    public AnalyzerSettings()
+    public static AnalysisRequest Default { get; } = new(14, 1.5, 400, ImpulseScanner.DefaultMaxSwingStep);
+
+    public AnalysisRequest()
         : this(14, 1.5, 400, ImpulseScanner.DefaultMaxSwingStep)
     {
     }
+
+    public int ClampedSwingStep => Math.Clamp(MaxSwingStep, MinSwingStep, MaxSwingStepLimit);
 }
 
 public static class ElliottWaveAnalyzer
 {
-    public static CountSelection Analyze(IReadOnlyList<Bar> bars, AnalyzerSettings? settings = null)
+    public static CountSet Analyze(IReadOnlyList<Bar> bars, AnalysisRequest? request = null)
     {
         ArgumentNullException.ThrowIfNull(bars);
-        settings ??= AnalyzerSettings.Default;
+        request ??= AnalysisRequest.Default;
         if (bars.Count == 0)
-            return CountSelection.Empty;
+            return CountSet.Empty;
 
-        IReadOnlyList<Bar> window = bars.Count <= settings.WindowBars
+        IReadOnlyList<Bar> window = bars.Count <= request.WindowBars
             ? bars
-            : bars.Skip(bars.Count - settings.WindowBars).ToArray();
+            : bars.Skip(bars.Count - request.WindowBars).ToArray();
 
-        IReadOnlyList<Swing> swings = ZigZag.Detect(window, Atr.Reversal(window, settings.AtrLength, settings.AtrMultiple));
-        return ImpulseScanner.Select(window, swings, settings.MaxSwingStep);
+        IReadOnlyList<Swing> swings = ZigZag.Detect(window, Atr.Reversal(window, request.AtrLength, request.AtrMultiple));
+        return ImpulseScanner.Select(window, swings, request.ClampedSwingStep);
     }
 }

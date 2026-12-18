@@ -149,11 +149,11 @@ finally
             bars.Add(new Bar(bars.Count, item.TimeLeft, item.Open, item.High, item.Low, item.Close, item.Volume));
         }
 
-        CountSelection selection = ElliottWaveAnalyzer.Analyze(
+        CountSet selection = ElliottWaveAnalyzer.Analyze(
             bars,
-            new AnalyzerSettings(AtrLength, AtrMultiple, WindowBars, MaxSwingStep));
+            new AnalysisRequest(AtrLength, AtrMultiple, WindowBars, MaxSwingStep));
 
-        ImpulseCount? count = selection.Choose(Shown);
+        Pattern? count = selection.Choose(Shown);
         string? empty = Shown == CountSlot.Alternate && selection.Alternate is null
             ? NoAlternate
             : null;
