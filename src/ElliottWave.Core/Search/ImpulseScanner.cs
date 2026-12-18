@@ -3,7 +3,7 @@ namespace ElliottWave;
 public static class ImpulseScanner
 {
     public const int DefaultMaxSwingStep = 5;
-    public const int DefaultMaxSwings = 48;
+    public const int DefaultMaxSwings = 64;
 
     public static CountSet Select(
         IReadOnlyList<Bar> bars,
@@ -202,8 +202,16 @@ public static class ImpulseScanner
         for (int i = 0; i < 6; i++)
             pivots[i] = swings[chosen[i]];
 
+        return Accept(bars, direction, pivots);
+    }
+
+    internal static Pattern? Accept(IReadOnlyList<Bar> bars, WaveDirection direction, IReadOnlyList<Swing> pivots)
+    {
+        if (pivots.Count != 6)
+            return null;
+
         ImpulseInspection inspection = Impulse.Inspect(direction, pivots);
-        if (!inspection.IsValid || !OriginHolds(bars, direction, pivots))
+        if (!inspection.IsValid || !OriginHolds(bars, direction, pivots) || !Wave4Holds(bars, direction, pivots))
             return null;
 
         ScoredImpulse scored = ImpulseScorer.Score(direction, pivots, inspection);
@@ -256,6 +264,21 @@ public static class ImpulseScanner
             penalty += Math.Min(15, (inspection.Wave4Retrace - 0.50) * 40);
         double earned = rawScore + penalty;
         return Math.Clamp((100 * earned / Denominator) - penalty, 0, 100);
+    }
+
+    private static bool Wave4Holds(IReadOnlyList<Bar> bars, WaveDirection direction, IReadOnlyList<Swing> pivots)
+    {
+        Swing wave1 = pivots[1];
+        Swing wave3 = pivots[3];
+        Swing wave4 = pivots[4];
+        if (direction == WaveDirection.Bullish)
+        {
+            return PriceMath.Greater(wave4.Price, wave1.Price)
+                && Lowest(bars, wave3.BarIndex + 1, wave4.BarIndex) > wave1.Price + PriceMath.Epsilon(wave1.Price);
+        }
+
+        return PriceMath.Less(wave4.Price, wave1.Price)
+            && Highest(bars, wave3.BarIndex + 1, wave4.BarIndex) < wave1.Price - PriceMath.Epsilon(wave1.Price);
     }
 
     private static bool OriginHolds(IReadOnlyList<Bar> bars, WaveDirection direction, IReadOnlyList<Swing> pivots)

@@ -8,11 +8,14 @@ public enum WaveSlot
     Whole,
     Wave1,
     Wave2,
+    Wave3,
     Wave4,
     Wave5,
     WaveA,
     WaveB,
     WaveC,
+    WaveD,
+    WaveE,
     LastActionary,
     FinalX,
 }
@@ -20,7 +23,12 @@ public enum WaveSlot
 public static class PatternPositions
 {
     public static bool TriangleAllowed(WaveSlot slot) =>
-        slot is WaveSlot.Whole or WaveSlot.Wave4 or WaveSlot.WaveB or WaveSlot.LastActionary or WaveSlot.FinalX;
+        slot is WaveSlot.Whole
+            or WaveSlot.Wave4
+            or WaveSlot.WaveB
+            or WaveSlot.WaveE
+            or WaveSlot.LastActionary
+            or WaveSlot.FinalX;
 
     public static bool LeadingDiagonalAllowed(WaveSlot slot) =>
         slot is WaveSlot.Wave1 or WaveSlot.WaveA;

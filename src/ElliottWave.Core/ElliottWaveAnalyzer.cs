@@ -1,6 +1,12 @@
 namespace ElliottWave;
 
-public sealed record AnalysisRequest(int AtrLength, double AtrMultiple, int WindowBars, int MaxSwingStep)
+public sealed record AnalysisRequest(
+    int AtrLength,
+    double AtrMultiple,
+    int WindowBars,
+    int MaxSwingStep,
+    int Depth = Degree.DefaultDepth,
+    string AnchorDegree = Degree.Minute)
 {
     public const int MinSwingStep = 1;
     public const int MaxSwingStepLimit = 11;
@@ -13,6 +19,8 @@ public sealed record AnalysisRequest(int AtrLength, double AtrMultiple, int Wind
     }
 
     public int ClampedSwingStep => Math.Clamp(MaxSwingStep, MinSwingStep, MaxSwingStepLimit);
+
+    public int ClampedDepth => Math.Clamp(Depth, 1, Degree.MaxDepth);
 }
 
 public static class ElliottWaveAnalyzer
@@ -29,13 +37,27 @@ public static class ElliottWaveAnalyzer
             : bars.Skip(bars.Count - request.WindowBars).ToArray();
 
         IReadOnlyList<Swing> swings = ZigZag.Detect(window, Atr.Reversal(window, request.AtrLength, request.AtrMultiple));
-        IReadOnlyList<Swing> capped = swings.Count <= ImpulseScanner.DefaultMaxSwings
+        bool capped = swings.Count > ImpulseScanner.DefaultMaxSwings;
+        IReadOnlyList<Swing> kept = RetainRecent(swings);
+        var found = ImpulseScanner.Find(window, kept, request.ClampedSwingStep);
+        found.AddRange(CorrectiveScanner.Find(window, kept, request.ClampedSwingStep));
+        found.AddRange(TriangleScanner.Find(kept, request.ClampedSwingStep, found));
+        found.AddRange(DiagonalScanner.Find(kept, request.ClampedSwingStep));
+        found = NestedSearch.Complete(
+            window,
+            kept,
+            found,
+            request.ClampedDepth,
+            Degree.Normalize(request.AnchorDegree));
+        CountSet chosen = PatternRank.Choose(found);
+        return capped ? chosen with { Notice = NestedSearch.SwingCapNotice } : chosen;
+    }
+
+    public static IReadOnlyList<Swing> RetainRecent(IReadOnlyList<Swing> swings)
+    {
+        ArgumentNullException.ThrowIfNull(swings);
+        return swings.Count <= ImpulseScanner.DefaultMaxSwings
             ? swings
             : swings.Skip(swings.Count - ImpulseScanner.DefaultMaxSwings).ToArray();
-        var found = ImpulseScanner.Find(window, capped, request.ClampedSwingStep);
-        found.AddRange(CorrectiveScanner.Find(window, capped, request.ClampedSwingStep));
-        found.AddRange(TriangleScanner.Find(capped, request.ClampedSwingStep, found));
-        found.AddRange(DiagonalScanner.Find(capped, request.ClampedSwingStep));
-        return PatternRank.Choose(found);
     }
 }

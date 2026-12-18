@@ -13,7 +13,12 @@ public static class TriangleScanner
         Collect(swings, WaveDirection.Bullish, maxSwingStep, triangles);
         Collect(swings, WaveDirection.Bearish, maxSwingStep, triangles);
 
-        var parts = alreadyFound.Where(IsComponent).Concat(triangles).ToList();
+        List<Pattern> parts = alreadyFound.Where(IsComponent).Concat(triangles).ToList();
+        // Every triangle still reaches the search. Linking every sideways pair in a 64-swing
+        // window blows the time budget, so a busy window links the best component of each
+        // family from each start. Smaller windows link the full list.
+        if (parts.Count > 40)
+            parts = BestFromStart(parts, 1);
         var found = new List<Pattern>(triangles);
         found.AddRange(Link(parts, maxSwingStep));
         return found;
@@ -89,26 +94,78 @@ public static class TriangleScanner
         var byOrigin = parts
             .GroupBy(pattern => pattern.Origin.Sequence)
             .ToDictionary(group => group.Key, group => (IReadOnlyList<Pattern>)group.ToList());
-        var found = new List<Pattern>();
+        var scored = new Dictionary<Pattern, CorrectiveScorer.Scored>();
+        var beam = new Dictionary<(int Origin, int End, PatternFamily Family), List<Pattern>>();
         foreach (Pattern w in parts)
         {
             foreach (Pattern y in After(byOrigin, w, maxSwingStep))
             {
                 if (Sideways(w, y) && !DirectionalZigzags(w, y) && PatternPositions.CombinationAllows([w, y], finalX: null))
-                    found.Add(Join(PatternFamily.DoubleThree, [w, y], "Sideways W-X-Y."));
+                {
+                    double pair = Score(w, scored).Normalized + Score(y, scored).Normalized;
+                    if (Room(beam, w.Origin.Sequence, y.End.Sequence, PatternFamily.DoubleThree, pair))
+                        Keep(beam, Join(PatternFamily.DoubleThree, [w, y], "Sideways W-X-Y.", scored));
+                }
 
                 foreach (Pattern z in After(byOrigin, y, maxSwingStep))
                 {
                     if (!Sideways(w, z) || !PatternPositions.CombinationAllows([w, y, z], finalX: null))
                         continue;
+                    double triple = Score(w, scored).Normalized + Score(y, scored).Normalized + Score(z, scored).Normalized;
+                    if (!Room(beam, w.Origin.Sequence, z.End.Sequence, PatternFamily.TripleThree, triple))
+                        continue;
 
-                    found.Add(Join(PatternFamily.TripleThree, [w, y, z], "Sideways W-X-Y-X-Z."));
+                    Keep(beam, Join(PatternFamily.TripleThree, [w, y, z], "Sideways W-X-Y-X-Z.", scored));
                 }
             }
         }
 
-        return found;
+        return beam.Values.SelectMany(list => list).ToList();
     }
+
+    private static List<Pattern> BestFromStart(List<Pattern> patterns, int width) =>
+        patterns
+            .GroupBy(pattern => (pattern.Origin.Sequence, pattern.Family))
+            .SelectMany(group => group
+                .OrderByDescending(pattern => pattern.NormalizedScore)
+                .ThenByDescending(pattern => pattern.End.BarIndex)
+                .Take(width))
+            .ToList();
+
+    private static bool Room(
+        Dictionary<(int Origin, int End, PatternFamily Family), List<Pattern>> beam,
+        int origin,
+        int end,
+        PatternFamily family,
+        double score)
+    {
+        if (!beam.TryGetValue((origin, end, family), out List<Pattern>? list) || list.Count < NestedSearch.BeamWidth)
+            return true;
+
+        return score >= list[^1].NormalizedScore;
+    }
+
+    private static void Keep(Dictionary<(int Origin, int End, PatternFamily Family), List<Pattern>> beam, Pattern pattern)
+    {
+        var key = (pattern.Origin.Sequence, pattern.End.Sequence, pattern.Family);
+        if (!beam.TryGetValue(key, out List<Pattern>? list))
+        {
+            list = new List<Pattern>(NestedSearch.BeamWidth);
+            beam[key] = list;
+        }
+
+        int index = list.FindIndex(existing => existing.NormalizedScore < pattern.NormalizedScore);
+        if (index < 0)
+        {
+            if (list.Count < NestedSearch.BeamWidth)
+                list.Add(pattern);
+            return;
+        }
+
+        list.Insert(index, pattern);
+        if (list.Count > NestedSearch.BeamWidth)
+            list.RemoveAt(list.Count - 1);
+}
 
     private static IEnumerable<Pattern> After(
         Dictionary<int, IReadOnlyList<Pattern>> byOrigin,
@@ -139,10 +196,14 @@ public static class TriangleScanner
             ? PriceMath.Greater(y.End.Price, w.End.Price)
             : PriceMath.Less(y.End.Price, w.End.Price));
 
-    private static Pattern Join(PatternFamily family, IReadOnlyList<Pattern> components, string detail)
+    private static Pattern Join(
+        PatternFamily family,
+        IReadOnlyList<Pattern> components,
+        string detail,
+        Dictionary<Pattern, CorrectiveScorer.Scored> scored)
     {
-        CorrectiveScorer.Scored scored = components
-            .Select(Evidence)
+        CorrectiveScorer.Scored total = components
+            .Select(component => Score(component, scored))
             .Aggregate(new CorrectiveScorer.Scored(0, 0, [], []), CorrectiveScorer.Scored.Sum);
         Swing[] pivots = components.SelectMany(component => component.Pivots).ToArray();
         return new Pattern(
@@ -154,13 +215,23 @@ public static class TriangleScanner
             PatternPhase.Complete,
             pivots[^1].IsDeveloping ? PivotStatus.Developing : PivotStatus.Confirmed,
             false,
-            scored.Score,
-            scored.Normalized,
+            total.Score,
+            total.Normalized,
             components[0].Origin.Price,
             "",
             [new RuleCheck(family.ToString(), true, true, detail)],
-            scored.Fibs,
-            scored.Channels);
+            total.Fibs,
+            total.Channels);
+    }
+
+    private static CorrectiveScorer.Scored Score(Pattern pattern, Dictionary<Pattern, CorrectiveScorer.Scored> scored)
+    {
+        if (scored.TryGetValue(pattern, out CorrectiveScorer.Scored cached))
+            return cached;
+
+        CorrectiveScorer.Scored fresh = Evidence(pattern);
+        scored[pattern] = fresh;
+        return fresh;
     }
 
     private static CorrectiveScorer.Scored Evidence(Pattern pattern) =>

@@ -10,11 +10,11 @@ public sealed record SceneOptions(bool ShowFibs, bool ShowChannels, bool ShowRea
 
 public static class SceneBuilder
 {
-    public static ChartScene Build(Pattern? count, SceneOptions options, string? emptyReason = null)
+    public static ChartScene Build(Pattern? count, SceneOptions options, string? emptyReason = null, string? notice = null)
     {
         if (count is null)
         {
-            return new ChartScene([], [], options.ShowReasoning ? emptyReason ?? "No valid count in this window." : null);
+            return new ChartScene([], [], Reasoning(options, emptyReason ?? "No valid count in this window.", notice));
         }
 
         var lines = new List<ChartLine>();
@@ -81,8 +81,18 @@ public static class SceneBuilder
             }
         }
 
-        string? reasoning = options.ShowReasoning ? Describe(count) : null;
-        return new ChartScene(lines, labels, reasoning);
+        return new ChartScene(lines, labels, Reasoning(options, Describe(count), notice));
+    }
+
+    private static string? Reasoning(SceneOptions options, string? text, string? notice)
+    {
+        if (!options.ShowReasoning)
+            return null;
+
+        if (string.IsNullOrEmpty(notice))
+            return text;
+
+        return string.IsNullOrEmpty(text) ? notice : text + "\n" + notice;
     }
 
     private static ChartLine ToChart(ChannelLine line) =>
@@ -110,51 +120,54 @@ public static class SceneBuilder
         if (count.Family == PatternFamily.Impulse)
         {
             for (int i = 1; i <= 5 && i < count.Pivots.Count; i++)
-                yield return (i, i == 5 && count.Truncated ? "(5) truncated" : $"({i})");
+            {
+                string glyph = Degree.MotiveGlyph(count.Degree, i);
+                yield return (i, i == 5 && count.Truncated ? glyph + " truncated" : glyph);
+            }
             yield break;
         }
 
         if (count.Family is PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal)
         {
             for (int i = 1; i <= 5 && i < count.Pivots.Count; i++)
-                yield return (i, $"({i})");
+                yield return (i, Degree.MotiveGlyph(count.Degree, i));
             yield break;
         }
 
         if (count.Family == PatternFamily.DoubleZigzag)
         {
-            yield return (3, "(W)");
-            yield return (4, "(X)");
-            yield return (7, "(Y)");
+            yield return (3, Degree.Letter(count.Degree, 'W'));
+            yield return (4, Degree.Letter(count.Degree, 'X'));
+            yield return (7, Degree.Letter(count.Degree, 'Y'));
             yield break;
         }
 
         if (count.Family == PatternFamily.TripleZigzag)
         {
-            yield return (3, "(W)");
-            yield return (4, "(X)");
-            yield return (7, "(Y)");
-            yield return (8, "(X)");
-            yield return (11, "(Z)");
+            yield return (3, Degree.Letter(count.Degree, 'W'));
+            yield return (4, Degree.Letter(count.Degree, 'X'));
+            yield return (7, Degree.Letter(count.Degree, 'Y'));
+            yield return (8, Degree.Letter(count.Degree, 'X'));
+            yield return (11, Degree.Letter(count.Degree, 'Z'));
             yield break;
         }
 
         if (PatternPositions.IsTriangle(count))
         {
-            yield return (1, "(A)");
-            yield return (2, "(B)");
-            yield return (3, "(C)");
-            yield return (4, "(D)");
-            yield return (5, "(E)");
+            yield return (1, Degree.CorrectiveGlyph(count.Degree, 1));
+            yield return (2, Degree.CorrectiveGlyph(count.Degree, 2));
+            yield return (3, Degree.CorrectiveGlyph(count.Degree, 3));
+            yield return (4, Degree.CorrectiveGlyph(count.Degree, 4));
+            yield return (5, Degree.CorrectiveGlyph(count.Degree, 5));
             yield break;
         }
 
         if (count.Family == PatternFamily.DoubleThree && count.Children.Count == 2)
         {
             int w = count.Children[0].Pivots.Count;
-            yield return (w - 1, "(W)");
-            yield return (w, "(X)");
-            yield return (w + count.Children[1].Pivots.Count - 1, "(Y)");
+            yield return (w - 1, Degree.Letter(count.Degree, 'W'));
+            yield return (w, Degree.Letter(count.Degree, 'X'));
+            yield return (w + count.Children[1].Pivots.Count - 1, Degree.Letter(count.Degree, 'Y'));
             yield break;
         }
 
@@ -162,17 +175,17 @@ public static class SceneBuilder
         {
             int w = count.Children[0].Pivots.Count;
             int y = count.Children[1].Pivots.Count;
-            yield return (w - 1, "(W)");
-            yield return (w, "(X)");
-            yield return (w + y - 1, "(Y)");
-            yield return (w + y, "(X)");
-            yield return (w + y + count.Children[2].Pivots.Count - 1, "(Z)");
+            yield return (w - 1, Degree.Letter(count.Degree, 'W'));
+            yield return (w, Degree.Letter(count.Degree, 'X'));
+            yield return (w + y - 1, Degree.Letter(count.Degree, 'Y'));
+            yield return (w + y, Degree.Letter(count.Degree, 'X'));
+            yield return (w + y + count.Children[2].Pivots.Count - 1, Degree.Letter(count.Degree, 'Z'));
             yield break;
         }
 
-        yield return (1, "(A)");
-        yield return (2, "(B)");
-        yield return (3, "(C)");
+        yield return (1, Degree.CorrectiveGlyph(count.Degree, 1));
+        yield return (2, Degree.CorrectiveGlyph(count.Degree, 2));
+        yield return (3, Degree.CorrectiveGlyph(count.Degree, 3));
     }
 
     private static string FamilyName(PatternFamily family) => family switch

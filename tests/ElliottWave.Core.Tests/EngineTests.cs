@@ -252,7 +252,7 @@ public class ScannerTests
         double[] prices = [100, 120, 110, 160, 145, 175];
         Bar[] bars = prices.Select((price, index) => Bar.Point(index, price)).ToArray();
 
-        CountSet selection = ElliottWaveAnalyzer.Analyze(bars, new AnalysisRequest(3, 0.4, 50, 5));
+        CountSet selection = ElliottWaveAnalyzer.Analyze(bars, new AnalysisRequest(3, 0.4, 50, 5, 1));
 
         Assert.NotNull(selection.Primary);
         Assert.Equal(WaveDirection.Bullish, selection.Primary.Direction);

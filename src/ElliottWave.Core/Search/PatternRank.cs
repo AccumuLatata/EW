@@ -18,6 +18,17 @@ public static class PatternRank
         _ => 20,
     };
 
+    public static List<Pattern> TakeBest(IReadOnlyList<Pattern> patterns, int width)
+    {
+        if (patterns.Count <= width)
+            return patterns.ToList();
+
+        return patterns
+            .GroupBy(pattern => (pattern.Origin.Sequence, pattern.End.Sequence, pattern.Family))
+            .SelectMany(group => group.OrderByDescending(pattern => pattern.NormalizedScore).Take(width))
+            .ToList();
+    }
+
     public static CountSet Choose(IReadOnlyList<Pattern> found)
     {
         if (found.Count == 0)

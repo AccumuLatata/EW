@@ -1,0 +1,622 @@
+using Xunit;
+
+namespace ElliottWave.Tests;
+
+public class NestedDegreeTests
+{
+    [Fact]
+    public void Wave1_subdivision_is_motive()
+    {
+        Assert.True(Structure.Allows(PatternFamily.Impulse, WaveSlot.Wave1, Piece(PatternFamily.Impulse)));
+        Assert.True(Structure.Allows(PatternFamily.Impulse, WaveSlot.Wave1, Piece(PatternFamily.ContractingDiagonal, DiagonalStyle.Leading)));
+        Assert.False(Structure.Allows(PatternFamily.Impulse, WaveSlot.Wave1, Piece(PatternFamily.ContractingDiagonal, DiagonalStyle.Ending)));
+        Assert.False(Structure.Allows(PatternFamily.Impulse, WaveSlot.Wave1, Piece(PatternFamily.Zigzag)));
+    }
+
+    [Fact]
+    public void Wave3_subdivision_is_impulse()
+    {
+        Assert.True(Structure.Allows(PatternFamily.Impulse, WaveSlot.Wave3, Piece(PatternFamily.Impulse)));
+        Assert.False(Structure.Allows(PatternFamily.Impulse, WaveSlot.Wave3, Piece(PatternFamily.ContractingDiagonal, DiagonalStyle.Ending)));
+        Assert.False(Structure.Allows(PatternFamily.Impulse, WaveSlot.Wave3, Piece(PatternFamily.Zigzag)));
+
+        Pattern nested = NestedImpulse(NestedImpulsePrices, 2);
+        Assert.Equal(PatternFamily.Impulse, nested.Children[2].Family);
+        Assert.Equal(5, nested.Children.Count);
+        Assert.All(nested.Children, child => Assert.Equal(PatternPhase.Complete, child.Phase));
+    }
+
+    [Fact]
+    public void Wave5_subdivision_is_motive()
+    {
+        Assert.True(Structure.Allows(PatternFamily.Impulse, WaveSlot.Wave5, Piece(PatternFamily.Impulse)));
+        Assert.True(Structure.Allows(PatternFamily.Impulse, WaveSlot.Wave5, Piece(PatternFamily.ContractingDiagonal, DiagonalStyle.Ending)));
+        Assert.False(Structure.Allows(PatternFamily.Impulse, WaveSlot.Wave5, Piece(PatternFamily.ContractingDiagonal, DiagonalStyle.Leading)));
+        Assert.Equal(PatternFamily.Impulse, NestedImpulse(NestedImpulsePrices, 2).Children[4].Family);
+    }
+
+    [Fact]
+    public void Wave2_subdivision_is_corrective()
+    {
+        Assert.True(Structure.Allows(PatternFamily.Impulse, WaveSlot.Wave2, Piece(PatternFamily.Zigzag)));
+        Assert.True(Structure.Allows(PatternFamily.Impulse, WaveSlot.Wave2, Piece(PatternFamily.RegularFlat)));
+        Assert.False(Structure.Allows(PatternFamily.Impulse, WaveSlot.Wave2, Piece(PatternFamily.Impulse)));
+        Assert.Equal(PatternFamily.Zigzag, NestedImpulse(NestedImpulsePrices, 2).Children[1].Family);
+    }
+
+    [Fact]
+    public void Wave4_subdivision_is_corrective()
+    {
+        Assert.True(Structure.Allows(PatternFamily.Impulse, WaveSlot.Wave4, Piece(PatternFamily.Zigzag)));
+        Assert.True(Structure.Allows(PatternFamily.Impulse, WaveSlot.Wave4, Piece(PatternFamily.ContractingTriangle)));
+        Assert.False(Structure.Allows(PatternFamily.Impulse, WaveSlot.Wave4, Piece(PatternFamily.Impulse)));
+        Assert.Equal(PatternFamily.Zigzag, NestedImpulse(NestedImpulsePrices, 2).Children[3].Family);
+        Pattern built = LiveImpulseWithTriangleWave4();
+        Assert.True(PatternPositions.IsTriangle(built.Children[3]));
+        Assert.True(built.Children[3].Pivots.Count > 2);
+
+        Swing[] wickSwings =
+        [
+            SwingAt(0, 100, SwingKind.Low),
+            SwingAt(1, 120, SwingKind.High),
+            SwingAt(2, 110, SwingKind.Low),
+            SwingAt(3, 160, SwingKind.High),
+            SwingAt(5, 130, SwingKind.Low),
+            SwingAt(6, 175, SwingKind.High),
+        ];
+        Bar[] wickBars =
+        [
+            Bar.Point(0, 100),
+            Bar.Point(1, 120),
+            Bar.Point(2, 110),
+            Bar.Point(3, 160),
+            new(4, DateTime.UnixEpoch.AddMinutes(4), 150, 150, 119, 140, 0),
+            Bar.Point(5, 130),
+            Bar.Point(6, 175),
+        ];
+        var wickLegs = new List<Pattern>
+        {
+            PatternOf(PatternFamily.Impulse, WaveDirection.Bullish, [wickSwings[0], wickSwings[1]]),
+            PatternOf(PatternFamily.Zigzag, WaveDirection.Bearish, [wickSwings[1], wickSwings[2]]),
+            PatternOf(PatternFamily.Impulse, WaveDirection.Bullish, [wickSwings[2], wickSwings[3]]),
+            PatternOf(PatternFamily.Zigzag, WaveDirection.Bearish, [wickSwings[3], wickSwings[4]]),
+            PatternOf(PatternFamily.Impulse, WaveDirection.Bullish, [wickSwings[4], wickSwings[5]]),
+        };
+        Assert.DoesNotContain(
+            NestedSearch.Complete(wickBars, wickSwings, wickLegs, 2, Degree.Minute),
+            pattern => pattern.Family == PatternFamily.Impulse);
+    }
+
+    [Fact]
+    public void Wave2_triangle_is_invalid()
+    {
+        Pattern triangle = Piece(PatternFamily.ContractingTriangle);
+        Assert.False(PatternPositions.TriangleAllowed(WaveSlot.Wave2));
+        Assert.False(Structure.Allows(PatternFamily.Impulse, WaveSlot.Wave2, triangle));
+        Assert.True(Structure.Allows(PatternFamily.Impulse, WaveSlot.Wave4, triangle));
+
+        Assert.False(PatternPositions.IsTriangle(NestedImpulse(NestedImpulsePrices, 2).Children[1]));
+        Assert.NotNull(Triangle.Classify(WaveDirection.Bullish, TrianglePivots()));
+        Assert.DoesNotContain(
+            Search(NestedImpulsePrices, 2),
+            pattern => pattern.Family == PatternFamily.Impulse
+                && pattern.Children.Count > 1
+                && PatternPositions.IsTriangle(pattern.Children[1]));
+
+        Swing[] swings =
+        [
+            SwingAt(0, 100, SwingKind.Low),
+            SwingAt(1, 150, SwingKind.High),
+            SwingAt(2, 120, SwingKind.Low),
+            SwingAt(3, 200, SwingKind.High),
+            SwingAt(4, 170, SwingKind.Low),
+            SwingAt(5, 230, SwingKind.High),
+        ];
+        var offered = new List<Pattern>
+        {
+            PatternOf(PatternFamily.Impulse, WaveDirection.Bullish, [swings[0], swings[1]]),
+            PatternOf(PatternFamily.ContractingTriangle, WaveDirection.Bearish, [swings[1], swings[2]]),
+            PatternOf(PatternFamily.Zigzag, WaveDirection.Bearish, [swings[1], swings[2]]),
+            PatternOf(PatternFamily.Impulse, WaveDirection.Bullish, [swings[2], swings[3]]),
+            PatternOf(PatternFamily.Zigzag, WaveDirection.Bearish, [swings[3], swings[4]]),
+            PatternOf(PatternFamily.Impulse, WaveDirection.Bullish, [swings[4], swings[5]]),
+        };
+        Assert.Contains(offered, pattern => pattern.Family == PatternFamily.ContractingTriangle && pattern.Origin.Sequence == swings[1].Sequence);
+        Bar[] bars = swings.Select(swing => Bar.Point(swing.BarIndex, swing.Price)).ToArray();
+        List<Pattern> nested = NestedSearch.Complete(bars, swings, offered, 2, Degree.Minute);
+        Pattern built = Assert.Single(nested, pattern => pattern.Family == PatternFamily.Impulse && pattern.Children.Count == 5);
+        Assert.Equal(PatternFamily.Zigzag, built.Children[1].Family);
+        Assert.Contains(
+            nested,
+            pattern => pattern.Family == PatternFamily.Zigzag
+                && pattern.Children.Count > 1
+                && PatternPositions.IsTriangle(pattern.Children[1]));
+        Assert.DoesNotContain(
+            nested,
+            pattern => pattern.Family == PatternFamily.Impulse
+                && pattern.Children.Count > 1
+                && PatternPositions.IsTriangle(pattern.Children[1]));
+    }
+
+    [Fact]
+    public void Zigzag_a_is_motive()
+    {
+        Assert.True(Structure.Allows(PatternFamily.Zigzag, WaveSlot.WaveA, Piece(PatternFamily.Impulse)));
+        Assert.True(Structure.Allows(PatternFamily.Zigzag, WaveSlot.WaveA, Piece(PatternFamily.ExpandingDiagonal, DiagonalStyle.Leading)));
+        Assert.False(Structure.Allows(PatternFamily.Zigzag, WaveSlot.WaveA, Piece(PatternFamily.Zigzag)));
+        Assert.False(Structure.Allows(PatternFamily.Zigzag, WaveSlot.WaveA, Piece(PatternFamily.ExpandingDiagonal, DiagonalStyle.Ending)));
+    }
+
+    [Fact]
+    public void Zigzag_b_is_corrective()
+    {
+        Assert.True(Structure.Allows(PatternFamily.Zigzag, WaveSlot.WaveB, Piece(PatternFamily.Zigzag)));
+        Assert.True(Structure.Allows(PatternFamily.Zigzag, WaveSlot.WaveB, Piece(PatternFamily.ExpandedFlat)));
+        Assert.True(Structure.Allows(PatternFamily.Zigzag, WaveSlot.WaveB, Piece(PatternFamily.ContractingTriangle)));
+        Assert.False(Structure.Allows(PatternFamily.Zigzag, WaveSlot.WaveB, Piece(PatternFamily.Impulse)));
+    }
+
+    [Fact]
+    public void Zigzag_c_is_motive()
+    {
+        Assert.True(Structure.Allows(PatternFamily.Zigzag, WaveSlot.WaveC, Piece(PatternFamily.Impulse)));
+        Assert.True(Structure.Allows(PatternFamily.Zigzag, WaveSlot.WaveC, Piece(PatternFamily.ContractingDiagonal, DiagonalStyle.Ending)));
+        Assert.False(Structure.Allows(PatternFamily.Zigzag, WaveSlot.WaveC, Piece(PatternFamily.ContractingDiagonal, DiagonalStyle.Leading)));
+        Assert.False(Structure.Allows(PatternFamily.Zigzag, WaveSlot.WaveC, Piece(PatternFamily.RegularFlat)));
+    }
+
+    [Fact]
+    public void Flat_subdivides_335()
+    {
+        Assert.True(Structure.Allows(PatternFamily.ExpandedFlat, WaveSlot.WaveA, Piece(PatternFamily.Zigzag)));
+        Assert.True(Structure.Allows(PatternFamily.RegularFlat, WaveSlot.WaveB, Piece(PatternFamily.RegularFlat)));
+        Assert.True(Structure.Allows(PatternFamily.RunningFlat, WaveSlot.WaveC, Piece(PatternFamily.Impulse)));
+        Assert.False(Structure.Allows(PatternFamily.ExpandedFlat, WaveSlot.WaveA, Piece(PatternFamily.Impulse)));
+        Assert.False(Structure.Allows(PatternFamily.RegularFlat, WaveSlot.WaveB, Piece(PatternFamily.Impulse)));
+    }
+
+    [Fact]
+    public void Flat_c_is_motive()
+    {
+        Assert.True(Structure.Allows(PatternFamily.RegularFlat, WaveSlot.WaveC, Piece(PatternFamily.Impulse)));
+        Assert.True(Structure.Allows(PatternFamily.ExpandedFlat, WaveSlot.WaveC, Piece(PatternFamily.ExpandingDiagonal, DiagonalStyle.Ending)));
+        Assert.False(Structure.Allows(PatternFamily.RunningFlat, WaveSlot.WaveC, Piece(PatternFamily.Zigzag)));
+    }
+
+    [Fact]
+    public void Triangle_legs_are_threes()
+    {
+        Assert.True(PatternPositions.TriangleAllowed(WaveSlot.WaveE));
+        Assert.False(PatternPositions.TriangleAllowed(WaveSlot.WaveD));
+        foreach (WaveSlot slot in new[] { WaveSlot.WaveA, WaveSlot.WaveB, WaveSlot.WaveC, WaveSlot.WaveD })
+        {
+            Assert.True(Structure.Allows(PatternFamily.ContractingTriangle, slot, Piece(PatternFamily.Zigzag)));
+            Assert.False(Structure.Allows(PatternFamily.BarrierTriangle, slot, Piece(PatternFamily.ContractingTriangle)));
+            Assert.False(Structure.Allows(PatternFamily.ExpandingTriangle, slot, Piece(PatternFamily.Impulse)));
+        }
+
+        Assert.True(Structure.Allows(PatternFamily.ContractingTriangle, WaveSlot.WaveE, Piece(PatternFamily.BarrierTriangle)));
+        Assert.True(Structure.Allows(PatternFamily.ContractingTriangle, WaveSlot.WaveE, Piece(PatternFamily.Zigzag)));
+    }
+
+    [Fact]
+    public void Ending_diagonal_legs_are_zigzags()
+    {
+        Pattern[] zigzags = [Piece(PatternFamily.Zigzag), Piece(PatternFamily.Zigzag), Piece(PatternFamily.Zigzag), Piece(PatternFamily.Zigzag), Piece(PatternFamily.Zigzag)];
+        Assert.Equal(DiagonalStyle.Ending, Structure.Label(zigzags));
+        Assert.True(Structure.Allows(PatternFamily.ContractingDiagonal, WaveSlot.Wave1, Piece(PatternFamily.Zigzag), DiagonalStyle.Ending));
+        Assert.False(Structure.Allows(PatternFamily.ContractingDiagonal, WaveSlot.Wave3, Piece(PatternFamily.Impulse), DiagonalStyle.Ending));
+
+        Pattern? diagonal = Search([100, 130, 115, 135, 122, 132], 1)
+            .FirstOrDefault(pattern => pattern.Family is PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal);
+        Assert.NotNull(diagonal);
+        Assert.Equal(DiagonalStyle.Ending, diagonal.Style);
+        Assert.Empty(diagonal.Children);
+    }
+
+    [Fact]
+    public void Leading_diagonal_accepts_both_internal_forms()
+    {
+        Pattern impulse = Piece(PatternFamily.Impulse);
+        Pattern zigzag = Piece(PatternFamily.Zigzag);
+        Pattern flat = Piece(PatternFamily.RegularFlat);
+        Assert.Equal(DiagonalStyle.Leading, Structure.Label([impulse, zigzag, impulse, zigzag, impulse]));
+        Assert.Equal(DiagonalStyle.Leading, Structure.Label([zigzag, flat, zigzag, flat, zigzag]));
+        Assert.True(Structure.Allows(PatternFamily.ExpandingDiagonal, WaveSlot.Wave1, impulse, DiagonalStyle.Leading));
+        Assert.True(Structure.Allows(PatternFamily.ExpandingDiagonal, WaveSlot.Wave2, zigzag, DiagonalStyle.Leading));
+        Assert.True(Structure.Allows(PatternFamily.ContractingDiagonal, WaveSlot.Wave1, zigzag, DiagonalStyle.Leading));
+        Assert.True(Structure.Allows(PatternFamily.ContractingDiagonal, WaveSlot.Wave4, flat, DiagonalStyle.Leading));
+        Assert.False(Structure.Allows(PatternFamily.ContractingDiagonal, WaveSlot.Wave2, impulse, DiagonalStyle.Leading));
+        Assert.False(Structure.Allows(PatternFamily.ContractingDiagonal, WaveSlot.Wave1, Piece(PatternFamily.ContractingDiagonal, DiagonalStyle.Ending), DiagonalStyle.Leading));
+        Assert.True(Structure.Allows(PatternFamily.ContractingDiagonal, WaveSlot.Wave1, Piece(PatternFamily.ContractingDiagonal, DiagonalStyle.Leading), DiagonalStyle.Leading));
+        Assert.False(Structure.Allows(PatternFamily.ContractingDiagonal, WaveSlot.Wave3, Piece(PatternFamily.ContractingDiagonal, DiagonalStyle.Leading), DiagonalStyle.Leading));
+        Assert.True(Structure.Allows(PatternFamily.ContractingDiagonal, WaveSlot.Wave5, Piece(PatternFamily.ExpandingDiagonal, DiagonalStyle.Ending), DiagonalStyle.Leading));
+        Assert.DoesNotContain(
+            Search([100, 130, 115, 135, 122, 132], 2),
+            pattern => pattern.Style == DiagonalStyle.Leading
+                && pattern.Children.Count > 0
+                && pattern.Children[0].Style == DiagonalStyle.Ending);
+    }
+
+    [Fact]
+    public void Combination_components_are_corrective()
+    {
+        Assert.True(Structure.Allows(PatternFamily.DoubleThree, WaveSlot.LastActionary, Piece(PatternFamily.Zigzag)));
+        Assert.True(Structure.Allows(PatternFamily.TripleThree, WaveSlot.FinalX, Piece(PatternFamily.RegularFlat)));
+        Assert.True(Structure.Allows(PatternFamily.DoubleThree, WaveSlot.LastActionary, Piece(PatternFamily.ContractingTriangle)));
+        Assert.False(Structure.Allows(PatternFamily.DoubleThree, WaveSlot.WaveA, Piece(PatternFamily.ContractingTriangle)));
+        Assert.False(Structure.Allows(PatternFamily.TripleZigzag, WaveSlot.LastActionary, Piece(PatternFamily.Impulse)));
+        Assert.False(Structure.Allows(PatternFamily.DoubleZigzag, WaveSlot.FinalX, Piece(PatternFamily.Impulse)));
+
+        (int Bar, double Price, SwingKind Kind)[] raw =
+        [
+            (0, 100, SwingKind.Low),
+            (1, 150, SwingKind.High),
+            (2, 120, SwingKind.Low),
+            (3, 160, SwingKind.High),
+            (4, 140, SwingKind.Low),
+            (5, 155, SwingKind.High),
+            (6, 145, SwingKind.Low),
+            (7, 158, SwingKind.High),
+        ];
+        Swing[] swings = raw.Select(pivot => new Swing(pivot.Bar, pivot.Bar, DateTime.UnixEpoch.AddMinutes(pivot.Bar), pivot.Price, pivot.Kind, false)).ToArray();
+        Pattern? combination = TriangleScanner.Find(swings, 5, CorrectiveScanner.Find(swings.Select(swing => Bar.Point(swing.BarIndex, swing.Price)).ToArray(), swings, 5))
+            .FirstOrDefault(pattern => pattern.Family == PatternFamily.DoubleThree);
+        Assert.NotNull(combination);
+        Assert.NotEmpty(combination.Children);
+        Assert.All(combination.Children, child =>
+        {
+            Assert.NotEqual(PatternFamily.Impulse, child.Family);
+            Assert.False(child.Family is PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal);
+        });
+
+        Pattern? nested = NestedTripleZigzag(3);
+        Assert.NotNull(nested);
+        Assert.Equal(Degree.Minute, nested.Degree);
+        Assert.All(nested.Children, child =>
+        {
+            Assert.Equal("Minuette", child.Degree);
+            Assert.NotEmpty(child.Children);
+            Assert.False(PatternPositions.IsTriangle(child));
+        });
+        Assert.Null(NestedTripleZigzag(3, triangleOnFirstX: true));
+        Assert.NotNull(NestedTripleZigzag(3, triangleOnFinalX: true));
+    }
+
+    [Fact]
+    public void Degree_is_relative_to_the_anchor()
+    {
+        Pattern nested = NestedImpulse(NestedImpulsePrices, 2, "Primary");
+        Assert.Equal("Primary", nested.Degree);
+        Assert.All(nested.Children, child => Assert.Equal("Intermediate", child.Degree));
+        Assert.Equal("Minuette", Degree.Child(Degree.Minute));
+        Assert.Equal("Submicro", Degree.Child("Submicro"));
+
+        Pattern minute = Search([100, 120, 110, 160, 145, 175], 1).First(pattern => pattern.Family == PatternFamily.Impulse);
+        ChartScene scene = SceneBuilder.Build(minute, SceneOptions.LabelsOnly);
+        Assert.Equal(["((i))", "((ii))", "((iii))", "((iv))", "((v))"], scene.Labels.Select(label => label.Text).ToArray());
+
+        Swing[] wPivots = [SwingAt(0, 100, SwingKind.Low), SwingAt(1, 140, SwingKind.High), SwingAt(2, 110, SwingKind.Low), SwingAt(3, 160, SwingKind.High)];
+        Swing[] yPivots = [SwingAt(4, 120, SwingKind.Low), SwingAt(5, 170, SwingKind.High), SwingAt(6, 140, SwingKind.Low), SwingAt(7, 190, SwingKind.High)];
+        Pattern w = PatternOf(PatternFamily.Zigzag, WaveDirection.Bullish, wPivots);
+        Pattern y = PatternOf(PatternFamily.Zigzag, WaveDirection.Bullish, yPivots);
+        Pattern combo = PatternOf(PatternFamily.DoubleZigzag, WaveDirection.Bullish, wPivots.Concat(yPivots).ToArray()) with { Children = [w, y] };
+        Bar[] bars = wPivots.Concat(yPivots).Select(swing => Bar.Point(swing.BarIndex, swing.Price)).ToArray();
+        Pattern labeled = NestedSearch.Complete(bars, wPivots.Concat(yPivots).ToArray(), [combo], 1, "Primary").Single();
+        Assert.Equal("Primary", labeled.Degree);
+        Assert.All(labeled.Children, child => Assert.Equal("Intermediate", child.Degree));
+    }
+
+    [Fact]
+    public void Degree_names_match_the_orthodox_list()
+    {
+        Assert.Equal(
+            ["Submicro", "Micro", "Subminuette", "Minuette", "Minute", "Minor", "Intermediate", "Primary", "Cycle", "Supercycle", "Grand Supercycle"],
+            Degree.SmallestToLargest);
+    }
+
+    [Fact]
+    public void Subwave_is_contained_by_its_parent()
+    {
+        Swing origin = SwingAt(0, 100, SwingKind.Low);
+        Swing start = SwingAt(1, 190, SwingKind.High);
+        Swing endA = SwingAt(2, 160, SwingKind.Low);
+        Swing endB = SwingAt(3, 90, SwingKind.High);
+        Swing endC = SwingAt(4, 150, SwingKind.Low);
+        Pattern flat = PatternOf(PatternFamily.ExpandedFlat, WaveDirection.Bearish, [start, endA, endB, endC]);
+        Assert.True(Structure.MayPassOrigin(flat));
+        Assert.True(Structure.Contained(WaveDirection.Bullish, origin.Price, start, endC, flat, Index));
+        Pattern later = PatternOf(
+            PatternFamily.Zigzag,
+            WaveDirection.Bullish,
+            [SwingAt(5, 140, SwingKind.Low), SwingAt(6, 170, SwingKind.High), SwingAt(7, 150, SwingKind.Low), SwingAt(8, 180, SwingKind.High)]);
+        Pattern combination = PatternOf(
+            PatternFamily.DoubleThree,
+            WaveDirection.Bearish,
+            flat.Pivots.Concat(later.Pivots).ToArray()) with { Children = [flat, later] };
+        Assert.True(Structure.Contained(WaveDirection.Bullish, origin.Price, flat.Origin, later.End, combination, Index));
+
+        Pattern breached = PatternOf(PatternFamily.ExpandedFlat, WaveDirection.Bearish, [start, SwingAt(2, 80, SwingKind.Low), endB, endC]);
+        Assert.False(Structure.Contained(WaveDirection.Bullish, origin.Price, start, endC, breached, Index));
+
+        Pattern zigzag = PatternOf(PatternFamily.Zigzag, WaveDirection.Bearish, [start, endA, endB, endC]);
+        Assert.False(Structure.MayPassOrigin(zigzag));
+        Assert.False(Structure.Contained(WaveDirection.Bullish, origin.Price, start, endC, zigzag, Index));
+
+        Pattern late = PatternOf(PatternFamily.Zigzag, WaveDirection.Bearish, [start, endA, SwingAt(9, 170, SwingKind.High), endC]);
+        Assert.False(Structure.Contained(WaveDirection.Bullish, origin.Price, start, endC, late, Index));
+
+        Pattern ordinary = PatternOf(
+            PatternFamily.ExpandedFlat,
+            WaveDirection.Bearish,
+            [SwingAt(1, 150, SwingKind.High), SwingAt(2, 130, SwingKind.Low), SwingAt(3, 162, SwingKind.High), SwingAt(4, 110, SwingKind.Low)]);
+        Assert.True(Structure.Contained(WaveDirection.Bullish, 100, ordinary.Origin, ordinary.End, ordinary, Index));
+
+        Pattern extended = PatternOf(
+            PatternFamily.Impulse,
+            WaveDirection.Bullish,
+            [
+                SwingAt(0, 100, SwingKind.Low),
+                SwingAt(1, 130, SwingKind.High),
+                SwingAt(2, 110, SwingKind.Low),
+                SwingAt(3, 180, SwingKind.High),
+                SwingAt(4, 140, SwingKind.Low),
+                SwingAt(5, 160, SwingKind.High),
+            ]);
+        Assert.True(Structure.Contained(WaveDirection.Bullish, 100, extended.Origin, extended.End, extended, Index));
+
+        Pattern triangle = PatternOf(PatternFamily.ContractingTriangle, WaveDirection.Bullish, TrianglePivots());
+        Assert.True(Structure.Contained(WaveDirection.Bullish, triangle.Origin.Price, triangle.Origin, triangle.End, triangle, Index));
+
+        Pattern nested = LiveImpulseWithExpandedFlatWave2();
+        Assert.Equal(PatternFamily.ExpandedFlat, nested.Children[1].Family);
+    }
+
+    [Fact]
+    public void Search_depth_is_capped_at_four()
+    {
+        Assert.Equal(3, AnalysisRequest.Default.ClampedDepth);
+        Assert.Equal(4, new AnalysisRequest(14, 1.5, 400, 5, 9).ClampedDepth);
+        Assert.Equal(1, new AnalysisRequest(14, 1.5, 400, 5, 0).ClampedDepth);
+        Assert.Equal(Degree.Minute, Degree.Normalize(null));
+    }
+
+    [Fact]
+    public void Search_keeps_the_last_64_swings()
+    {
+        Swing[] swings = Enumerable.Range(0, 70)
+            .Select(index => SwingAt(index, index, index % 2 == 0 ? SwingKind.Low : SwingKind.High))
+            .ToArray();
+        IReadOnlyList<Swing> kept = ElliottWaveAnalyzer.RetainRecent(swings);
+        Assert.Equal(64, kept.Count);
+        Assert.Equal(6, kept[0].BarIndex);
+        Assert.Equal(69, kept[^1].BarIndex);
+
+        Bar[] bars = Enumerable.Range(0, 90).Select(index => Bar.Point(index, 40 + (index * 0.7) + (index % 2 == 0 ? 0 : 5))).ToArray();
+        CountSet selection = ElliottWaveAnalyzer.Analyze(bars, new AnalysisRequest(3, 0.05, 5000, 5, 1));
+        Assert.Equal(NestedSearch.SwingCapNotice, selection.Notice);
+        ChartScene scene = SceneBuilder.Build(selection.Primary, new SceneOptions(false, false, true), notice: selection.Notice);
+        Assert.Contains("Swing cap was hit.", scene.Reasoning, StringComparison.Ordinal);
+        if (selection.Primary is not null)
+            Assert.True(selection.Primary.Origin.BarIndex >= 6);
+    }
+
+    [Fact]
+    public void Monowave_impulse_at_depth_1_still_counts()
+    {
+        Pattern? shallow = Search([100, 120, 110, 160, 145, 175], 1)
+            .FirstOrDefault(pattern => pattern.Family == PatternFamily.Impulse && pattern.End.BarIndex == 5);
+        Assert.NotNull(shallow);
+        Assert.Empty(shallow.Children);
+        Assert.Equal(Degree.Minute, shallow.Degree);
+
+        Assert.DoesNotContain(Search([100, 120, 110, 160, 145, 175], 2), pattern => pattern.Family == PatternFamily.Impulse);
+    }
+
+    [Fact]
+    public void Session_sized_window_meets_the_time_budget()
+    {
+        var bars = new Bar[2000];
+        for (int i = 0; i < bars.Length; i++)
+        {
+            double price = 100 + Math.Sin(i / 3.0) * 8 + (i % 17) * 0.15;
+            bars[i] = Bar.Point(i, price);
+        }
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        ElliottWaveAnalyzer.Analyze(bars, new AnalysisRequest(14, 1.5, 2000, 5, 3, Degree.Minute));
+        watch.Stop();
+        Assert.True(watch.Elapsed.TotalMilliseconds < 250, $"elapsed {watch.Elapsed.TotalMilliseconds:0} ms");
+    }
+
+    private static Pattern LiveImpulseWithExpandedFlatWave2()
+    {
+        Swing[] swings =
+        [
+            SwingAt(0, 100, SwingKind.Low),
+            SwingAt(1, 160, SwingKind.High),
+            SwingAt(2, 140, SwingKind.Low),
+            SwingAt(3, 165, SwingKind.High),
+            SwingAt(4, 120, SwingKind.Low),
+            SwingAt(5, 220, SwingKind.High),
+            SwingAt(6, 180, SwingKind.Low),
+            SwingAt(7, 260, SwingKind.High),
+        ];
+        var offered = new List<Pattern>
+        {
+            PatternOf(PatternFamily.Impulse, WaveDirection.Bullish, [swings[0], swings[1]]),
+            PatternOf(PatternFamily.ExpandedFlat, WaveDirection.Bearish, [swings[1], swings[2], swings[3], swings[4]]),
+            PatternOf(PatternFamily.Impulse, WaveDirection.Bullish, [swings[4], swings[5]]),
+            PatternOf(PatternFamily.Zigzag, WaveDirection.Bearish, [swings[5], swings[6]]),
+            PatternOf(PatternFamily.Impulse, WaveDirection.Bullish, [swings[6], swings[7]]),
+        };
+        return ImpulseBuiltFrom(swings, offered);
+    }
+
+    private static Pattern LiveImpulseWithTriangleWave4()
+    {
+        Swing[] trianglePivots =
+        [
+            SwingAt(3, 200, SwingKind.High),
+            SwingAt(13, 150, SwingKind.Low),
+            SwingAt(23, 190, SwingKind.High),
+            SwingAt(33, 160, SwingKind.Low),
+            SwingAt(43, 180, SwingKind.High),
+            SwingAt(53, 170, SwingKind.Low),
+        ];
+        Pattern? triangle = Triangle.Classify(WaveDirection.Bearish, trianglePivots);
+        Assert.NotNull(triangle);
+        Swing[] swings =
+        [
+            SwingAt(0, 50, SwingKind.Low),
+            SwingAt(1, 120, SwingKind.High),
+            SwingAt(2, 80, SwingKind.Low),
+            trianglePivots[0],
+            trianglePivots[1],
+            trianglePivots[2],
+            trianglePivots[3],
+            trianglePivots[4],
+            trianglePivots[5],
+            SwingAt(54, 220, SwingKind.High),
+        ];
+        var offered = new List<Pattern>
+        {
+            PatternOf(PatternFamily.Impulse, WaveDirection.Bullish, [swings[0], swings[1]]),
+            PatternOf(PatternFamily.Zigzag, WaveDirection.Bearish, [swings[1], swings[2]]),
+            PatternOf(PatternFamily.Impulse, WaveDirection.Bullish, [swings[2], swings[3]]),
+            triangle,
+            PatternOf(PatternFamily.Impulse, WaveDirection.Bullish, [trianglePivots[5], swings[^1]]),
+        };
+        return ImpulseBuiltFrom(swings, offered);
+    }
+
+    private static Pattern ImpulseBuiltFrom(Swing[] swings, List<Pattern> offered)
+    {
+        Bar[] bars = swings.Select(swing => Bar.Point(swing.BarIndex, swing.Price)).ToArray();
+        Pattern? impulse = NestedSearch.Complete(bars, swings, offered, 2, Degree.Minute)
+            .FirstOrDefault(pattern => pattern.Family == PatternFamily.Impulse && pattern.Children.Count == 5);
+        Assert.NotNull(impulse);
+        return impulse;
+    }
+
+    private static Pattern? NestedTripleZigzag(int depth, bool triangleOnFirstX = false, bool triangleOnFinalX = false)
+    {
+        Swing[] w =
+        [
+            SwingAt(0, 100, SwingKind.Low),
+            SwingAt(1, 140, SwingKind.High),
+            SwingAt(2, 110, SwingKind.Low),
+            SwingAt(3, 160, SwingKind.High),
+        ];
+        Swing[] y =
+        [
+            SwingAt(4, 120, SwingKind.Low),
+            SwingAt(5, 180, SwingKind.High),
+            SwingAt(6, 145, SwingKind.Low),
+            SwingAt(7, 200, SwingKind.High),
+        ];
+        Swing[] z =
+        [
+            SwingAt(8, 170, SwingKind.Low),
+            SwingAt(9, 210, SwingKind.High),
+            SwingAt(10, 185, SwingKind.Low),
+            SwingAt(11, 230, SwingKind.High),
+        ];
+        Pattern waveW = PatternOf(PatternFamily.Zigzag, WaveDirection.Bullish, w);
+        Pattern waveY = PatternOf(PatternFamily.Zigzag, WaveDirection.Bullish, y);
+        Pattern waveZ = PatternOf(PatternFamily.Zigzag, WaveDirection.Bullish, z);
+        var swings = new List<Swing>(w.Concat(y).Concat(z));
+        var offered = new List<Pattern>
+        {
+            PatternOf(PatternFamily.Impulse, WaveDirection.Bullish, [w[0], w[1]]),
+            PatternOf(PatternFamily.Zigzag, WaveDirection.Bearish, [w[1], w[2]]),
+            PatternOf(PatternFamily.Impulse, WaveDirection.Bullish, [w[2], w[3]]),
+            PatternOf(PatternFamily.Impulse, WaveDirection.Bullish, [y[0], y[1]]),
+            PatternOf(PatternFamily.Zigzag, WaveDirection.Bearish, [y[1], y[2]]),
+            PatternOf(PatternFamily.Impulse, WaveDirection.Bullish, [y[2], y[3]]),
+            PatternOf(PatternFamily.Impulse, WaveDirection.Bullish, [z[0], z[1]]),
+            PatternOf(PatternFamily.Zigzag, WaveDirection.Bearish, [z[1], z[2]]),
+            PatternOf(PatternFamily.Impulse, WaveDirection.Bullish, [z[2], z[3]]),
+            PatternOf(PatternFamily.TripleZigzag, WaveDirection.Bullish, w.Concat(y).Concat(z).ToArray()) with { Children = [waveW, waveY, waveZ] },
+        };
+        if (triangleOnFirstX)
+            offered.Add(PatternOf(PatternFamily.ContractingTriangle, WaveDirection.Bearish, [w[3], y[0]]));
+        if (triangleOnFinalX)
+            offered.Add(PatternOf(PatternFamily.ContractingTriangle, WaveDirection.Bearish, [y[3], z[0]]));
+
+        Bar[] bars = swings.Select(swing => Bar.Point(swing.BarIndex, swing.Price)).ToArray();
+        return NestedSearch.Complete(bars, swings, offered, depth, Degree.Minute)
+            .FirstOrDefault(pattern => pattern.Family == PatternFamily.TripleZigzag && pattern.Children.Count == 3);
+    }
+
+    private static readonly double[] NestedImpulsePrices =
+    [
+        100, 130, 110, 170, 140, 190,
+        170, 180, 150,
+        180, 160, 250, 200, 300,
+        270, 285, 240,
+        280, 250, 360, 310, 400,
+    ];
+
+    private static List<Pattern> Search(double[] prices, int depth, string anchor = Degree.Minute)
+    {
+        Bar[] bars = prices.Select((price, index) => Bar.Point(index, price)).ToArray();
+        IReadOnlyList<Swing> swings = ZigZag.Detect(bars, Atr.Reversal(bars, 3, 0.05));
+        var found = ImpulseScanner.Find(bars, swings, 5);
+        found.AddRange(CorrectiveScanner.Find(bars, swings, 5));
+        found.AddRange(TriangleScanner.Find(swings, 5, found));
+        found.AddRange(DiagonalScanner.Find(swings, 5));
+        return NestedSearch.Complete(bars, swings, found, depth, anchor);
+    }
+
+    private static Pattern NestedImpulse(double[] prices, int depth, string anchor = Degree.Minute)
+    {
+        Pattern? nested = Search(prices, depth, anchor)
+            .FirstOrDefault(pattern => pattern.Family == PatternFamily.Impulse && pattern.Children.Count == 5);
+        Assert.NotNull(nested);
+        return nested;
+    }
+
+    private static Swing[] TrianglePivots() =>
+    [
+        SwingAt(0, 90, SwingKind.Low),
+        SwingAt(10, 140, SwingKind.High),
+        SwingAt(20, 100, SwingKind.Low),
+        SwingAt(30, 120, SwingKind.High),
+        SwingAt(32, 116, SwingKind.Low),
+        SwingAt(40, 118, SwingKind.High),
+    ];
+
+    private static Pattern Piece(PatternFamily family, DiagonalStyle style = DiagonalStyle.Unassigned, bool running = false) =>
+        PatternOf(family, WaveDirection.Bullish, [SwingAt(0, 10, SwingKind.Low), SwingAt(1, 20, SwingKind.High)], style, running);
+
+    private static Pattern PatternOf(
+        PatternFamily family,
+        WaveDirection direction,
+        Swing[] pivots,
+        DiagonalStyle style = DiagonalStyle.Unassigned,
+        bool running = false) =>
+        new(
+            family,
+            direction,
+            Degree.Minute,
+            pivots,
+            [],
+            PatternPhase.Complete,
+            PivotStatus.Confirmed,
+            false,
+            0,
+            0,
+            pivots[0].Price,
+            "",
+            [],
+            [],
+            [],
+            running,
+            style);
+
+    private static Swing SwingAt(int bar, double price, SwingKind kind) =>
+        new(bar, bar, DateTime.UnixEpoch.AddMinutes(bar), price, kind, false);
+
+    private static int Index(Swing swing) => swing.Sequence;
+}
