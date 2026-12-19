@@ -296,6 +296,19 @@ public class NestedDegreeTests
         ChartScene scene = SceneBuilder.Build(minute, SceneOptions.LabelsOnly);
         Assert.Equal(["((i))", "((ii))", "((iii))", "((iv))", "((v))"], scene.Labels.Select(label => label.Text).ToArray());
 
+        Pattern nestedCount = NestedImpulse(NestedImpulsePrices, 2);
+        ChartScene nestedScene = SceneBuilder.Build(
+            nestedCount,
+            new SceneOptions(false, false, false, VisibleDegrees: new HashSet<string> { "Minuette", "Minute" }));
+        Assert.Contains(nestedScene.Labels, label => label.Degree == "Minute");
+        Assert.Contains(nestedScene.Labels, label => label.Degree == "Minuette");
+        ChartScene childOnly = SceneBuilder.Build(
+            nestedCount,
+            new SceneOptions(false, false, false, VisibleDegrees: new HashSet<string> { "Minuette" }));
+        Assert.DoesNotContain(childOnly.Labels, label => label.Degree == "Minute");
+        Assert.Contains(childOnly.Labels, label => label.Degree == "Minuette");
+        Assert.NotEmpty(childOnly.Lines);
+
         Swing[] wPivots = [SwingAt(0, 100, SwingKind.Low), SwingAt(1, 140, SwingKind.High), SwingAt(2, 110, SwingKind.Low), SwingAt(3, 160, SwingKind.High)];
         Swing[] yPivots = [SwingAt(4, 120, SwingKind.Low), SwingAt(5, 170, SwingKind.High), SwingAt(6, 140, SwingKind.Low), SwingAt(7, 190, SwingKind.High)];
         Pattern w = PatternOf(PatternFamily.Zigzag, WaveDirection.Bullish, wPivots);

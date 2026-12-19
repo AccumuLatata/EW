@@ -329,7 +329,10 @@ public sealed class ElliottWaveIndicator : Indicator
         SharedCounts.Publish(SymbolName(), PeriodName(), cache.Counts, Shown);
 
         if (scene is null)
+        {
+            DrawStatus(args, "Elliott Wave: no scene.");
             return;
+        }
 
         IChartWindow? window = PaintWindow(args);
         if (window?.CoordinatesConverter is null)
@@ -376,17 +379,21 @@ public sealed class ElliottWaveIndicator : Indicator
                     graphics.DrawString(label.Text, font, brush, x, y);
                 }
 
-                string? status = scene.Reasoning;
-                if (string.IsNullOrEmpty(status) && scene.Lines.Count == 0 && scene.Labels.Count == 0)
-                    status = EmptyStatus();
-                if (!string.IsNullOrEmpty(status))
+                string status = ChartStatus();
+                graphics.DrawString(
+                    status,
+                    font,
+                    labelBrush,
+                    window.ClientRectangle.Left + 8,
+                    window.ClientRectangle.Top + 8);
+                if (!string.IsNullOrEmpty(scene.Reasoning))
                 {
                     graphics.DrawString(
-                        status,
+                        scene.Reasoning,
                         font,
                         labelBrush,
                         window.ClientRectangle.Left + 8,
-                        window.ClientRectangle.Top + 8);
+                        window.ClientRectangle.Top + 28);
                 }
             }
         }
@@ -396,12 +403,25 @@ public sealed class ElliottWaveIndicator : Indicator
         }
     }
 
+    private string ChartStatus()
+    {
+        Pattern? count = cache.Counts.Choose(Shown);
+        if (count is null)
+            return "Elliott Wave: " + EmptyStatus();
+        if (scene is null || (scene.Lines.Count == 0 && scene.Labels.Count == 0))
+            return "Elliott Wave: " + EmptyStatus();
+
+        string fibs = ShowFibs ? "fibs on" : "fibs off";
+        string channels = ShowChannels ? "channels on" : "channels off";
+        return $"Elliott Wave: {count.Degree} {count.Family}, {fibs}, {channels}";
+    }
+
     private string EmptyStatus()
     {
         if (Shown == CountSlot.Alternate && cache.Counts.Alternate is null)
             return NoAlternate;
         if (cache.Counts.Primary is null)
-            return "No valid count in this window.";
+            return "No valid count in this window. Depth 3 needs nested waves. Set Depth to 1.";
         return "The count is hidden by Visible degrees.";
     }
 
@@ -430,11 +450,14 @@ public sealed class ElliottWaveIndicator : Indicator
         if (CurrentChart is null)
             return null;
 
+        if (CurrentChart.MainWindow is not null)
+            return CurrentChart.MainWindow;
+
         IChartWindow[]? windows = CurrentChart.Windows;
         if (windows is not null && args.WindowIndex >= 0 && args.WindowIndex < windows.Length)
-            return windows[args.WindowIndex] ?? CurrentChart.MainWindow;
+            return windows[args.WindowIndex];
 
-        return CurrentChart.MainWindow;
+        return null;
     }
 
     private static void LogError(Exception ex)
