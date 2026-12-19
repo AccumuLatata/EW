@@ -10,9 +10,9 @@ dotnet test ElliottWave.sln
 
 The indicator and the panel compile their Quantower types only when they can see the API assemblies:
 
-```bash
-dotnet build src/ElliottWave.Quantower/ElliottWave.Quantower.csproj -p:QuantowerBin="C:\Quantower\TradingPlatform\v1.xxx\bin"
-dotnet build src/ElliottWave.Quantower.Panel/ElliottWave.Quantower.Panel.csproj -p:QuantowerBin="C:\Quantower\TradingPlatform\v1.xxx\bin"
+```powershell
+dotnet build src\ElliottWave.Quantower\ElliottWave.Quantower.csproj -p:QuantowerBin="C:\Quantower\TradingPlatform\v1.147.14\bin"
+dotnet build src\ElliottWave.Quantower.Panel\ElliottWave.Quantower.Panel.csproj -p:QuantowerBin="C:\Quantower\TradingPlatform\v1.147.14\bin"
 ```
 
 `QuantowerBin` is the folder that contains `TradingPlatform.BusinessLayer.dll`. The panel also needs `TradingPlatform.PresentationLayer.Plugins.dll` in that folder. Copy the built indicator DLL, panel DLL, and `ElliottWave.Core.dll` into Quantower's scripts folders, or build from Visual Studio with the Quantower Algo extension and that hint path.
