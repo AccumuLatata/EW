@@ -6,15 +6,15 @@ namespace ElliottWave;
 /// </summary>
 public static class ZigZag
 {
-    public static IReadOnlyList<Swing> Detect(IReadOnlyList<Bar> bars, double reversal)
+    public static IReadOnlyList<Swing> Detect(IReadOnlyList<Bar> bars, double reversal, bool lastBarConfirms = true)
     {
         if (reversal <= 0)
             throw new ArgumentOutOfRangeException(nameof(reversal), "Reversal must be positive.");
 
-        return Detect(bars, _ => reversal);
+        return Detect(bars, _ => reversal, lastBarConfirms);
     }
 
-    public static IReadOnlyList<Swing> Detect(IReadOnlyList<Bar> bars, Func<int, double> reversalAt)
+    public static IReadOnlyList<Swing> Detect(IReadOnlyList<Bar> bars, Func<int, double> reversalAt, bool lastBarConfirms = true)
     {
         ArgumentNullException.ThrowIfNull(bars);
         ArgumentNullException.ThrowIfNull(reversalAt);
@@ -29,7 +29,8 @@ public static class ZigZag
         int extremeIndex = 0;
         double extremePrice = bars[0].High;
 
-        for (int i = 1; i < bars.Count; i++)
+        int lastConfirmable = lastBarConfirms ? bars.Count - 1 : bars.Count - 2;
+        for (int i = 1; i <= lastConfirmable; i++)
         {
             double reversal = reversalAt(i);
             Bar bar = bars[i];
@@ -110,6 +111,29 @@ public static class ZigZag
                     extremePrice = bar.High;
                     extremeIndex = i;
                 }
+            }
+        }
+
+        if (!lastBarConfirms && bars.Count >= 2)
+        {
+            int last = bars.Count - 1;
+            Bar bar = bars[last];
+            if (direction == 0)
+            {
+                if (bar.High > bars[highIndex].High)
+                    highIndex = last;
+                if (bar.Low < bars[lowIndex].Low)
+                    lowIndex = last;
+            }
+            else if (direction > 0 && bar.High >= extremePrice)
+            {
+                extremePrice = bar.High;
+                extremeIndex = last;
+            }
+            else if (direction < 0 && bar.Low <= extremePrice)
+            {
+                extremePrice = bar.Low;
+                extremeIndex = last;
             }
         }
 

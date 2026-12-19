@@ -3,7 +3,12 @@ using System.Text;
 
 namespace ElliottWave;
 
-public sealed record SceneOptions(bool ShowFibs, bool ShowChannels, bool ShowReasoning)
+public sealed record SceneOptions(
+    bool ShowFibs,
+    bool ShowChannels,
+    bool ShowReasoning,
+    bool ShowInvalidation = true,
+    bool ShowTargets = false)
 {
     public static SceneOptions LabelsOnly { get; } = new(false, false, false);
 }
@@ -40,10 +45,12 @@ public static class SceneBuilder
                 continue;
 
             Swing pivot = count.Pivots[index];
-            labels.Add(new ChartLabel(pivot.TimeUtc, pivot.Price, text, pivot.Kind == SwingKind.High));
+            labels.Add(new ChartLabel(pivot.TimeUtc, pivot.Price, text, pivot.Kind == SwingKind.High, pivot.IsDeveloping));
         }
 
-        if (count.Family == PatternFamily.Impulse)
+        if (options.ShowInvalidation
+            && double.IsFinite(count.InvalidationPrice)
+            && count.InvalidationRule.Length > 0)
         {
             lines.Add(new ChartLine(
                 StrokeKind.Invalidation,
@@ -53,6 +60,9 @@ public static class SceneBuilder
                 count.InvalidationPrice,
                 "invalidation"));
         }
+
+        if (options.ShowTargets)
+            AddTargets(count, lines);
 
         if (options.ShowFibs)
         {
@@ -110,9 +120,49 @@ public static class SceneBuilder
         foreach (RuleCheck rule in count.Rules.Where(rule => rule.Required || !rule.Passed))
             text.Append('\n').Append(rule.Detail);
 
-        if (count.Family == PatternFamily.Impulse)
+        if (double.IsFinite(count.InvalidationPrice) && count.InvalidationRule.Length > 0)
             text.Append('\n').Append(CultureInfo.InvariantCulture, $"Invalidation {Format(count.InvalidationPrice)}: {count.InvalidationRule}");
+
+        if (count.LimitPrice is double limit && count.LimitRule.Length > 0)
+            text.Append('\n').Append(CultureInfo.InvariantCulture, $"Limit {Format(limit)}: {count.LimitRule}");
+
         return text.ToString();
+    }
+
+    private static void AddTargets(Pattern count, List<ChartLine> lines)
+    {
+        int next = ExpectedSign(count);
+        FibEvidence? cluster = count.Fibs.FirstOrDefault(fib =>
+            fib.Name == "Fib cluster" && Ahead(fib.LevelPrice, count.End.Price, next));
+        if (cluster is not null)
+            lines.Add(Zone(count, cluster.LevelPrice, "Fib cluster"));
+
+        FibEvidence[] thrust = count.Fibs
+            .Where(fib => fib.Name == "Triangle thrust" && Ahead(fib.LevelPrice, count.End.Price, next))
+            .ToArray();
+        if (thrust.Length >= 2)
+        {
+            foreach (FibEvidence fib in thrust)
+                lines.Add(Zone(count, fib.LevelPrice, "Triangle thrust"));
+        }
+    }
+
+    private static ChartLine Zone(Pattern count, double price, string label) =>
+        new(StrokeKind.Target, count.End.TimeUtc, price, count.End.TimeUtc, price, label);
+
+    private static bool Ahead(double level, double end, int sign) =>
+        (level - end) * sign > PriceMath.Epsilon(end);
+
+    private static int ExpectedSign(Pattern count)
+    {
+        int sign = count.Direction == WaveDirection.Bullish ? 1 : -1;
+        if (count.Phase is PatternPhase.Wave2 or PatternPhase.Wave4 or PatternPhase.WaveB or PatternPhase.WaveD)
+            return -sign;
+        if (count.Phase != PatternPhase.Complete)
+            return sign;
+        if (PatternPositions.IsTriangle(count))
+            return sign;
+        return -sign;
     }
 
     private static IEnumerable<(int Index, string Text)> Marks(Pattern count)

@@ -7,7 +7,8 @@ public sealed record AnalysisRequest(
     int MaxSwingStep,
     int Depth = Degree.DefaultDepth,
     string AnchorDegree = Degree.Minute,
-    double TickSize = 0.01)
+    double TickSize = 0.01,
+    bool LastBarForming = false)
 {
     public const int MinSwingStep = 1;
     public const int MaxSwingStepLimit = 11;
@@ -24,6 +25,8 @@ public sealed record AnalysisRequest(
     public int ClampedDepth => Math.Clamp(Depth, 1, Degree.MaxDepth);
 }
 
+public readonly record struct AnalysisRun(CountSet Counts, IReadOnlyList<Swing> Swings);
+
 public static class ElliottWaveAnalyzer
 {
     public static CountSet Analyze(IReadOnlyList<Bar> bars, AnalysisRequest? request = null)
@@ -33,28 +36,52 @@ public static class ElliottWaveAnalyzer
         if (bars.Count == 0)
             return CountSet.Empty;
 
-        IReadOnlyList<Bar> window = bars.Count <= request.WindowBars
-            ? bars
-            : bars.Skip(bars.Count - request.WindowBars).ToArray();
+        return Run(bars, request).Counts;
+    }
 
-        IReadOnlyList<Swing> swings = ZigZag.Detect(window, Atr.Reversal(window, request.AtrLength, request.AtrMultiple));
+    public static AnalysisRun Run(IReadOnlyList<Bar> bars, AnalysisRequest? request = null)
+    {
+        ArgumentNullException.ThrowIfNull(bars);
+        request ??= AnalysisRequest.Default;
+        if (bars.Count == 0)
+            return new AnalysisRun(CountSet.Empty, []);
+
+        // ATR and the zigzag see every bar. The window only drops hypotheses that ended before it.
+        IReadOnlyList<Swing> swings = ZigZag.Detect(
+            bars,
+            Atr.Reversal(bars, request.AtrLength, request.AtrMultiple),
+            lastBarConfirms: !request.LastBarForming);
         bool capped = swings.Count > ImpulseScanner.DefaultMaxSwings;
         IReadOnlyList<Swing> kept = RetainRecent(swings);
-        var found = ImpulseScanner.Find(window, kept, request.ClampedSwingStep);
-        found.AddRange(CorrectiveScanner.Find(window, kept, request.ClampedSwingStep));
+        var found = ImpulseScanner.Find(bars, kept, request.ClampedSwingStep);
+        found.AddRange(CorrectiveScanner.Find(bars, kept, request.ClampedSwingStep));
         found.AddRange(TriangleScanner.Find(kept, request.ClampedSwingStep, found));
         found.AddRange(DiagonalScanner.Find(kept, request.ClampedSwingStep));
+        string anchor = Degree.Normalize(request.AnchorDegree);
         found = NestedSearch.Complete(
-            window,
+            bars,
             kept,
             found,
             request.ClampedDepth,
-            Degree.Normalize(request.AnchorDegree));
-        double[] atr = Atr.Wilder(window, Math.Max(1, request.AtrLength));
+            anchor);
+        double[] atr = Atr.Wilder(bars, Math.Max(1, request.AtrLength));
         double lastAtr = atr.Length == 0 ? 0 : atr[^1];
         found = GuidelinePass.Apply(found, request.TickSize, lastAtr);
-        CountSet chosen = PatternRank.Choose(found);
-        return capped ? chosen with { Notice = NestedSearch.SwingCapNotice } : chosen;
+        int latestBar = bars[^1].Index;
+        found.AddRange(PhaseBuilder.Build(bars, kept, anchor, latestBar));
+        for (int i = 0; i < found.Count; i++)
+            found[i] = LiveRules.Apply(found[i], request.TickSize, latestBar);
+
+        int windowStart = bars.Count <= request.WindowBars
+            ? bars[0].Index
+            : bars[bars.Count - request.WindowBars].Index;
+        found.RemoveAll(pattern => pattern.End.BarIndex < windowStart);
+
+        int latestSwing = swings.Count == 0 ? -1 : swings[^1].BarIndex;
+        CountSet chosen = PatternRank.Choose(found, bars[^1].Close, latestSwing);
+        if (capped)
+            chosen = chosen with { Notice = NestedSearch.SwingCapNotice };
+        return new AnalysisRun(chosen, swings);
     }
 
     public static IReadOnlyList<Swing> RetainRecent(IReadOnlyList<Swing> swings)

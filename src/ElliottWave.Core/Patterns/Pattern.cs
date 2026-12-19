@@ -21,6 +21,17 @@ public enum PatternFamily
 public enum PatternPhase
 {
     Complete,
+    Wave1,
+    Wave2,
+    Wave3,
+    Wave4,
+    Wave5,
+    WaveA,
+    WaveB,
+    WaveC,
+    WaveD,
+    WaveE,
+    Connector,
 }
 
 public enum PivotStatus
@@ -59,7 +70,9 @@ public sealed record Pattern(
     bool Running = false,
     DiagonalStyle Style = DiagonalStyle.Unassigned,
     double GuidelineDenominator = 0,
-    double GuidelinePenalty = 0)
+    double GuidelinePenalty = 0,
+    double? LimitPrice = null,
+    string LimitRule = "")
 {
     public const string UnassignedDegree = "Unassigned";
 

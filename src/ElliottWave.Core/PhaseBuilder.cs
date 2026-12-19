@@ -1,0 +1,356 @@
+namespace ElliottWave;
+
+/// <summary>
+/// In-progress hypotheses that end on the latest swing.
+/// Wave 3 shortest waits until wave 5 exists. Overlap waits until wave 4 exists.
+/// </summary>
+public static class PhaseBuilder
+{
+    public static List<Pattern> Build(IReadOnlyList<Bar> bars, IReadOnlyList<Swing> swings, string degree, int latestBar)
+    {
+        ArgumentNullException.ThrowIfNull(bars);
+        ArgumentNullException.ThrowIfNull(swings);
+        var found = new List<Pattern>();
+        if (swings.Count < 2)
+            return found;
+
+        int max = Math.Min(6, swings.Count);
+        for (int length = 2; length <= max; length++)
+        {
+            Swing[] pivots = swings.Skip(swings.Count - length).ToArray();
+            if (!Alternates(pivots) || !TryDirection(pivots, out WaveDirection direction))
+                continue;
+
+            AddImpulse(bars, pivots, direction, degree, found);
+            AddZigzag(pivots, direction, degree, found);
+            AddFlat(pivots, direction, degree, found);
+            AddDiagonal(pivots, direction, degree, found);
+            if (length == 5)
+                AddTriangle(pivots, direction, degree, found);
+        }
+
+        AddCombination(swings, degree, found);
+        _ = latestBar;
+        return found;
+    }
+
+    private static void AddImpulse(IReadOnlyList<Bar> bars, Swing[] pivots, WaveDirection direction, string degree, List<Pattern> found)
+    {
+        if (pivots.Length < 2 || pivots.Length > 6 || !LegsFollow(pivots, direction))
+            return;
+
+        int sign = PriceMath.Sign(direction);
+        if (pivots.Length >= 3 && !HoldsOrigin(pivots[2].Price, pivots[0].Price, sign))
+            return;
+        if (pivots.Length >= 4 && !Exceeds(pivots[3].Price, pivots[1].Price, sign))
+            return;
+        if (pivots.Length >= 5 && !Exceeds(pivots[4].Price, pivots[1].Price, sign))
+            return;
+        if (pivots.Length >= 5 && !WickHolds(bars, direction, pivots[1], pivots[3], pivots[4]))
+            return;
+        if (pivots.Length == 6 && ShortestIsThird(pivots))
+            return;
+        if (pivots.Length >= 3 && !OriginHolds(bars, direction, pivots))
+            return;
+
+        // A finished six-pivot impulse is the scanner's job. A developing end is still wave 5.
+        if (pivots.Length == 6 && !pivots[^1].IsDeveloping)
+            return;
+
+        PatternPhase phase = pivots.Length switch
+        {
+            2 => PatternPhase.Wave1,
+            3 => PatternPhase.Wave2,
+            4 => PatternPhase.Wave3,
+            5 => PatternPhase.Wave4,
+            _ => PatternPhase.Wave5,
+        };
+        found.Add(Make(PatternFamily.Impulse, direction, degree, pivots, phase, "Impulse phase holds the rules that apply so far."));
+    }
+
+    private static void AddZigzag(Swing[] pivots, WaveDirection direction, string degree, List<Pattern> found)
+    {
+        if (pivots.Length is < 2 or > 3 || !LegsFollow(pivots, direction))
+            return;
+
+        if (pivots.Length == 3)
+        {
+            int sign = PriceMath.Sign(direction);
+            bool beyond = sign > 0
+                ? PriceMath.Less(pivots[2].Price, pivots[0].Price)
+                : PriceMath.Greater(pivots[2].Price, pivots[0].Price);
+            if (beyond)
+                return;
+        }
+
+        PatternPhase phase = pivots.Length == 2 ? PatternPhase.WaveA : PatternPhase.WaveB;
+        found.Add(Make(PatternFamily.Zigzag, direction, degree, pivots, phase, "Zigzag phase holds the origin."));
+    }
+
+    private static void AddFlat(Swing[] pivots, WaveDirection direction, string degree, List<Pattern> found)
+    {
+        if (pivots.Length is < 3 or > 4 || !LegsFollow(pivots, direction))
+            return;
+
+        double waveA = Math.Abs(pivots[1].Price - pivots[0].Price);
+        double waveB = Math.Abs(pivots[2].Price - pivots[1].Price);
+        if (waveA <= PriceMath.Epsilon(waveA) || waveB + PriceMath.Epsilon(waveA) < 0.90 * waveA)
+            return;
+
+        PatternPhase phase = pivots.Length == 3 ? PatternPhase.WaveB : PatternPhase.WaveC;
+        found.Add(Make(PatternFamily.RegularFlat, direction, degree, pivots, phase, "Flat phase has retraced at least 90 percent."));
+    }
+
+    private static void AddDiagonal(Swing[] pivots, WaveDirection direction, string degree, List<Pattern> found)
+    {
+        if (pivots.Length is < 2 or > 6 || !LegsFollow(pivots, direction))
+            return;
+
+        int sign = PriceMath.Sign(direction);
+        if (pivots.Length >= 3 && !HoldsOrigin(pivots[2].Price, pivots[0].Price, sign))
+            return;
+
+        // Overlap is required only once wave 4 exists.
+        if (pivots.Length >= 5 && Exceeds(pivots[4].Price, pivots[1].Price, sign))
+            return;
+
+        PatternFamily? family = null;
+        if (pivots.Length <= 3)
+            family = PatternFamily.ContractingDiagonal;
+        else
+        {
+            double wave1 = Math.Abs(pivots[1].Price - pivots[0].Price);
+            double wave3 = Math.Abs(pivots[3].Price - pivots[2].Price);
+            bool contracting = wave3 < wave1;
+            bool expanding = wave3 > wave1;
+            if (pivots.Length >= 5)
+            {
+                double wave2 = Math.Abs(pivots[2].Price - pivots[1].Price);
+                double wave4 = Math.Abs(pivots[4].Price - pivots[3].Price);
+                contracting = contracting && wave4 < wave2;
+                expanding = expanding && wave4 > wave2;
+            }
+
+            if (contracting)
+                family = PatternFamily.ContractingDiagonal;
+            else if (expanding)
+                family = PatternFamily.ExpandingDiagonal;
+        }
+
+        if (family is null)
+            return;
+
+        if (pivots.Length == 6 && family == PatternFamily.ContractingDiagonal)
+        {
+            double wave3 = Math.Abs(pivots[3].Price - pivots[2].Price);
+            double wave5 = Math.Abs(pivots[5].Price - pivots[4].Price);
+            if (wave5 > wave3 + PriceMath.Epsilon(wave3))
+                return;
+        }
+
+        if (pivots.Length == 6 && !pivots[^1].IsDeveloping)
+            return;
+
+        PatternPhase phase = pivots.Length switch
+        {
+            2 => PatternPhase.Wave1,
+            3 => PatternPhase.Wave2,
+            4 => PatternPhase.Wave3,
+            5 => PatternPhase.Wave4,
+            _ => PatternPhase.Wave5,
+        };
+        found.Add(Make(family.Value, direction, degree, pivots, phase, "Diagonal phase holds the rules that apply so far."));
+    }
+
+    private static void AddTriangle(Swing[] pivots, WaveDirection direction, string degree, List<Pattern> found)
+    {
+        if (pivots.Length != 5 || !LegsFollow(pivots, direction))
+            return;
+
+        double waveA = Math.Abs(pivots[1].Price - pivots[0].Price);
+        double waveB = Math.Abs(pivots[2].Price - pivots[1].Price);
+        double waveC = Math.Abs(pivots[3].Price - pivots[2].Price);
+        double waveD = Math.Abs(pivots[4].Price - pivots[3].Price);
+        PatternFamily? family = null;
+        if (waveC < waveA && waveD < waveB)
+            family = PatternFamily.ContractingTriangle;
+        else if (waveC > waveA && waveD > waveB)
+            family = PatternFamily.ExpandingTriangle;
+
+        if (family is null)
+            return;
+
+        found.Add(Make(family.Value, direction, degree, pivots, PatternPhase.WaveD, "Triangle phase is waiting for wave E."));
+    }
+
+    private static void AddCombination(IReadOnlyList<Swing> swings, string degree, List<Pattern> found)
+    {
+        TryCombination(swings, degree, found, take: 5, PatternFamily.DoubleZigzag, PatternFamily.DoubleThree);
+        TryCombination(swings, degree, found, take: 9, PatternFamily.TripleZigzag, PatternFamily.TripleThree);
+    }
+
+    private static void TryCombination(
+        IReadOnlyList<Swing> swings,
+        string degree,
+        List<Pattern> found,
+        int take,
+        PatternFamily sharp,
+        PatternFamily sideways)
+    {
+        if (swings.Count < take)
+            return;
+
+        Swing[] pivots = swings.Skip(swings.Count - take).ToArray();
+        if (!Alternates(pivots) || !TryDirection(pivots, out WaveDirection direction))
+            return;
+
+        Swing[] first = pivots.Take(4).ToArray();
+        IReadOnlyList<Pattern> components = Corrective.Monowaves(direction, first);
+        if (components.Count == 0)
+            return;
+
+        int sign = PriceMath.Sign(direction);
+        if ((pivots[4].Price - first[^1].Price) * sign >= 0)
+            return;
+
+        if (take == 9)
+        {
+            Swing[] second = pivots.Skip(4).Take(4).ToArray();
+            if (!TryDirection(second, out WaveDirection secondDirection) || secondDirection != direction)
+                return;
+            if (Corrective.Monowaves(direction, second).Count == 0)
+                return;
+            if ((pivots[8].Price - second[^1].Price) * sign >= 0)
+                return;
+        }
+
+        if (components.Any(component => component.Family == PatternFamily.Zigzag))
+            found.Add(Make(sharp, direction, degree, pivots, PatternPhase.Connector, "Combination phase is waiting for the next leg."));
+        if (components.Any(component => component.Family != PatternFamily.Zigzag))
+            found.Add(Make(sideways, direction, degree, pivots, PatternPhase.Connector, "Combination phase is waiting for the next leg."));
+    }
+
+    private static Pattern Make(
+        PatternFamily family,
+        WaveDirection direction,
+        string degree,
+        IReadOnlyList<Swing> pivots,
+        PatternPhase phase,
+        string detail)
+    {
+        Swing[] copy = pivots.ToArray();
+        Swing last = copy[^1];
+        copy[^1] = new Swing(last.Sequence, last.BarIndex, last.TimeUtc, last.Price, last.Kind, true);
+        return new Pattern(
+            family,
+            direction,
+            degree,
+            copy,
+            [],
+            phase,
+            PivotStatus.Developing,
+            false,
+            1,
+            1,
+            double.NaN,
+            "",
+            [new RuleCheck(detail, true, true, detail)],
+            [],
+            []);
+    }
+
+    private static bool Alternates(IReadOnlyList<Swing> pivots)
+    {
+        for (int i = 1; i < pivots.Count; i++)
+        {
+            if (pivots[i].Kind == pivots[i - 1].Kind || pivots[i].BarIndex <= pivots[i - 1].BarIndex)
+                return false;
+        }
+
+        return true;
+    }
+
+    private static bool TryDirection(IReadOnlyList<Swing> pivots, out WaveDirection direction)
+    {
+        direction = WaveDirection.Bullish;
+        if (pivots.Count < 2)
+            return false;
+        if (pivots[1].Price > pivots[0].Price)
+        {
+            direction = WaveDirection.Bullish;
+            return true;
+        }
+
+        if (pivots[1].Price < pivots[0].Price)
+        {
+            direction = WaveDirection.Bearish;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool LegsFollow(IReadOnlyList<Swing> pivots, WaveDirection direction)
+    {
+        int sign = PriceMath.Sign(direction);
+        for (int i = 1; i < pivots.Count; i++)
+        {
+            int leg = i % 2 == 1 ? sign : -sign;
+            if ((pivots[i].Price - pivots[i - 1].Price) * leg <= 0)
+                return false;
+        }
+
+        return true;
+    }
+
+    private static bool HoldsOrigin(double wave2, double origin, int sign) =>
+        sign > 0 ? PriceMath.Greater(wave2, origin) : PriceMath.Less(wave2, origin);
+
+    private static bool Exceeds(double later, double earlier, int sign) =>
+        sign > 0 ? PriceMath.Greater(later, earlier) : PriceMath.Less(later, earlier);
+
+    private static bool ShortestIsThird(Swing[] pivots)
+    {
+        double wave1 = Math.Abs(pivots[1].Price - pivots[0].Price);
+        double wave3 = Math.Abs(pivots[3].Price - pivots[2].Price);
+        double wave5 = Math.Abs(pivots[5].Price - pivots[4].Price);
+        double epsilon = PriceMath.Epsilon(wave3);
+        return wave3 <= wave1 + epsilon && wave3 <= wave5 + epsilon;
+    }
+
+    private static bool WickHolds(IReadOnlyList<Bar> bars, WaveDirection direction, Swing wave1, Swing wave3, Swing wave4)
+    {
+        double extreme = direction == WaveDirection.Bullish ? double.PositiveInfinity : double.NegativeInfinity;
+        foreach (Bar bar in bars)
+        {
+            if (bar.Index <= wave3.BarIndex || bar.Index > wave4.BarIndex)
+                continue;
+            extreme = direction == WaveDirection.Bullish ? Math.Min(extreme, bar.Low) : Math.Max(extreme, bar.High);
+        }
+
+        if (double.IsInfinity(extreme))
+            return true;
+
+        return direction == WaveDirection.Bullish
+            ? extreme > wave1.Price + PriceMath.Epsilon(wave1.Price)
+            : extreme < wave1.Price - PriceMath.Epsilon(wave1.Price);
+    }
+
+    private static bool OriginHolds(IReadOnlyList<Bar> bars, WaveDirection direction, IReadOnlyList<Swing> pivots)
+    {
+        int from = pivots[1].BarIndex + 1;
+        int to = pivots[^1].BarIndex;
+        double origin = pivots[0].Price;
+        foreach (Bar bar in bars)
+        {
+            if (bar.Index < from || bar.Index > to)
+                continue;
+            if (direction == WaveDirection.Bullish && bar.Low <= origin + PriceMath.Epsilon(origin))
+                return false;
+            if (direction == WaveDirection.Bearish && bar.High >= origin - PriceMath.Epsilon(origin))
+                return false;
+        }
+
+        return true;
+    }
+}
