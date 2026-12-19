@@ -175,10 +175,11 @@ public sealed class ElliottWaveIndicator : Indicator
         Name = "Elliott Wave";
         Description = "Orthodox impulse count with a primary and an alternate. Fibs and channels are the guideline evidence.";
         SeparateWindow = false;
-        ShortName = "Elliott Wave";
         LineSeries series = AddLineSeries("Elliott", Color.Transparent, 1, LineStyle.Solid);
         series.Visible = false;
     }
+
+    public override string ShortName => "Elliott Wave";
 
     protected override void OnInit()
     {
