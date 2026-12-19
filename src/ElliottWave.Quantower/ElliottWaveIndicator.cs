@@ -446,7 +446,7 @@ public sealed class ElliottWaveIndicator : Indicator
         }
     }
 
-    private void OnChartMouseDown(object sender, ChartMouseNativeEventArgs args)
+    private void OnChartMouseDown(object? sender, ChartMouseNativeEventArgs args)
     {
         if (Pointer is not (PointerMode.PinOrigin or PointerMode.ForcePivot))
             return;

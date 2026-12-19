@@ -54,6 +54,7 @@ public class ReleaseTests
         Assert.Contains("graphics.SetClip(window.ClientRectangle)", indicator, StringComparison.Ordinal);
         Assert.Contains("graphics.SetClip(previousClip)", indicator, StringComparison.Ordinal);
         Assert.Contains("PriceText.Format", indicator, StringComparison.Ordinal);
+        Assert.Contains("OnChartMouseDown(object? sender, ChartMouseNativeEventArgs args)", indicator, StringComparison.Ordinal);
 
         string root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
         string indicatorProject = File.ReadAllText(Path.Combine(root, "src", "ElliottWave.Quantower", "ElliottWave.Quantower.csproj"));
