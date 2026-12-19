@@ -8,7 +8,9 @@ public sealed record AnalysisRequest(
     int Depth = Degree.DefaultDepth,
     string AnchorDegree = Degree.Minute,
     double TickSize = 0.01,
-    bool LastBarForming = false)
+    bool LastBarForming = false,
+    DateTime? PinnedOriginUtc = null,
+    IReadOnlyList<DateTime>? ForcedPivotUtc = null)
 {
     public const int MinSwingStep = 1;
     public const int MaxSwingStepLimit = 11;
@@ -47,10 +49,11 @@ public static class ElliottWaveAnalyzer
             return new AnalysisRun(CountSet.Empty, []);
 
         // ATR and the zigzag see every bar. The window only drops hypotheses that ended before it.
-        IReadOnlyList<Swing> swings = ZigZag.Detect(
+        IReadOnlyList<Swing> detected = ZigZag.Detect(
             bars,
             Atr.Reversal(bars, request.AtrLength, request.AtrMultiple),
             lastBarConfirms: !request.LastBarForming);
+        IReadOnlyList<Swing> swings = ForcedPivots.Apply(bars, detected, request.ForcedPivotUtc, out string? forcedNotice);
         bool capped = swings.Count > ImpulseScanner.DefaultMaxSwings;
         IReadOnlyList<Swing> kept = RetainRecent(swings);
         var found = ImpulseScanner.Find(bars, kept, request.ClampedSwingStep);
@@ -83,12 +86,22 @@ public static class ElliottWaveAnalyzer
             ? bars[0].Index
             : bars[bars.Count - request.WindowBars].Index;
         found.RemoveAll(pattern => pattern.End.BarIndex < windowStart);
+        if (request.PinnedOriginUtc is DateTime pinned)
+            found.RemoveAll(pattern => pattern.Origin.TimeUtc != pinned);
 
         int latestSwing = swings.Count == 0 ? -1 : swings[^1].BarIndex;
         double latestPrice = swings.Count == 0 ? double.NaN : swings[^1].Price;
+        if (request.PinnedOriginUtc is DateTime pinnedOrigin && found.Count == 0)
+            return new AnalysisRun(new CountSet(null, null, "Pinned origin admits no valid count."), swings);
+
         CountSet chosen = PatternRank.Choose(found, bars[^1].Close, latestSwing, latestPrice);
-        if (capped)
-            chosen = chosen with { Notice = NestedSearch.SwingCapNotice };
+        string? notice = capped ? NestedSearch.SwingCapNotice : null;
+        if (request.PinnedOriginUtc is DateTime pinnedAt)
+            notice = Join(notice, "Origin pinned at " + pinnedAt.ToString("o", System.Globalization.CultureInfo.InvariantCulture) + ".");
+        if (!string.IsNullOrEmpty(forcedNotice))
+            notice = Join(notice, forcedNotice);
+        if (notice is not null)
+            chosen = chosen with { Notice = notice };
         return new AnalysisRun(chosen, swings);
     }
 
@@ -106,6 +119,9 @@ public static class ElliottWaveAnalyzer
         foreach (Pattern child in pattern.Children)
             Walk(child, all);
     }
+
+    private static string Join(string? left, string right) =>
+        string.IsNullOrEmpty(left) ? right : left + "\n" + right;
 
     public static IReadOnlyList<Swing> RetainRecent(IReadOnlyList<Swing> swings)
     {

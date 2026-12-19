@@ -19,10 +19,12 @@ public static class AnalysisSignature
         string sessionEnd,
         string sessionTimeZone,
         double tickSize,
-        int barCount) =>
+        int barCount,
+        string pinnedOriginUtc = "",
+        string forcedPivotsUtc = "") =>
         string.Create(
             System.Globalization.CultureInfo.InvariantCulture,
-            $"{atrLength}|{atrMultiple}|{windowBars}|{maxSwingStep}|{anchorDegree}|{depth}|{preset}|{windowMode}|{sessionStart}|{sessionEnd}|{sessionTimeZone}|{tickSize}|{barCount}");
+            $"{atrLength}|{atrMultiple}|{windowBars}|{maxSwingStep}|{anchorDegree}|{depth}|{preset}|{windowMode}|{sessionStart}|{sessionEnd}|{sessionTimeZone}|{tickSize}|{barCount}|{pinnedOriginUtc}|{forcedPivotsUtc}");
 
     public static bool Changed(string previous, string next) => !string.Equals(previous, next, StringComparison.Ordinal);
 }
