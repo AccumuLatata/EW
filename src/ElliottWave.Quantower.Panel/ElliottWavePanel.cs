@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Drawing;
 using TradingPlatform.BusinessLayer;
 using TradingPlatform.PresentationLayer.Plugins;
@@ -61,11 +60,11 @@ public sealed class ElliottWavePanel : Plugin
         base.Dispose();
     }
 
-    public override IList Settings
+    public override IList<SettingItem> Settings
     {
         get
         {
-            IList result = base.Settings;
+            IList<SettingItem> result = base.Settings;
             result.Add(new SettingItemString("Symbol", symbol));
             result.Add(new SettingItemString("Period", period));
             return result;

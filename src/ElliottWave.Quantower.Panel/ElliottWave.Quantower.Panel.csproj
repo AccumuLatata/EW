@@ -29,10 +29,6 @@
       <HintPath>$(QuantowerBin)/TradingPlatform.PresentationLayer.Plugins.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="TradingPlatform.PresentationLayer.Renderers">
-      <HintPath>$(QuantowerBin)/TradingPlatform.PresentationLayer.Renderers.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
     <Reference Include="TradingPlatform.BusinessLayer">
       <HintPath>$(QuantowerBin)/TradingPlatform.BusinessLayer.dll</HintPath>
       <Private>false</Private>

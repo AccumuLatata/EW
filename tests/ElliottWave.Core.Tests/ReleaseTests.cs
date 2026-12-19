@@ -61,5 +61,9 @@ public class ReleaseTests
         string panelProject = File.ReadAllText(Path.Combine(root, "src", "ElliottWave.Quantower.Panel", "ElliottWave.Quantower.Panel.csproj"));
         Assert.Contains("SupportedOSPlatformAttribute", indicatorProject, StringComparison.Ordinal);
         Assert.Contains("SupportedOSPlatformAttribute", panelProject, StringComparison.Ordinal);
+        Assert.DoesNotContain("TradingPlatform.PresentationLayer.Renderers.dll", panelProject, StringComparison.Ordinal);
+
+        string panel = File.ReadAllText(Path.Combine(root, "src", "ElliottWave.Quantower.Panel", "ElliottWavePanel.cs"));
+        Assert.Contains("IList<SettingItem> Settings", panel, StringComparison.Ordinal);
     }
 }
