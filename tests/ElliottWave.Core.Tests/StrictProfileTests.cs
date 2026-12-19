@@ -52,6 +52,18 @@ public class StrictProfileTests
         Drops(Impulse(100, 120, 112, 142, 130, 160, truncated: false), request => request with { StrictS5 = true });
 
     [Fact]
+    public void Strict_boundaries_stay()
+    {
+        var s1 = new AnalysisRequest { Profile = AnalysisProfile.Strict, StrictS1 = true };
+        var s2 = new AnalysisRequest { Profile = AnalysisProfile.Strict, StrictS2 = true };
+        var s5 = new AnalysisRequest { Profile = AnalysisProfile.Strict, StrictS5 = true };
+        Assert.Single(StrictProfile.Apply([Impulse(20.10, 20.40, 20.25, 20.45, 20.35, 20.60, truncated: false)], s1));
+        Assert.Single(StrictProfile.Apply([Impulse(10.00, 20.00, 16.18, 30.00, 28.00, 36.00, truncated: false)], s2));
+        Assert.Single(StrictProfile.Apply([Impulse(10.00, 15.00, 11.07, 25.00, 23.00, 30.00, truncated: false)], s2));
+        Assert.Single(StrictProfile.Apply([Impulse(10.00, 25.00, 18.00, 42.27, 38.00, 50.00, truncated: false)], s5));
+    }
+
+    [Fact]
     public void Strict_with_every_switch_off_matches_orthodox()
     {
         Bar[] bars = [Bar.Point(0, 100), Bar.Point(1, 120), Bar.Point(2, 110), Bar.Point(3, 160), Bar.Point(4, 145), Bar.Point(5, 175)];
