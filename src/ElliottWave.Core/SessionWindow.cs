@@ -34,6 +34,15 @@ public static class SessionWindow
         return Reindex(chosen);
     }
 
+    public static bool LastBarIsForming(IReadOnlyList<Bar> loaded, IReadOnlyList<Bar> passedToAnalyzer)
+    {
+        ArgumentNullException.ThrowIfNull(loaded);
+        ArgumentNullException.ThrowIfNull(passedToAnalyzer);
+        if (loaded.Count == 0 || passedToAnalyzer.Count == 0)
+            return false;
+        return passedToAnalyzer[^1].TimeUtc == loaded[^1].TimeUtc;
+    }
+
     public static IReadOnlyList<Bar> InSession(
         IReadOnlyList<Bar> bars,
         TimeOnly sessionStart,

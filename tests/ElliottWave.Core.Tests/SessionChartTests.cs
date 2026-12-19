@@ -58,6 +58,22 @@ public class SessionChartTests
             SessionWindow.ChartCapNotice,
             cache.Scene(CountSlot.Primary, new SceneOptions(false, false, true)).Reasoning ?? "",
             StringComparison.Ordinal);
+
+        DateTime at1550 = TimeZoneInfo.ConvertTimeToUtc(new DateTime(2026, 6, 5, 15, 50, 0), zone);
+        DateTime at1555 = TimeZoneInfo.ConvertTimeToUtc(new DateTime(2026, 6, 5, 15, 55, 0), zone);
+        DateTime at1600 = TimeZoneInfo.ConvertTimeToUtc(new DateTime(2026, 6, 5, 16, 0, 0), zone);
+        DateTime after = TimeZoneInfo.ConvertTimeToUtc(new DateTime(2026, 6, 5, 16, 5, 0), zone);
+        Bar[] sessionBars =
+        [
+            new(0, at1550, 110, 110, 100, 100, 1),
+            new(1, at1555, 100, 120, 100, 120, 1),
+            new(2, at1600, 120, 120, 100, 100, 1),
+            new(3, after, 100, 101, 99, 100, 1),
+        ];
+        IReadOnlyList<Bar> closed = SessionWindow.Select(sessionBars, WindowMode.RegularSession, new TimeOnly(9, 30), new TimeOnly(16, 0), "America/New_York", out _);
+        Assert.False(SessionWindow.LastBarIsForming(sessionBars, closed));
+        Assert.Contains(ZigZag.Detect(closed, 10, lastBarConfirms: true), swing => swing.Kind == SwingKind.High && !swing.IsDeveloping);
+        Assert.DoesNotContain(ZigZag.Detect(closed, 10, lastBarConfirms: false), swing => swing.Kind == SwingKind.High && !swing.IsDeveloping);
     }
 
     [Fact]
@@ -87,6 +103,16 @@ public class SessionChartTests
         Assert.Equal(calls, cache.AnalyzeCalls);
         Assert.Equal(cache.Counts.Primary, cache.Counts.Choose(CountSlot.Primary));
         Assert.True(plain.Lines.Count != evidence.Lines.Count || plain.Labels.Count != evidence.Labels.Count || plain.Reasoning != evidence.Reasoning);
+
+        string analysis = AnalysisSignature.Build(14, 1.5, 400, 5, Degree.Minute, 3, ChartPreset.Intraday, WindowMode.LastNBars, "09:30", "16:00", "America/New_York", 0.01, 100);
+        Assert.False(AnalysisSignature.Changed(analysis, AnalysisSignature.Build(14, 1.5, 400, 5, Degree.Minute, 3, ChartPreset.Intraday, WindowMode.LastNBars, "09:30", "16:00", "America/New_York", 0.01, 100)));
+        Assert.True(AnalysisSignature.Changed(analysis, AnalysisSignature.Build(15, 1.5, 400, 5, Degree.Minute, 3, ChartPreset.Intraday, WindowMode.LastNBars, "09:30", "16:00", "America/New_York", 0.01, 100)));
+        string indicator = File.ReadAllText(System.IO.Path.GetFullPath(System.IO.Path.Combine(
+            AppContext.BaseDirectory,
+            "..", "..", "..", "..", "..",
+            "src", "ElliottWave.Quantower", "ElliottWaveIndicator.cs")));
+        Assert.Contains("AnalysisSignature.Changed", indicator, StringComparison.Ordinal);
+        Assert.DoesNotContain("dirty", indicator, StringComparison.Ordinal);
     }
 
     [Fact]

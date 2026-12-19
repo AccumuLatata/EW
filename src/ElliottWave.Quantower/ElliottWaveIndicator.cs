@@ -16,7 +16,6 @@ public sealed class ElliottWaveIndicator : Indicator
     private readonly AnalysisCache cache = new();
     private readonly Dictionary<string, Brush> degreeBrushes = [];
     private ChartScene? scene;
-    private bool dirty = true;
     private string analysisSignature = "";
     private string displaySignature = "";
     private ChartPreset appliedPreset = ChartPreset.Intraday;
@@ -127,7 +126,6 @@ public sealed class ElliottWaveIndicator : Indicator
 
     protected override void OnInit()
     {
-        dirty = true;
         font = new Font("Segoe UI", 9f, FontStyle.Regular, GraphicsUnit.Pixel);
         impulsePen = new Pen(Color.DeepSkyBlue, 2f);
         fibPen = new Pen(Color.FromArgb(170, Color.Goldenrod), 1f);
@@ -164,7 +162,6 @@ public sealed class ElliottWaveIndicator : Indicator
             return;
         }
 
-        dirty = true;
         SetValue(double.NaN);
     }
 
@@ -172,13 +169,25 @@ public sealed class ElliottWaveIndicator : Indicator
     {
         ApplyPreset();
         double tick = Symbol != null && Symbol.TickSize > 0 ? Symbol.TickSize : 0.01;
-        string analysis = $"{AtrLength}|{AtrMultiple}|{WindowBars}|{MaxSwingStep}|{AnchorDegree}|{Depth}|{Preset}|{WindowMode}|{SessionStart}|{SessionEnd}|{SessionTimeZone}|{tick}|{HistoricalData.Count}";
+        string analysis = AnalysisSignature.Build(
+            AtrLength,
+            AtrMultiple,
+            WindowBars,
+            MaxSwingStep,
+            AnchorDegree,
+            Depth,
+            Preset,
+            WindowMode,
+            SessionStart,
+            SessionEnd,
+            SessionTimeZone,
+            tick,
+            HistoricalData.Count);
         string display = $"{Shown}|{ShowFibs}|{ShowChannels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{VisibleDegrees}|{PriceFormat()}";
-        bool analyzed = dirty || analysis != analysisSignature;
+        bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis);
         if (analyzed)
         {
             Rebuild();
-            dirty = false;
             analysisSignature = analysis;
         }
 
@@ -294,9 +303,10 @@ public sealed class ElliottWaveIndicator : Indicator
         IReadOnlyList<Bar> selected = SessionWindow.Select(bars, WindowMode, start, end, SessionTimeZone, out string? sessionNotice);
         int window = WindowMode == WindowMode.Chart ? SessionWindow.ChartCap : WindowBars;
         double tickSize = Symbol != null && Symbol.TickSize > 0 ? Symbol.TickSize : 0.01;
+        bool forming = SessionWindow.LastBarIsForming(bars, selected);
         cache.OnBarClose(
             selected,
-            new AnalysisRequest(AtrLength, AtrMultiple, window, MaxSwingStep, Depth, AnchorDegree, tickSize, LastBarForming: true),
+            new AnalysisRequest(AtrLength, AtrMultiple, window, MaxSwingStep, Depth, AnchorDegree, tickSize, forming),
             SymbolName(),
             PeriodName());
         if (!string.IsNullOrEmpty(sessionNotice))
