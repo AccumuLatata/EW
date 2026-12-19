@@ -359,17 +359,7 @@ public sealed class ElliottWaveIndicator : Indicator
     private string PriceFormat()
     {
         double tick = Symbol != null && Symbol.TickSize > 0 ? Symbol.TickSize : 0.01;
-        int decimals = 0;
-        double probe = tick;
-        while (probe < 1 && decimals < 8)
-        {
-            probe *= 10;
-            decimals++;
-            if (Math.Abs(probe - Math.Round(probe)) < 1e-8)
-                break;
-        }
-
-        return decimals == 0 ? "0" : "0." + new string('0', decimals);
+        return PriceText.Format(tick);
     }
 
     private void Rebuild()

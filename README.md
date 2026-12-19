@@ -1,19 +1,52 @@
 # EW
 
-Elliott Wave indicator for Quantower (.NET 10, Quantower 1.146.1 or later). The build contract is [docs/implementation-plan.md](docs/implementation-plan.md).
+Elliott Wave indicator for Quantower (.NET 10, Quantower 1.146.1 or later). The build contract is [docs/implementation-plan.md](docs/implementation-plan.md). The rule catalog is [docs/rules.md](docs/rules.md).
 
-The counting engine is in `src/ElliottWave.Core`. It has no Quantower reference, so the rules can be tested on their own. `src/ElliottWave.Quantower` is the chart indicator: it reads the chart bars, runs the engine, and paints the count.
+The counting engine is in `src/ElliottWave.Core`. It has no Quantower reference, so the rules can be tested on their own. `src/ElliottWave.Quantower` is the chart indicator. `src/ElliottWave.Quantower.Panel` is the reasoning panel. Both read the same cached count.
 
 ```bash
 dotnet test ElliottWave.sln
 ```
 
-The indicator project compiles its Quantower types only when it can see the API assembly:
+The indicator and the panel compile their Quantower types only when they can see the API assemblies:
 
 ```bash
 dotnet build src/ElliottWave.Quantower/ElliottWave.Quantower.csproj -p:QuantowerBin="C:\Quantower\TradingPlatform\v1.xxx\bin"
+dotnet build src/ElliottWave.Quantower.Panel/ElliottWave.Quantower.Panel.csproj -p:QuantowerBin="C:\Quantower\TradingPlatform\v1.xxx\bin"
 ```
 
-`QuantowerBin` is the folder that contains `TradingPlatform.BusinessLayer.dll`. Copy the built `ElliottWave.Quantower.dll` and `ElliottWave.Core.dll` into Quantower's `Indicators` scripts folder, or build from Visual Studio with the Quantower Algo extension and that hint path.
+`QuantowerBin` is the folder that contains `TradingPlatform.BusinessLayer.dll`. The panel also needs `TradingPlatform.PresentationLayer.Plugins.dll` in that folder. Copy the built indicator DLL, panel DLL, and `ElliottWave.Core.dll` into Quantower's scripts folders, or build from Visual Studio with the Quantower Algo extension and that hint path.
 
-On the chart, switch **Count** between Primary and Alternate. **Show fibs**, **Show channels**, and **Show reasoning** draw the guideline evidence for the selected count. Counts update when a bar closes.
+## Settings
+
+| Setting | Default |
+| --- | --- |
+| Count | Primary |
+| Show fibs | Off |
+| Show channels | Off |
+| Show reasoning | Off |
+| ATR length | 14 |
+| ATR multiple | 1.5 |
+| Window bars | 400 |
+| Max swing step | 5 |
+| Anchor degree | Minute |
+| Depth | 3 |
+| Show invalidation | On |
+| Show targets | Off |
+| Alert on invalidation | Off |
+| Alert on wave complete | Off |
+| Preset | Intraday |
+| Window mode | Last N bars |
+| Session start | 09:30 |
+| Session end | 16:00 |
+| Session time zone | America/New_York |
+| Visible degrees | Subminuette, Minuette, Minute |
+| Profile | Orthodox |
+| Strict S-1 through S-5 | Off |
+| Higher-timeframe multiple | 15 |
+| Bias | Off |
+| Pointer | Off |
+
+Window mode is Chart, Last N bars, or Regular session. Chart is capped at 5,000 bars. Preset is Intraday, Swing, All, or Custom. Profile Orthodox ignores the Strict switches. Profile Strict drops a count that fails a switch that is on.
+
+On the chart, switch **Count** between Primary and Alternate. **Show fibs**, **Show channels**, and **Show reasoning** draw the guideline evidence for the selected count. Counts update when a bar closes. A tick can fire the invalidation alert without a new scan.
