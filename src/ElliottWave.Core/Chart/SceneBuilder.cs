@@ -8,7 +8,9 @@ public sealed record SceneOptions(
     bool ShowChannels,
     bool ShowReasoning,
     bool ShowInvalidation = true,
-    bool ShowTargets = false)
+    bool ShowTargets = false,
+    IReadOnlySet<string>? VisibleDegrees = null,
+    string PriceFormat = "0.########")
 {
     public static SceneOptions LabelsOnly { get; } = new(false, false, false);
 }
@@ -21,6 +23,9 @@ public static class SceneBuilder
         {
             return new ChartScene([], [], Reasoning(options, emptyReason ?? "No valid count in this window.", notice));
         }
+
+        if (!DegreeVisible(options, count.Degree))
+            return new ChartScene([], [], Reasoning(options, Describe(count, options.PriceFormat), notice));
 
         var lines = new List<ChartLine>();
         var labels = new List<ChartLabel>();
@@ -45,17 +50,24 @@ public static class SceneBuilder
                 continue;
 
             Swing pivot = count.Pivots[index];
-            labels.Add(new ChartLabel(pivot.TimeUtc, pivot.Price, text, pivot.Kind == SwingKind.High, pivot.IsDeveloping));
+            if (!DegreeVisible(options, count.Degree))
+                continue;
+
+            labels.Add(new ChartLabel(pivot.TimeUtc, pivot.Price, text, pivot.Kind == SwingKind.High, pivot.IsDeveloping, count.Degree));
         }
 
         if ((count.End.IsDeveloping || count.Status == PivotStatus.Developing) && labels.TrueForAll(label => !label.Hollow))
         {
-            labels.Add(new ChartLabel(
-                count.End.TimeUtc,
-                count.End.Price,
-                DevelopingGlyph(count),
-                count.End.Kind == SwingKind.High,
-                true));
+            if (DegreeVisible(options, count.Degree))
+            {
+                labels.Add(new ChartLabel(
+                    count.End.TimeUtc,
+                    count.End.Price,
+                    DevelopingGlyph(count),
+                    count.End.Kind == SwingKind.High,
+                    true,
+                    count.Degree));
+            }
         }
 
         if (options.ShowInvalidation
@@ -101,7 +113,7 @@ public static class SceneBuilder
             }
         }
 
-        return new ChartScene(lines, labels, Reasoning(options, Describe(count), notice));
+        return new ChartScene(lines, labels, Reasoning(options, Describe(count, options.PriceFormat), notice));
     }
 
     private static string? Reasoning(SceneOptions options, string? text, string? notice)
@@ -118,7 +130,9 @@ public static class SceneBuilder
     private static ChartLine ToChart(ChannelLine line) =>
         new(StrokeKind.Channel, line.Time1, line.Price1, line.Time2, line.Price2, line.Name);
 
-    public static string Describe(Pattern count)
+    public static string Describe(Pattern count) => Describe(count, "0.########");
+
+    public static string Describe(Pattern count, string priceFormat)
     {
         var text = new StringBuilder();
         string side = count.Direction == WaveDirection.Bullish ? "Bullish" : "Bearish";
@@ -131,10 +145,10 @@ public static class SceneBuilder
             text.Append('\n').Append(rule.Detail);
 
         if (double.IsFinite(count.InvalidationPrice) && count.InvalidationRule.Length > 0)
-            text.Append('\n').Append(CultureInfo.InvariantCulture, $"Invalidation {Format(count.InvalidationPrice)}: {count.InvalidationRule}");
+            text.Append('\n').Append(CultureInfo.InvariantCulture, $"Invalidation {Format(count.InvalidationPrice, priceFormat)}: {count.InvalidationRule}");
 
         if (count.LimitPrice is double limit && count.LimitRule.Length > 0)
-            text.Append('\n').Append(CultureInfo.InvariantCulture, $"Limit {Format(limit)}: {count.LimitRule}");
+            text.Append('\n').Append(CultureInfo.InvariantCulture, $"Limit {Format(limit, priceFormat)}: {count.LimitRule}");
 
         return text.ToString();
     }
@@ -283,5 +297,18 @@ public static class SceneBuilder
         _ => "pattern",
     };
 
-    private static string Format(double price) => price.ToString("0.########", CultureInfo.InvariantCulture);
+    private static bool DegreeVisible(SceneOptions options, string degree) =>
+        options.VisibleDegrees is null || options.VisibleDegrees.Contains(degree);
+
+    private static string Format(double price, string priceFormat)
+    {
+        try
+        {
+            return price.ToString(string.IsNullOrWhiteSpace(priceFormat) ? "0.########" : priceFormat, CultureInfo.InvariantCulture);
+        }
+        catch (FormatException)
+        {
+            return price.ToString("0.########", CultureInfo.InvariantCulture);
+        }
+    }
 }
