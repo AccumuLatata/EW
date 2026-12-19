@@ -3,7 +3,12 @@ using System.Text;
 
 namespace ElliottWave;
 
-public sealed record SceneOptions(bool ShowFibs, bool ShowChannels, bool ShowReasoning)
+public sealed record SceneOptions(
+    bool ShowFibs,
+    bool ShowChannels,
+    bool ShowReasoning,
+    bool ShowInvalidation = true,
+    bool ShowTargets = false)
 {
     public static SceneOptions LabelsOnly { get; } = new(false, false, false);
 }
@@ -40,10 +45,22 @@ public static class SceneBuilder
                 continue;
 
             Swing pivot = count.Pivots[index];
-            labels.Add(new ChartLabel(pivot.TimeUtc, pivot.Price, text, pivot.Kind == SwingKind.High));
+            labels.Add(new ChartLabel(pivot.TimeUtc, pivot.Price, text, pivot.Kind == SwingKind.High, pivot.IsDeveloping));
         }
 
-        if (count.Family == PatternFamily.Impulse)
+        if ((count.End.IsDeveloping || count.Status == PivotStatus.Developing) && labels.TrueForAll(label => !label.Hollow))
+        {
+            labels.Add(new ChartLabel(
+                count.End.TimeUtc,
+                count.End.Price,
+                DevelopingGlyph(count),
+                count.End.Kind == SwingKind.High,
+                true));
+        }
+
+        if (options.ShowInvalidation
+            && double.IsFinite(count.InvalidationPrice)
+            && count.InvalidationRule.Length > 0)
         {
             lines.Add(new ChartLine(
                 StrokeKind.Invalidation,
@@ -53,6 +70,9 @@ public static class SceneBuilder
                 count.InvalidationPrice,
                 "invalidation"));
         }
+
+        if (options.ShowTargets)
+            AddTargets(count, lines);
 
         if (options.ShowFibs)
         {
@@ -110,9 +130,65 @@ public static class SceneBuilder
         foreach (RuleCheck rule in count.Rules.Where(rule => rule.Required || !rule.Passed))
             text.Append('\n').Append(rule.Detail);
 
-        if (count.Family == PatternFamily.Impulse)
+        if (double.IsFinite(count.InvalidationPrice) && count.InvalidationRule.Length > 0)
             text.Append('\n').Append(CultureInfo.InvariantCulture, $"Invalidation {Format(count.InvalidationPrice)}: {count.InvalidationRule}");
+
+        if (count.LimitPrice is double limit && count.LimitRule.Length > 0)
+            text.Append('\n').Append(CultureInfo.InvariantCulture, $"Limit {Format(limit)}: {count.LimitRule}");
+
         return text.ToString();
+    }
+
+    private static void AddTargets(Pattern count, List<ChartLine> lines)
+    {
+        int next = ExpectedSign(count);
+        FibEvidence? cluster = count.Fibs.FirstOrDefault(fib =>
+            fib.Name == "Fib cluster" && Ahead(fib.LevelPrice, count.End.Price, next));
+        if (cluster is not null)
+        {
+            double low = Math.Min(cluster.FromPrice, cluster.ExpectedRatio);
+            double high = Math.Max(cluster.FromPrice, cluster.ExpectedRatio);
+            lines.Add(Zone(count, low, high, "Fib cluster"));
+        }
+
+        bool triangleOpen = PatternPositions.IsTriangle(count)
+            && (count.Status == PivotStatus.Developing || count.End.IsDeveloping || count.Phase != PatternPhase.Complete);
+        FibEvidence[] thrust = count.Fibs.Where(fib => fib.Name == "Triangle thrust").ToArray();
+        if (!triangleOpen && thrust.Length >= 2)
+        {
+            double low = thrust.Min(fib => fib.LevelPrice);
+            double high = thrust.Max(fib => fib.LevelPrice);
+            double center = (low + high) / 2;
+            if (Ahead(center, count.End.Price, next))
+                lines.Add(Zone(count, low, high, "Triangle thrust"));
+        }
+    }
+
+    private static ChartLine Zone(Pattern count, double low, double high, string label) =>
+        new(StrokeKind.Target, count.End.TimeUtc, low, count.End.TimeUtc, high, label);
+
+    private static bool Ahead(double level, double end, int sign) =>
+        (level - end) * sign > PriceMath.Epsilon(end);
+
+    private static int ExpectedSign(Pattern count)
+    {
+        int sign = count.Direction == WaveDirection.Bullish ? 1 : -1;
+        if (count.End.IsDeveloping || count.Status == PivotStatus.Developing)
+            return count.End.Kind == SwingKind.High ? 1 : -1;
+        if (PatternPositions.IsTriangle(count))
+            return sign;
+        return -sign;
+    }
+
+    private static string DevelopingGlyph(Pattern count)
+    {
+        if (count.Family is PatternFamily.DoubleZigzag or PatternFamily.DoubleThree)
+            return Degree.Letter(count.Degree, 'Y');
+        if (count.Family is PatternFamily.TripleZigzag or PatternFamily.TripleThree)
+            return Degree.Letter(count.Degree, count.Pivots.Count > 8 ? 'Z' : 'Y');
+        if (count.Family == PatternFamily.Impulse || count.Family is PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal)
+            return Degree.MotiveGlyph(count.Degree, Math.Clamp(count.Pivots.Count - 1, 1, 5));
+        return Degree.CorrectiveGlyph(count.Degree, Math.Clamp(count.Pivots.Count - 1, 1, 5));
     }
 
     private static IEnumerable<(int Index, string Text)> Marks(Pattern count)

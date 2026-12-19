@@ -29,26 +29,100 @@ public static class PatternRank
             .ToList();
     }
 
-    public static CountSet Choose(IReadOnlyList<Pattern> found)
+    public static CountSet Choose(IReadOnlyList<Pattern> found) => Choose(found, double.NaN, -1);
+
+    public static CountSet Choose(IReadOnlyList<Pattern> found, double lastPrice, int latestSwingBar, double latestSwingPrice = double.NaN)
     {
-        if (found.Count == 0)
+        ArgumentNullException.ThrowIfNull(found);
+        List<Pattern> alive = found
+            .Where(count => !FailedHard(count) && !LiveRules.Touched(count, lastPrice))
+            .ToList();
+        if (alive.Count == 0)
             return CountSet.Empty;
 
-        Pattern primary = found
-            .OrderByDescending(count => count.End.BarIndex)
-            .ThenByDescending(count => count.NormalizedScore)
-            .ThenBy(count => count.Origin.BarIndex)
-            .ThenBy(count => FamilyOrder(count.Family))
-            .First();
+        int latest = latestSwingBar >= 0 ? latestSwingBar : alive.Max(count => count.End.BarIndex);
+        List<Pattern> current = alive.Where(count => EndsOn(count, latest, latestSwingPrice)).ToList();
+        Pattern primary = current.Count > 0 ? Best(current, latestEndFirst: false) : Best(alive, latestEndFirst: true);
 
-        Pattern? alternate = found
-            .Where(count => !count.SamePivots(primary))
-            .OrderByDescending(count => count.End.BarIndex == primary.End.BarIndex)
+        Pattern? alternate = alive
+            .Where(count => StructurallyDifferent(count, primary))
+            .OrderByDescending(count => count.End.BarIndex == latest)
             .ThenByDescending(count => count.NormalizedScore)
             .ThenBy(count => count.Origin.BarIndex)
             .ThenBy(count => FamilyOrder(count.Family))
             .FirstOrDefault();
 
         return new CountSet(primary, alternate);
+    }
+
+    public static bool StructurallyDifferent(Pattern candidate, Pattern primary)
+    {
+        ArgumentNullException.ThrowIfNull(candidate);
+        ArgumentNullException.ThrowIfNull(primary);
+        if (candidate.Family != primary.Family)
+            return true;
+        if (OneBarShift(candidate, primary))
+            return false;
+
+        return PivotChanges(candidate, primary) >= 2;
+    }
+
+    private static bool EndsOn(Pattern count, int latestBar, double latestPrice)
+    {
+        if (count.End.BarIndex != latestBar)
+            return false;
+        if (!double.IsFinite(latestPrice))
+            return true;
+        return Math.Abs(count.End.Price - latestPrice) <= PriceMath.Epsilon(latestPrice);
+    }
+
+    private static bool OneBarShift(Pattern candidate, Pattern primary)
+    {
+        if (candidate.Pivots.Count != primary.Pivots.Count)
+            return false;
+
+        bool moved = false;
+        for (int i = 0; i < candidate.Pivots.Count; i++)
+        {
+            int delta = Math.Abs(candidate.Pivots[i].BarIndex - primary.Pivots[i].BarIndex);
+            if (delta > 1)
+                return false;
+            if (delta == 1)
+                moved = true;
+        }
+
+        return moved;
+    }
+
+    private static Pattern Best(IReadOnlyList<Pattern> candidates, bool latestEndFirst)
+    {
+        return latestEndFirst
+            ? candidates
+                .OrderByDescending(count => count.End.BarIndex)
+                .ThenByDescending(count => count.NormalizedScore)
+                .ThenBy(count => count.Origin.BarIndex)
+                .ThenBy(count => FamilyOrder(count.Family))
+                .First()
+            : candidates
+                .OrderByDescending(count => count.NormalizedScore)
+                .ThenBy(count => count.Origin.BarIndex)
+                .ThenBy(count => FamilyOrder(count.Family))
+                .First();
+    }
+
+    private static bool FailedHard(Pattern pattern) =>
+        pattern.Rules.Any(rule => rule.Required && !rule.Passed);
+
+    private static int PivotChanges(Pattern candidate, Pattern primary)
+    {
+        int shared = Math.Min(candidate.Pivots.Count, primary.Pivots.Count);
+        int changes = Math.Abs(candidate.Pivots.Count - primary.Pivots.Count);
+        for (int i = 0; i < shared; i++)
+        {
+            if (candidate.Pivots[i].BarIndex != primary.Pivots[i].BarIndex)
+                changes++;
+        }
+
+        return changes;
     }
 }

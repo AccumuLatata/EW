@@ -6,6 +6,7 @@ public enum StrokeKind
     Fibonacci,
     Channel,
     Invalidation,
+    Target,
 }
 
 public sealed record RuleCheck(string Rule, bool Passed, bool Required, string Detail);
@@ -40,7 +41,7 @@ public sealed record ChartLine(
     double Price2,
     string Label);
 
-public sealed record ChartLabel(DateTime Time, double Price, string Text, bool Above);
+public sealed record ChartLabel(DateTime Time, double Price, string Text, bool Above, bool Hollow = false);
 
 public sealed record ChartScene(
     IReadOnlyList<ChartLine> Lines,

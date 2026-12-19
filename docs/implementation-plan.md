@@ -253,7 +253,7 @@ In scope:
 - Invalidation and `LimitPrice` follow the table in `docs/rules.md`.
 - Targets are the fib-cluster zones from PR-07, plus the thrust zone from TRI-8, that lie in the direction of the next expected leg. If none exist, the scene shows no target.
 - The developing pivot is a hollow marker. The label text is the degree glyph with no question mark. The reasoning says the last pivot is unconfirmed.
-- Alert flags are data on the result. The indicator fires the Quantower alert from those flags, once per event key, using the alert method the installed API documents. Verify the method against the API before writing the call. If the API differs from an assumption, record the real method in this section and then use it.
+- Alert flags are data on the result. The indicator fires the Quantower alert from those flags, once per event key. The installed API has no alert method on Indicator. The indicator calls `Core.Instance.Alert(string text, string symbolName = "", string connectionName = "", Action onConfirm = null)`.
 - COUNT-1 replaces the PR-01 sort. The golden test states the new order, including a phase whose last pivot is the latest swing.
 
 Out of scope: session hours, degree visibility, the panel, pins, higher timeframe.

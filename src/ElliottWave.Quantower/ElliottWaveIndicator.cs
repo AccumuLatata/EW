@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using ElliottWave;
 using TradingPlatform.BusinessLayer;
 
 namespace ElliottWave.Quantower;
@@ -12,6 +13,7 @@ public sealed class ElliottWaveIndicator : Indicator
 {
     private const string NoAlternate = "No diverse alternate in this window.";
 
+    private readonly AnalysisCache cache = new();
     private ChartScene? scene;
     private bool dirty = true;
     private string builtSignature = "";
@@ -20,6 +22,8 @@ public sealed class ElliottWaveIndicator : Indicator
     private Pen? fibPen;
     private Pen? channelPen;
     private Pen? invalidationPen;
+    private Pen? targetPen;
+    private Pen? hollowPen;
     private Brush? labelBrush;
 
     [InputParameter("Count", 10, variants: new object[]
@@ -37,6 +41,12 @@ public sealed class ElliottWaveIndicator : Indicator
 
     [InputParameter("Show reasoning", 40)]
     public bool ShowReasoning { get; set; }
+
+    [InputParameter("Show invalidation", 41)]
+    public bool ShowInvalidation { get; set; } = true;
+
+    [InputParameter("Show targets", 42)]
+    public bool ShowTargets { get; set; }
 
     [InputParameter("ATR length", 50, 1, 200, 1, 0)]
     public int AtrLength { get; set; } = 14;
@@ -69,6 +79,12 @@ public sealed class ElliottWaveIndicator : Indicator
     [InputParameter("Depth", 100, 1, 4, 1, 0)]
     public int Depth { get; set; } = 3;
 
+    [InputParameter("Alert on invalidation", 110)]
+    public bool AlertOnInvalidation { get; set; }
+
+    [InputParameter("Alert on wave complete", 120)]
+    public bool AlertOnWaveComplete { get; set; }
+
     public ElliottWaveIndicator()
     {
         Name = "Elliott Wave";
@@ -85,13 +101,25 @@ public sealed class ElliottWaveIndicator : Indicator
         fibPen = new Pen(Color.FromArgb(170, Color.Goldenrod), 1f);
         channelPen = new Pen(Color.FromArgb(180, Color.MediumPurple), 1f) { DashStyle = DashStyle.Dash };
         invalidationPen = new Pen(Color.FromArgb(160, Color.OrangeRed), 1f) { DashStyle = DashStyle.Dot };
+        targetPen = new Pen(Color.FromArgb(200, Color.SeaGreen), 1f) { DashStyle = DashStyle.Dash };
+        hollowPen = new Pen(Color.DeepSkyBlue, 1.5f);
         labelBrush = new SolidBrush(Color.DeepSkyBlue);
     }
 
     protected override void OnUpdate(UpdateArgs args)
     {
         if (args.Reason == UpdateReason.NewTick)
+        {
+            if (HistoricalData.Count > 0
+                && HistoricalData[HistoricalData.Count - 1, SeekOriginHistory.Begin] is HistoryItemBar tick)
+            {
+                cache.OnTick(tick.Close, SymbolName(), PeriodName());
+                if (AlertOnInvalidation)
+                    Publish(cache.Pending);
+            }
+
             return;
+        }
 
         dirty = true;
         SetValue(double.NaN);
@@ -100,7 +128,7 @@ public sealed class ElliottWaveIndicator : Indicator
     public override void OnPaintChart(PaintChartEventArgs args)
     {
         double tick = Symbol != null && Symbol.TickSize > 0 ? Symbol.TickSize : 0.01;
-        string signature = $"{Shown}|{ShowFibs}|{ShowChannels}|{ShowReasoning}|{AtrLength}|{AtrMultiple}|{WindowBars}|{MaxSwingStep}|{AnchorDegree}|{Depth}|{tick}|{HistoricalData.Count}";
+        string signature = $"{Shown}|{ShowFibs}|{ShowChannels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{AtrLength}|{AtrMultiple}|{WindowBars}|{MaxSwingStep}|{AnchorDegree}|{Depth}|{tick}|{HistoricalData.Count}";
         if (dirty || signature != builtSignature)
         {
             Rebuild();
@@ -138,6 +166,8 @@ public sealed class ElliottWaveIndicator : Indicator
                 {
                     float x = (float)converter.GetChartX(label.Time);
                     float y = (float)converter.GetChartY(label.Price) + (label.Above ? -16 : 4);
+                    if (label.Hollow && hollowPen is not null)
+                        graphics.DrawEllipse(hollowPen, x - 3, y - 3, 6, 6);
                     graphics.DrawString(label.Text, font, labelBrush, x, y);
                 }
 
@@ -169,9 +199,16 @@ finally
             bars.Add(new Bar(bars.Count, item.TimeLeft, item.Open, item.High, item.Low, item.Close, item.Volume));
         }
 
-        CountSet selection = ElliottWaveAnalyzer.Analyze(
+        double tickSize = Symbol != null && Symbol.TickSize > 0 ? Symbol.TickSize : 0.01;
+        cache.OnBarClose(
             bars,
-            new AnalysisRequest(AtrLength, AtrMultiple, WindowBars, MaxSwingStep, Depth, AnchorDegree, Symbol != null && Symbol.TickSize > 0 ? Symbol.TickSize : 0.01));
+            new AnalysisRequest(AtrLength, AtrMultiple, WindowBars, MaxSwingStep, Depth, AnchorDegree, tickSize, LastBarForming: true),
+            SymbolName(),
+            PeriodName());
+        if (AlertOnWaveComplete)
+            Publish(cache.Pending);
+
+        CountSet selection = cache.Counts;
 
         Pattern? count = selection.Choose(Shown);
         string? empty = Shown == CountSlot.Alternate && selection.Alternate is null
@@ -179,7 +216,7 @@ finally
             : null;
         scene = SceneBuilder.Build(
             count,
-            new SceneOptions(ShowFibs, ShowChannels, ShowReasoning),
+            new SceneOptions(ShowFibs, ShowChannels, ShowReasoning, ShowInvalidation, ShowTargets),
             empty,
             selection.Notice);
     }
@@ -190,6 +227,17 @@ finally
         StrokeKind.Fibonacci => fibPen,
         StrokeKind.Channel => channelPen,
         StrokeKind.Invalidation => invalidationPen,
+        StrokeKind.Target => targetPen,
         _ => impulsePen,
     };
+
+    private void Publish(IReadOnlyList<AlertFlag> alerts)
+    {
+        foreach (AlertFlag alert in alerts)
+            Core.Instance.Alert(alert.Message, SymbolName());
+    }
+
+    private string SymbolName() => Symbol?.Name ?? "";
+
+    private string PeriodName() => HistoricalData.Aggregation.ToString();
 }
