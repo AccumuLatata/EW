@@ -54,8 +54,10 @@ public static class PatternRank
         ImpliedTrend other = Trend.Opposite(preferred);
         List<Pattern> matching = alive.Where(count => Trend.Of(count) == preferred).ToList();
         List<Pattern> opposite = alive.Where(count => Trend.Of(count) == other).ToList();
-        if (matching.Count == 0)
+        if (matching.Count == 0 && opposite.Count == 0)
             return plain;
+        if (matching.Count == 0)
+            return Directional(opposite, alive, latestSwingBar, latestSwingPrice, plain.Notice);
 
         int latest = latestSwingBar >= 0 ? latestSwingBar : alive.Max(count => count.End.BarIndex);
         List<Pattern> current = matching.Where(count => EndsOn(count, latest, latestSwingPrice)).ToList();
@@ -66,6 +68,19 @@ public static class PatternRank
                 ? Best(opposite.Where(count => EndsOn(count, latest, latestSwingPrice)).ToList(), latestEndFirst: false)
                 : Best(opposite, latestEndFirst: true);
         return new CountSet(primary, alternate, plain.Notice);
+    }
+
+    private static CountSet Directional(
+        List<Pattern> directional,
+        List<Pattern> alive,
+        int latestSwingBar,
+        double latestSwingPrice,
+        string? notice)
+    {
+        int latest = latestSwingBar >= 0 ? latestSwingBar : alive.Max(count => count.End.BarIndex);
+        List<Pattern> current = directional.Where(count => EndsOn(count, latest, latestSwingPrice)).ToList();
+        Pattern primary = current.Count > 0 ? Best(current, latestEndFirst: false) : Best(directional, latestEndFirst: true);
+        return new CountSet(primary, null, notice);
     }
 
     public static CountSet Choose(IReadOnlyList<Pattern> found, double lastPrice, int latestSwingBar, double latestSwingPrice = double.NaN)

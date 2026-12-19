@@ -36,6 +36,39 @@ public class BiasTests
     }
 
     [Fact]
+    public void Neutral_is_primary_only_when_no_direction_exists()
+    {
+        Pattern neutral = Count(PatternFamily.ContractingTriangle, WaveDirection.Bullish, 100, 0, 5);
+        Pattern down = Count(PatternFamily.Impulse, WaveDirection.Bearish, 40, 1, 4);
+        Pattern higher = Count(PatternFamily.Impulse, WaveDirection.Bullish, 10, 2);
+        CountSet on = PatternRank.Choose([neutral, down], double.NaN, 5, double.NaN, BiasMode.WithHigherTimeframe, higher);
+        Assert.Equal(ImpliedTrend.Down, Trend.Of(on.Primary));
+        Assert.Equal(PatternFamily.Impulse, on.Primary!.Family);
+    }
+
+    [Fact]
+    public void Downward_double_zigzag_implies_up()
+    {
+        Pattern sharp = Count(PatternFamily.DoubleZigzag, WaveDirection.Bearish, 70, 0);
+        Assert.Equal(ImpliedTrend.Up, Trend.Of(sharp));
+    }
+
+    [Fact]
+    public void Higher_timeframe_does_not_inherit_the_chart_pin()
+    {
+        Bar[] bars = [Bar.Point(0, 100), Bar.Point(1, 120), Bar.Point(2, 110), Bar.Point(3, 160), Bar.Point(4, 145), Bar.Point(5, 175)];
+        var request = new AnalysisRequest(3, 0.4, 50, 5, 1)
+        {
+            Bias = BiasMode.WithHigherTimeframe,
+            HigherTimeframeBars = bars,
+            PinnedOriginUtc = DateTime.UnixEpoch.AddYears(9),
+            ForcedPivotUtc = [DateTime.UnixEpoch.AddYears(8)],
+        };
+        CountSet result = ElliottWaveAnalyzer.Analyze(bars, request);
+        Assert.DoesNotContain("higher timeframe missing", result.Notice ?? "", StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Downward_zigzag_keeps_an_upward_implied_trend()
     {
         Pattern zigzag = Count(PatternFamily.Zigzag, WaveDirection.Bearish, 70, 0);

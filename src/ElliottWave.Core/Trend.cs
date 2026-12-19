@@ -21,9 +21,10 @@ public static class Trend
         if (pattern is null)
             return ImpliedTrend.Neutral;
         if (pattern.Family is PatternFamily.ContractingTriangle or PatternFamily.BarrierTriangle or PatternFamily.ExpandingTriangle
-            or PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree)
+            or PatternFamily.DoubleThree or PatternFamily.TripleThree)
             return ImpliedTrend.Neutral;
-        if (pattern.Family is PatternFamily.Zigzag or PatternFamily.RegularFlat or PatternFamily.ExpandedFlat or PatternFamily.RunningFlat)
+        if (pattern.Family is PatternFamily.Zigzag or PatternFamily.RegularFlat or PatternFamily.ExpandedFlat or PatternFamily.RunningFlat
+            or PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag)
             return pattern.Direction == WaveDirection.Bullish ? ImpliedTrend.Down : ImpliedTrend.Up;
         if (pattern.Family == PatternFamily.Impulse)
             return pattern.Direction == WaveDirection.Bullish ? ImpliedTrend.Up : ImpliedTrend.Down;

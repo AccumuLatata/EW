@@ -145,6 +145,8 @@ public static class ElliottWaveAnalyzer
             HigherTimeframeBars = null,
             WindowBars = Math.Max(closed.Count, 1),
             LastBarForming = false,
+            PinnedOriginUtc = null,
+            ForcedPivotUtc = null,
         };
         return Analyze(closed, higher).Primary;
     }
