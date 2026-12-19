@@ -6,13 +6,20 @@ namespace ElliottWave;
 /// </summary>
 public static class PhaseBuilder
 {
-    public static List<Pattern> Build(IReadOnlyList<Bar> bars, IReadOnlyList<Swing> swings, string degree, int latestBar)
+    public static List<Pattern> Build(
+        IReadOnlyList<Bar> bars,
+        IReadOnlyList<Swing> swings,
+        string degree,
+        int latestBar,
+        int depth = 1,
+        IReadOnlyList<Pattern>? nested = null)
     {
         ArgumentNullException.ThrowIfNull(bars);
         ArgumentNullException.ThrowIfNull(swings);
         var found = new List<Pattern>();
         if (swings.Count < 2)
             return found;
+        nested ??= [];
 
         int max = Math.Min(6, swings.Count);
         for (int length = 2; length <= max; length++)
@@ -31,7 +38,18 @@ public static class PhaseBuilder
 
         AddCombination(swings, degree, found);
         _ = latestBar;
-        return found;
+        if (depth < 3)
+            return found;
+
+        var nestedPhases = new List<Pattern>();
+        foreach (Pattern phase in found)
+        {
+            Pattern? attached = AttachChildren(phase, nested);
+            if (attached is not null)
+                nestedPhases.Add(attached);
+        }
+
+        return nestedPhases;
     }
 
     private static void AddImpulse(IReadOnlyList<Bar> bars, Swing[] pivots, WaveDirection direction, string degree, List<Pattern> found)
@@ -48,7 +66,7 @@ public static class PhaseBuilder
             return;
         if (pivots.Length >= 5 && !WickHolds(bars, direction, pivots[1], pivots[3], pivots[4]))
             return;
-        if (pivots.Length == 6 && ShortestIsThird(pivots))
+        if (pivots.Length == 6 && !Impulse.Inspect(direction, DevelopingEnd(pivots)).IsValid)
             return;
         if (pivots.Length >= 3 && !OriginHolds(bars, direction, pivots))
             return;
@@ -98,7 +116,23 @@ public static class PhaseBuilder
             return;
 
         PatternPhase phase = pivots.Length == 3 ? PatternPhase.WaveB : PatternPhase.WaveC;
-        found.Add(Make(PatternFamily.RegularFlat, direction, degree, pivots, phase, "Flat phase has retraced at least 90 percent."));
+        int sign = PriceMath.Sign(direction);
+        bool beyond = sign > 0
+            ? PriceMath.Less(pivots[2].Price, pivots[0].Price)
+            : PriceMath.Greater(pivots[2].Price, pivots[0].Price);
+        PatternFamily family = PatternFamily.RegularFlat;
+        if (beyond)
+            family = PatternFamily.ExpandedFlat;
+        if (pivots.Length == 4)
+        {
+            Pattern? shaped = Corrective.Monowaves(direction, pivots)
+                .FirstOrDefault(candidate => candidate.Family is PatternFamily.RegularFlat or PatternFamily.ExpandedFlat or PatternFamily.RunningFlat);
+            if (shaped is null)
+                return;
+            family = shaped.Family;
+        }
+
+        found.Add(Make(family, direction, degree, pivots, phase, "Flat phase has retraced at least 90 percent."));
     }
 
     private static void AddDiagonal(Swing[] pivots, WaveDirection direction, string degree, List<Pattern> found)
@@ -142,11 +176,16 @@ public static class PhaseBuilder
         if (family is null)
             return;
 
-        if (pivots.Length == 6 && family == PatternFamily.ContractingDiagonal)
+        if (pivots.Length >= 5 && !BoundariesHold(family.Value, pivots))
+            return;
+
+        if (pivots.Length == 6)
         {
             double wave3 = Math.Abs(pivots[3].Price - pivots[2].Price);
             double wave5 = Math.Abs(pivots[5].Price - pivots[4].Price);
-            if (wave5 > wave3 + PriceMath.Epsilon(wave3))
+            if (family == PatternFamily.ContractingDiagonal && wave5 > wave3 + PriceMath.Epsilon(wave3))
+                return;
+            if (family == PatternFamily.ExpandingDiagonal && wave5 < wave3 - PriceMath.Epsilon(wave3))
                 return;
         }
 
@@ -280,6 +319,66 @@ public static class PhaseBuilder
             found.Add(Make(sideways, direction, degree, pivots, PatternPhase.Connector, "Combination phase is waiting for the next leg."));
     }
 
+    private static Swing[] DevelopingEnd(IReadOnlyList<Swing> pivots)
+    {
+        Swing[] copy = pivots.ToArray();
+        Swing last = copy[^1];
+        copy[^1] = new Swing(last.Sequence, last.BarIndex, last.TimeUtc, last.Price, last.Kind, true);
+        return copy;
+    }
+
+    private static Pattern? AttachChildren(Pattern phase, IReadOnlyList<Pattern> nested)
+    {
+        if (phase.Pivots.Count < 3)
+            return null;
+
+        var children = new List<Pattern>();
+        for (int i = 0; i < phase.Pivots.Count - 2; i++)
+        {
+            Swing start = phase.Pivots[i];
+            Swing end = phase.Pivots[i + 1];
+            Pattern? child = nested.FirstOrDefault(candidate =>
+                candidate.Children.Count > 0
+                && candidate.Origin.BarIndex == start.BarIndex
+                && candidate.End.BarIndex == end.BarIndex
+                && Math.Abs(candidate.Origin.Price - start.Price) <= PriceMath.Epsilon(start.Price)
+                && Math.Abs(candidate.End.Price - end.Price) <= PriceMath.Epsilon(end.Price));
+            if (child is null)
+                return null;
+            children.Add(child);
+        }
+
+        return phase with { Children = children };
+    }
+
+    private static bool BoundariesHold(PatternFamily family, IReadOnlyList<Swing> pivots)
+    {
+        double apex = Apex(pivots[1], pivots[3], pivots[2], pivots[4]);
+        if (!double.IsFinite(apex))
+            return false;
+        if (family == PatternFamily.ContractingDiagonal)
+            return apex > Math.Max(pivots[3].X, pivots[4].X);
+        if (family == PatternFamily.ExpandingDiagonal)
+            return apex < Math.Min(pivots[1].X, pivots[2].X);
+        return false;
+    }
+
+    private static double Apex(Swing start1, Swing end1, Swing start2, Swing end2)
+    {
+        double dx1 = end1.X - start1.X;
+        double dx2 = end2.X - start2.X;
+        if (Math.Abs(dx1) < 1e-9 || Math.Abs(dx2) < 1e-9)
+            return double.NaN;
+
+        double slope1 = (end1.Price - start1.Price) / dx1;
+        double slope2 = (end2.Price - start2.Price) / dx2;
+        double delta = slope1 - slope2;
+        if (Math.Abs(delta) < 1e-12)
+            return double.NaN;
+
+        return (start2.Price - (slope2 * start2.X) - start1.Price + (slope1 * start1.X)) / delta;
+    }
+
     private static Pattern Make(
         PatternFamily family,
         WaveDirection direction,
@@ -288,9 +387,7 @@ public static class PhaseBuilder
         PatternPhase phase,
         string detail)
     {
-        Swing[] copy = pivots.ToArray();
-        Swing last = copy[^1];
-        copy[^1] = new Swing(last.Sequence, last.BarIndex, last.TimeUtc, last.Price, last.Kind, true);
+        Swing[] copy = DevelopingEnd(pivots);
         return new Pattern(
             family,
             direction,
@@ -358,15 +455,6 @@ public static class PhaseBuilder
 
     private static bool Exceeds(double later, double earlier, int sign) =>
         sign > 0 ? PriceMath.Greater(later, earlier) : PriceMath.Less(later, earlier);
-
-    private static bool ShortestIsThird(Swing[] pivots)
-    {
-        double wave1 = Math.Abs(pivots[1].Price - pivots[0].Price);
-        double wave3 = Math.Abs(pivots[3].Price - pivots[2].Price);
-        double wave5 = Math.Abs(pivots[5].Price - pivots[4].Price);
-        double epsilon = PriceMath.Epsilon(wave3);
-        return wave3 <= wave1 + epsilon && wave3 <= wave5 + epsilon;
-    }
 
     private static bool WickHolds(IReadOnlyList<Bar> bars, WaveDirection direction, Swing wave1, Swing wave3, Swing wave4)
     {

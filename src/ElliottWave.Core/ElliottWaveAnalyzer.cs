@@ -68,7 +68,7 @@ public static class ElliottWaveAnalyzer
         double lastAtr = atr.Length == 0 ? 0 : atr[^1];
         found = GuidelinePass.Apply(found, request.TickSize, lastAtr);
         int latestBar = bars[^1].Index;
-        List<Pattern> phases = PhaseBuilder.Build(bars, kept, anchor, latestBar);
+        List<Pattern> phases = PhaseBuilder.Build(bars, kept, anchor, latestBar, request.ClampedDepth, found);
         for (int i = 0; i < phases.Count; i++)
             phases[i] = PhaseScore.Apply(phases[i], bars);
         phases = GuidelinePass.Apply(phases, request.TickSize, lastAtr);
