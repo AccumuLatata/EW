@@ -51,9 +51,11 @@ public sealed class ElliottWaveRenderer : Renderer
     private void Draw(Graphics graphics)
     {
         graphics.Clear(Color.White);
+        string? missing = SharedCounts.Missing(symbol, period);
         SharedCount? shared = SharedCounts.Read(symbol, period);
-        Pattern? count = shared?.Counts.Choose(shared.Slot);
-        IReadOnlyList<PanelRow> next = PanelChecklist.Rows(count);
+        IReadOnlyList<PanelRow> next = missing is not null || shared is null
+            ? [new PanelRow("Empty", missing ?? "No count published.", null)]
+            : PanelChecklist.Rows(shared);
         lock (rows)
         {
             rows.Clear();

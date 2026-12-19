@@ -36,7 +36,7 @@ public static class PanelChecklist
             FibEvidence nearest = group.MinBy(fib => fib.Deviation)!;
             rows.Add(new PanelRow(
                 "Guideline",
-                string.Create(CultureInfo.InvariantCulture, $"{nearest.Name} measured {nearest.ActualRatio:0.###} ideal {nearest.ExpectedRatio:0.###}"),
+                Guideline(nearest),
                 new EvidenceSelection(StrokeKind.Fibonacci, nearest.Name, nearest.ExpectedRatio)));
         }
 
@@ -75,5 +75,38 @@ public static class PanelChecklist
         }
 
         return rows;
+    }
+
+    public static IReadOnlyList<PanelRow> Rows(SharedCount shared)
+    {
+        ArgumentNullException.ThrowIfNull(shared);
+        var rows = new List<PanelRow>
+        {
+            new("Series", shared.Symbol + " " + shared.Period, null),
+        };
+        rows.AddRange(Rows(shared.Counts.Choose(shared.Slot)));
+        return rows;
+    }
+
+    private static string Guideline(FibEvidence fib)
+    {
+        if (fib.Name == "Wave 3 volume")
+            return string.Create(CultureInfo.InvariantCulture, $"Wave 3 volume wave 1 {fib.FromPrice:0.###} wave 3 {fib.LevelPrice:0.###} wave 5 {fib.ActualRatio:0.###} {(fib.Deviation == 0 ? "pass" : "fail")}");
+        if (fib.Name == "Wave 5 momentum")
+            return string.Create(CultureInfo.InvariantCulture, $"Wave 5 momentum wave 3 slope {fib.FromPrice:0.###} wave 5 slope {fib.LevelPrice:0.###} {(fib.Deviation == 0 ? "pass" : "fail")}");
+        if (fib.Name == "Wave 5 net travel")
+            return string.Create(CultureInfo.InvariantCulture, $"Wave 5 net travel level {fib.LevelPrice:0.###} ideal {fib.ExpectedRatio:0.###} deviation {fib.Deviation:0.###}");
+        if (fib.Name == "Fib cluster")
+        {
+            double low = Math.Min(fib.FromPrice, fib.ExpectedRatio);
+            double high = Math.Max(fib.FromPrice, fib.ExpectedRatio);
+            return string.Create(CultureInfo.InvariantCulture, $"Fib cluster {low:0.###} to {high:0.###}");
+        }
+
+        if (fib.Name == "Triangle thrust")
+            return string.Create(CultureInfo.InvariantCulture, $"Triangle thrust {fib.LevelPrice:0.###}");
+        if (fib.Name is "Alternation of mode" or "Prior fourth" or "Corrective alternation" or "Throw-over" or "Triangle E")
+            return $"{fib.Name} {(fib.Deviation == 0 ? "pass" : "fail")}";
+        return string.Create(CultureInfo.InvariantCulture, $"{fib.Name} measured {fib.ActualRatio:0.###} ideal {fib.ExpectedRatio:0.###}");
     }
 }

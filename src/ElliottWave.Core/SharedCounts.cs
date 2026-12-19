@@ -43,10 +43,20 @@ public static class SharedCounts
     public static SharedCount? Read(string symbol, string period)
     {
         lock (Gate)
+            return Find(symbol, period);
+    }
+
+    public static string? Missing(string symbol, string period)
+    {
+        lock (Gate)
         {
-            if (string.IsNullOrEmpty(symbol) && string.IsNullOrEmpty(period))
-                return latestKey is null ? null : slots[latestKey];
-            return slots.TryGetValue(Key(symbol, period), out SharedCount? shared) ? shared : null;
+            if (Find(symbol, period) is not null)
+                return null;
+            if (string.IsNullOrEmpty(symbol) && string.IsNullOrEmpty(period) && slots.Count > 1)
+                return "Set the symbol and period. More than one chart is published.";
+            if (slots.Count == 0)
+                return "No count published.";
+            return "No count for this symbol and period.";
         }
     }
 
@@ -54,13 +64,18 @@ public static class SharedCounts
     {
         lock (Gate)
         {
-            string key = string.IsNullOrEmpty(symbol) && string.IsNullOrEmpty(period)
-                ? latestKey ?? ""
-                : Key(symbol, period);
-            if (!slots.TryGetValue(key, out SharedCount? existing))
+            SharedCount? existing = Find(symbol, period);
+            if (existing is null)
                 return;
-            slots[key] = existing with { Selection = selection, Version = existing.Version + 1 };
+            slots[Key(existing.Symbol, existing.Period)] = existing with { Selection = selection, Version = existing.Version + 1 };
         }
+    }
+
+    private static SharedCount? Find(string symbol, string period)
+    {
+        if (string.IsNullOrEmpty(symbol) && string.IsNullOrEmpty(period))
+            return slots.Count == 1 && latestKey is not null ? slots[latestKey] : null;
+        return slots.TryGetValue(Key(symbol, period), out SharedCount? shared) ? shared : null;
     }
 
     public static void Clear()

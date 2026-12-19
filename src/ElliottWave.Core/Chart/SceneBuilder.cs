@@ -116,8 +116,8 @@ public static class SceneBuilder
         {
             foreach (ChannelEvidence channel in count.Channels)
             {
-                lines.Add(ToChart(channel.Base, emphasis));
-                lines.Add(ToChart(channel.Parallel, emphasis));
+                lines.Add(ToChart(channel.Base, emphasis, channel.Name));
+                lines.Add(ToChart(channel.Parallel, emphasis, channel.Name));
             }
         }
 
@@ -135,8 +135,8 @@ public static class SceneBuilder
         return string.IsNullOrEmpty(text) ? notice : text + "\n" + notice;
     }
 
-    private static ChartLine ToChart(ChannelLine line, EvidenceSelection? emphasis) =>
-        new(StrokeKind.Channel, line.Time1, line.Price1, line.Time2, line.Price2, line.Name, Emphasized(emphasis, StrokeKind.Channel, line.Name, 0));
+    private static ChartLine ToChart(ChannelLine line, EvidenceSelection? emphasis, string channelName) =>
+        new(StrokeKind.Channel, line.Time1, line.Price1, line.Time2, line.Price2, line.Name, Emphasized(emphasis, StrokeKind.Channel, channelName, 0));
 
     private static bool Emphasized(EvidenceSelection? emphasis, StrokeKind kind, string name, double ratio) =>
         emphasis is not null
