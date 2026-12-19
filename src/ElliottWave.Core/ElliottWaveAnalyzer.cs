@@ -12,7 +12,13 @@ public sealed record AnalysisRequest(
     DateTime? PinnedOriginUtc = null,
     IReadOnlyList<DateTime>? ForcedPivotUtc = null,
     BiasMode Bias = BiasMode.Off,
-    IReadOnlyList<Bar>? HigherTimeframeBars = null)
+    IReadOnlyList<Bar>? HigherTimeframeBars = null,
+    AnalysisProfile Profile = AnalysisProfile.Orthodox,
+    bool StrictS1 = false,
+    bool StrictS2 = false,
+    bool StrictS3 = false,
+    bool StrictS4 = false,
+    bool StrictS5 = false)
 {
     public const int MinSwingStep = 1;
     public const int MaxSwingStepLimit = 11;
@@ -88,6 +94,7 @@ public static class ElliottWaveAnalyzer
             ? bars[0].Index
             : bars[bars.Count - request.WindowBars].Index;
         found.RemoveAll(pattern => pattern.End.BarIndex < windowStart);
+        found = StrictProfile.Apply(found, request);
         if (request.PinnedOriginUtc is DateTime pinned)
             found.RemoveAll(pattern => pattern.Origin.TimeUtc != pinned);
 

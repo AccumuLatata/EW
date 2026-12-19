@@ -23,10 +23,16 @@ public static class AnalysisSignature
         string pinnedOriginUtc = "",
         string forcedPivotsUtc = "",
         BiasMode bias = BiasMode.Off,
-        int higherMultiple = 15) =>
+        int higherMultiple = 15,
+        AnalysisProfile profile = AnalysisProfile.Orthodox,
+        bool strictS1 = false,
+        bool strictS2 = false,
+        bool strictS3 = false,
+        bool strictS4 = false,
+        bool strictS5 = false) =>
         string.Create(
             System.Globalization.CultureInfo.InvariantCulture,
-            $"{atrLength}|{atrMultiple}|{windowBars}|{maxSwingStep}|{anchorDegree}|{depth}|{preset}|{windowMode}|{sessionStart}|{sessionEnd}|{sessionTimeZone}|{tickSize}|{barCount}|{pinnedOriginUtc}|{forcedPivotsUtc}|{bias}|{higherMultiple}");
+            $"{atrLength}|{atrMultiple}|{windowBars}|{maxSwingStep}|{anchorDegree}|{depth}|{preset}|{windowMode}|{sessionStart}|{sessionEnd}|{sessionTimeZone}|{tickSize}|{barCount}|{pinnedOriginUtc}|{forcedPivotsUtc}|{bias}|{higherMultiple}|{profile}|{strictS1}|{strictS2}|{strictS3}|{strictS4}|{strictS5}");
 
     public static bool Changed(string previous, string next) => !string.Equals(previous, next, StringComparison.Ordinal);
 }

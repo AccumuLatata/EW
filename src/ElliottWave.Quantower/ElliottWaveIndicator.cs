@@ -146,6 +146,28 @@ public sealed class ElliottWaveIndicator : Indicator
     [InputParameter("Higher multiple", 141, 2, 100, 1, 0)]
     public int HigherMultiple { get; set; } = 15;
 
+    [InputParameter("Profile", 150, variants: new object[]
+    {
+        "Orthodox", AnalysisProfile.Orthodox,
+        "Strict", AnalysisProfile.Strict,
+    })]
+    public AnalysisProfile Profile { get; set; } = AnalysisProfile.Orthodox;
+
+    [InputParameter("Strict S-1", 151)]
+    public bool StrictS1 { get; set; }
+
+    [InputParameter("Strict S-2", 152)]
+    public bool StrictS2 { get; set; }
+
+    [InputParameter("Strict S-3", 153)]
+    public bool StrictS3 { get; set; }
+
+    [InputParameter("Strict S-4", 154)]
+    public bool StrictS4 { get; set; }
+
+    [InputParameter("Strict S-5", 155)]
+    public bool StrictS5 { get; set; }
+
     private bool mouseHooked;
 
     public ElliottWaveIndicator()
@@ -232,7 +254,13 @@ public sealed class ElliottWaveIndicator : Indicator
             PinnedOriginUtc,
             ForcedPivotsUtc,
             Bias,
-            HigherMultiple);
+            HigherMultiple,
+            Profile,
+            StrictS1,
+            StrictS2,
+            StrictS3,
+            StrictS4,
+            StrictS5);
         EvidenceSelection? emphasis = SharedCounts.Read(SymbolName(), PeriodName())?.Selection;
         string display = $"{Shown}|{ShowFibs}|{ShowChannels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}";
         bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis);
@@ -375,7 +403,13 @@ public sealed class ElliottWaveIndicator : Indicator
                 ParseTime(PinnedOriginUtc),
                 ParseTimes(ForcedPivotsUtc),
                 Bias,
-                HigherBars()),
+                HigherBars(),
+                Profile,
+                StrictS1,
+                StrictS2,
+                StrictS3,
+                StrictS4,
+                StrictS5),
             SymbolName(),
             PeriodName());
         if (!string.IsNullOrEmpty(sessionNotice))
