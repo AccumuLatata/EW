@@ -9,5 +9,5 @@ namespace ElliottWave.Quantower;
 internal static class QuantowerBuild
 {
     internal const string CompileHint =
-        "dotnet build src/ElliottWave.Quantower -p:QuantowerBin=\"C:\\Quantower\\TradingPlatform\\v1.xxx\\bin\"";
+        "dotnet build src/ElliottWave.Quantower -p:QuantowerBin=\"C:\\Quantower\\TradingPlatform\\v1.147.14\\bin\"";
 }
