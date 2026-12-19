@@ -16,7 +16,8 @@ public readonly record struct Swing(
     DateTime TimeUtc,
     double Price,
     SwingKind Kind,
-    bool IsDeveloping)
+    bool IsDeveloping,
+    bool Forced = false)
 {
     public double X => BarIndex;
 }

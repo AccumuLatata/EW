@@ -1,7 +1,10 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Globalization;
 using ElliottWave;
 using TradingPlatform.BusinessLayer;
+using TradingPlatform.BusinessLayer.Chart;
+using TradingPlatform.BusinessLayer.Native;
 
 namespace ElliottWave.Quantower;
 
@@ -116,6 +119,24 @@ public sealed class ElliottWaveIndicator : Indicator
     [InputParameter("Alert on wave complete", 120)]
     public bool AlertOnWaveComplete { get; set; }
 
+    [InputParameter("Pinned origin UTC", 130)]
+    public string PinnedOriginUtc { get; set; } = "";
+
+    [InputParameter("Forced pivots UTC", 131)]
+    public string ForcedPivotsUtc { get; set; } = "";
+
+    [InputParameter("Pointer", 132, variants: new object[]
+    {
+        "Off", PointerMode.Off,
+        "Pin origin", PointerMode.PinOrigin,
+        "Unpin", PointerMode.Unpin,
+        "Force pivot", PointerMode.ForcePivot,
+        "Clear forced pivots", PointerMode.ClearForced,
+    })]
+    public PointerMode Pointer { get; set; } = PointerMode.Off;
+
+    private bool mouseHooked;
+
     public ElliottWaveIndicator()
     {
         Name = "Elliott Wave";
@@ -145,6 +166,19 @@ public sealed class ElliottWaveIndicator : Indicator
         degreeBrushes["Cycle"] = new SolidBrush(Color.Firebrick);
         degreeBrushes["Supercycle"] = new SolidBrush(Color.Brown);
         degreeBrushes["Grand Supercycle"] = new SolidBrush(Color.Maroon);
+        if (!mouseHooked && CurrentChart != null)
+        {
+            CurrentChart.MouseDown += OnChartMouseDown;
+            mouseHooked = true;
+        }
+    }
+
+    public override void Dispose()
+    {
+        if (mouseHooked && CurrentChart != null)
+            CurrentChart.MouseDown -= OnChartMouseDown;
+        mouseHooked = false;
+        base.Dispose();
     }
 
     protected override void OnUpdate(UpdateArgs args)
@@ -168,6 +202,7 @@ public sealed class ElliottWaveIndicator : Indicator
     public override void OnPaintChart(PaintChartEventArgs args)
     {
         ApplyPreset();
+        ApplyPointer();
         double tick = Symbol != null && Symbol.TickSize > 0 ? Symbol.TickSize : 0.01;
         string analysis = AnalysisSignature.Build(
             AtrLength,
@@ -182,7 +217,9 @@ public sealed class ElliottWaveIndicator : Indicator
             SessionEnd,
             SessionTimeZone,
             tick,
-            HistoricalData.Count);
+            HistoricalData.Count,
+            PinnedOriginUtc,
+            ForcedPivotsUtc);
         EvidenceSelection? emphasis = SharedCounts.Read(SymbolName(), PeriodName())?.Selection;
         string display = $"{Shown}|{ShowFibs}|{ShowChannels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}";
         bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis);
@@ -313,7 +350,17 @@ public sealed class ElliottWaveIndicator : Indicator
         bool forming = SessionWindow.LastBarIsForming(bars, selected);
         cache.OnBarClose(
             selected,
-            new AnalysisRequest(AtrLength, AtrMultiple, window, MaxSwingStep, Depth, AnchorDegree, tickSize, forming),
+            new AnalysisRequest(
+                AtrLength,
+                AtrMultiple,
+                window,
+                MaxSwingStep,
+                Depth,
+                AnchorDegree,
+                tickSize,
+                forming,
+                ParseTime(PinnedOriginUtc),
+                ParseTimes(ForcedPivotsUtc)),
             SymbolName(),
             PeriodName());
         if (!string.IsNullOrEmpty(sessionNotice))
@@ -345,4 +392,83 @@ public sealed class ElliottWaveIndicator : Indicator
     private string SymbolName() => Symbol?.Name ?? "";
 
     private string PeriodName() => HistoricalData.Aggregation.ToString();
+
+    private void ApplyPointer()
+    {
+        if (Pointer == PointerMode.ClearForced)
+        {
+            ForcedPivotsUtc = "";
+            Pointer = PointerMode.Off;
+        }
+        else if (Pointer == PointerMode.Unpin)
+        {
+            PinnedOriginUtc = "";
+            Pointer = PointerMode.Off;
+        }
+    }
+
+    private void OnChartMouseDown(object sender, ChartMouseNativeEventArgs args)
+    {
+        if (Pointer is not (PointerMode.PinOrigin or PointerMode.ForcePivot))
+            return;
+        if (args.Button != NativeMouseButtons.Left || CurrentChart?.MainWindow is null)
+            return;
+        if (!CurrentChart.MainWindow.ClientRectangle.Contains(args.Location))
+            return;
+
+        DateTime time = CurrentChart.MainWindow.CoordinatesConverter.GetTime(args.Location.X);
+        DateTime barTime = NearestBarTime(time);
+        string text = barTime.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
+        if (Pointer == PointerMode.PinOrigin)
+            PinnedOriginUtc = text;
+        else
+            ForcedPivotsUtc = string.IsNullOrEmpty(ForcedPivotsUtc) ? text : ForcedPivotsUtc + "|" + text;
+        Pointer = PointerMode.Off;
+        args.Handled = true;
+    }
+
+    private DateTime NearestBarTime(DateTime time)
+    {
+        DateTime nearest = time;
+        long best = long.MaxValue;
+        for (int i = 0; i < HistoricalData.Count; i++)
+        {
+            if (HistoricalData[i, SeekOriginHistory.Begin] is not HistoryItemBar item)
+                continue;
+            long gap = Math.Abs(item.TimeLeft.Ticks - time.Ticks);
+            if (gap < best)
+            {
+                best = gap;
+                nearest = item.TimeLeft;
+            }
+        }
+
+        return nearest;
+    }
+
+    private static DateTime? ParseTime(string text) =>
+        DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime time)
+            ? DateTime.SpecifyKind(time, DateTimeKind.Utc)
+            : null;
+
+    private static List<DateTime> ParseTimes(string text)
+    {
+        var times = new List<DateTime>();
+        foreach (string part in text.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (ParseTime(part) is DateTime time)
+                times.Add(time);
+        }
+
+        return times;
+    }
+}
+
+public enum PointerMode
+{
+    Off,
+    PinOrigin,
+    Unpin,
+    ForcePivot,
+    ClearForced,
 }
