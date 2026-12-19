@@ -67,17 +67,17 @@ public sealed class ElliottWaveIndicator : Indicator
 
     [InputParameter("Anchor degree", 90, variants: new object[]
     {
-        "Submicro",
-        "Micro",
-        "Subminuette",
-        "Minuette",
-        "Minute",
-        "Minor",
-        "Intermediate",
-        "Primary",
-        "Cycle",
-        "Supercycle",
-        "Grand Supercycle",
+        "Submicro", "Submicro",
+        "Micro", "Micro",
+        "Subminuette", "Subminuette",
+        "Minuette", "Minuette",
+        "Minute", "Minute",
+        "Minor", "Minor",
+        "Intermediate", "Intermediate",
+        "Primary", "Primary",
+        "Cycle", "Cycle",
+        "Supercycle", "Supercycle",
+        "Grand Supercycle", "Grand Supercycle",
     })]
     public string AnchorDegree { get; set; } = "Minute";
 
@@ -175,7 +175,9 @@ public sealed class ElliottWaveIndicator : Indicator
         Name = "Elliott Wave";
         Description = "Orthodox impulse count with a primary and an alternate. Fibs and channels are the guideline evidence.";
         SeparateWindow = false;
-        AddLineSeries("Elliott", Color.Transparent, 1, LineStyle.Solid);
+        ShortName = "Elliott Wave";
+        LineSeries series = AddLineSeries("Elliott", Color.Transparent, 1, LineStyle.Solid);
+        series.Visible = false;
     }
 
     protected override void OnInit()
@@ -233,6 +235,18 @@ public sealed class ElliottWaveIndicator : Indicator
     }
 
     public override void OnPaintChart(PaintChartEventArgs args)
+    {
+        try
+        {
+            PaintCount(args);
+        }
+        catch (Exception ex)
+        {
+            DrawStatus(args, "Elliott Wave: " + ex.Message);
+        }
+    }
+
+    private void PaintCount(PaintChartEventArgs args)
     {
         ApplyPreset();
         ApplyPointer();
@@ -320,10 +334,13 @@ public sealed class ElliottWaveIndicator : Indicator
                     graphics.DrawString(label.Text, font, brush, x, y);
                 }
 
-                if (!string.IsNullOrEmpty(scene.Reasoning))
+                string? status = scene.Reasoning;
+                if (string.IsNullOrEmpty(status) && scene.Lines.Count == 0 && scene.Labels.Count == 0)
+                    status = EmptyStatus();
+                if (!string.IsNullOrEmpty(status))
                 {
                     graphics.DrawString(
-                        scene.Reasoning,
+                        status,
                         font,
                         labelBrush,
                         window.ClientRectangle.Left + 8,
@@ -335,6 +352,28 @@ public sealed class ElliottWaveIndicator : Indicator
         {
             graphics.SetClip(previousClip);
         }
+    }
+
+    private string EmptyStatus()
+    {
+        if (Shown == CountSlot.Alternate && cache.Counts.Alternate is null)
+            return NoAlternate;
+        if (cache.Counts.Primary is null)
+            return "No valid count in this window.";
+        return "The count is hidden by Visible degrees.";
+    }
+
+    private void DrawStatus(PaintChartEventArgs args, string text)
+    {
+        if (args.Graphics is null || string.IsNullOrEmpty(text))
+            return;
+
+        Font statusFont = font ?? new Font("Segoe UI", 9f, FontStyle.Regular, GraphicsUnit.Pixel);
+        Brush statusBrush = labelBrush ?? Brushes.DeepSkyBlue;
+        Rectangle area = CurrentChart?.MainWindow?.ClientRectangle ?? args.Rectangle;
+        args.Graphics.DrawString(text, statusFont, statusBrush, area.Left + 8, area.Top + 8);
+        if (font is null)
+            statusFont.Dispose();
     }
 
     private void ApplyPreset()

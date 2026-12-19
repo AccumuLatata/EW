@@ -49,4 +49,4 @@ dotnet build src\ElliottWave.Quantower.Panel\ElliottWave.Quantower.Panel.csproj 
 
 Window mode is Chart, Last N bars, or Regular session. Chart is capped at 5,000 bars. Preset is Intraday, Swing, All, or Custom. Profile Orthodox ignores the Strict switches. Profile Strict drops a count that fails a switch that is on.
 
-On the chart, switch **Count** between Primary and Alternate. **Show fibs**, **Show channels**, and **Show reasoning** draw the guideline evidence for the selected count. Counts update when a bar closes. A tick can fire the invalidation alert without a new scan.
+On the chart, switch **Count** between Primary and Alternate. **Show fibs**, **Show channels**, and **Show reasoning** draw the guideline evidence for the selected count. Counts update when a bar closes. A tick can fire the invalidation alert without a new scan. When the window has no count, the chart says so. Depth 3 needs nested waves. Set **Depth** to 1 to count the swings themselves.
