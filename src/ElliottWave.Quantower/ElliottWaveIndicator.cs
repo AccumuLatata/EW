@@ -14,9 +14,11 @@ public sealed class ElliottWaveIndicator : Indicator
     private const string NoAlternate = "No diverse alternate in this window.";
 
     private readonly AnalysisCache cache = new();
+    private readonly Dictionary<string, Brush> degreeBrushes = [];
     private ChartScene? scene;
-    private bool dirty = true;
-    private string builtSignature = "";
+    private string analysisSignature = "";
+    private string displaySignature = "";
+    private ChartPreset appliedPreset = ChartPreset.Intraday;
     private Font? font;
     private Pen? impulsePen;
     private Pen? fibPen;
@@ -79,6 +81,35 @@ public sealed class ElliottWaveIndicator : Indicator
     [InputParameter("Depth", 100, 1, 4, 1, 0)]
     public int Depth { get; set; } = 3;
 
+    [InputParameter("Preset", 105, variants: new object[]
+    {
+        "Intraday", ChartPreset.Intraday,
+        "Swing", ChartPreset.Swing,
+        "All", ChartPreset.All,
+        "Custom", ChartPreset.Custom,
+    })]
+    public ChartPreset Preset { get; set; } = ChartPreset.Intraday;
+
+    [InputParameter("Window mode", 106, variants: new object[]
+    {
+        "Chart", WindowMode.Chart,
+        "Last N bars", WindowMode.LastNBars,
+        "Regular session", WindowMode.RegularSession,
+    })]
+    public WindowMode WindowMode { get; set; } = WindowMode.LastNBars;
+
+    [InputParameter("Session start", 107)]
+    public string SessionStart { get; set; } = "09:30";
+
+    [InputParameter("Session end", 108)]
+    public string SessionEnd { get; set; } = "16:00";
+
+    [InputParameter("Session time zone", 109)]
+    public string SessionTimeZone { get; set; } = "America/New_York";
+
+    [InputParameter("Visible degrees", 115)]
+    public string VisibleDegrees { get; set; } = ChartPresets.IntradayVisible;
+
     [InputParameter("Alert on invalidation", 110)]
     public bool AlertOnInvalidation { get; set; }
 
@@ -95,7 +126,6 @@ public sealed class ElliottWaveIndicator : Indicator
 
     protected override void OnInit()
     {
-        dirty = true;
         font = new Font("Segoe UI", 9f, FontStyle.Regular, GraphicsUnit.Pixel);
         impulsePen = new Pen(Color.DeepSkyBlue, 2f);
         fibPen = new Pen(Color.FromArgb(170, Color.Goldenrod), 1f);
@@ -104,6 +134,17 @@ public sealed class ElliottWaveIndicator : Indicator
         targetPen = new Pen(Color.FromArgb(200, Color.SeaGreen), 1f) { DashStyle = DashStyle.Dash };
         hollowPen = new Pen(Color.DeepSkyBlue, 1.5f);
         labelBrush = new SolidBrush(Color.DeepSkyBlue);
+        degreeBrushes["Submicro"] = new SolidBrush(Color.DarkGray);
+        degreeBrushes["Micro"] = new SolidBrush(Color.Gray);
+        degreeBrushes["Subminuette"] = new SolidBrush(Color.CadetBlue);
+        degreeBrushes["Minuette"] = new SolidBrush(Color.DeepSkyBlue);
+        degreeBrushes["Minute"] = new SolidBrush(Color.DodgerBlue);
+        degreeBrushes["Minor"] = new SolidBrush(Color.MediumPurple);
+        degreeBrushes["Intermediate"] = new SolidBrush(Color.DarkOrange);
+        degreeBrushes["Primary"] = new SolidBrush(Color.OrangeRed);
+        degreeBrushes["Cycle"] = new SolidBrush(Color.Firebrick);
+        degreeBrushes["Supercycle"] = new SolidBrush(Color.Brown);
+        degreeBrushes["Grand Supercycle"] = new SolidBrush(Color.Maroon);
     }
 
     protected override void OnUpdate(UpdateArgs args)
@@ -121,19 +162,39 @@ public sealed class ElliottWaveIndicator : Indicator
             return;
         }
 
-        dirty = true;
         SetValue(double.NaN);
     }
 
     public override void OnPaintChart(PaintChartEventArgs args)
     {
+        ApplyPreset();
         double tick = Symbol != null && Symbol.TickSize > 0 ? Symbol.TickSize : 0.01;
-        string signature = $"{Shown}|{ShowFibs}|{ShowChannels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{AtrLength}|{AtrMultiple}|{WindowBars}|{MaxSwingStep}|{AnchorDegree}|{Depth}|{tick}|{HistoricalData.Count}";
-        if (dirty || signature != builtSignature)
+        string analysis = AnalysisSignature.Build(
+            AtrLength,
+            AtrMultiple,
+            WindowBars,
+            MaxSwingStep,
+            AnchorDegree,
+            Depth,
+            Preset,
+            WindowMode,
+            SessionStart,
+            SessionEnd,
+            SessionTimeZone,
+            tick,
+            HistoricalData.Count);
+        string display = $"{Shown}|{ShowFibs}|{ShowChannels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{VisibleDegrees}|{PriceFormat()}";
+        bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis);
+        if (analyzed)
         {
             Rebuild();
-            dirty = false;
-            builtSignature = signature;
+            analysisSignature = analysis;
+        }
+
+        if (scene is null || analyzed || display != displaySignature)
+        {
+            scene = cache.Scene(Shown, DisplayOptions(), NoAlternate);
+            displaySignature = display;
         }
 
         if (scene is null || CurrentChart?.MainWindow is null)
@@ -168,7 +229,10 @@ public sealed class ElliottWaveIndicator : Indicator
                     float y = (float)converter.GetChartY(label.Price) + (label.Above ? -16 : 4);
                     if (label.Hollow && hollowPen is not null)
                         graphics.DrawEllipse(hollowPen, x - 3, y - 3, 6, 6);
-                    graphics.DrawString(label.Text, font, labelBrush, x, y);
+                    Brush brush = degreeBrushes.TryGetValue(label.Degree, out Brush? degreeBrush) && degreeBrush is not null
+                        ? degreeBrush
+                        : labelBrush;
+                    graphics.DrawString(label.Text, font, brush, x, y);
                 }
 
                 if (!string.IsNullOrEmpty(scene.Reasoning))
@@ -182,10 +246,45 @@ public sealed class ElliottWaveIndicator : Indicator
                 }
             }
         }
-finally
-            {
-                graphics.SetClip(previousClip);
-            }
+        finally
+        {
+            graphics.SetClip(previousClip);
+        }
+    }
+
+    private void ApplyPreset()
+    {
+        if (Preset != appliedPreset && Preset != ChartPreset.Custom)
+        {
+            AnchorDegree = ChartPresets.Anchor(Preset);
+            Depth = ChartPresets.Depth(Preset);
+            VisibleDegrees = ChartPresets.Visible(Preset);
+        }
+        else
+        {
+            Preset = ChartPresets.Resolve(Preset, AnchorDegree, Depth);
+        }
+
+        appliedPreset = Preset;
+    }
+
+    private SceneOptions DisplayOptions() =>
+        new(ShowFibs, ShowChannels, ShowReasoning, ShowInvalidation, ShowTargets, ChartPresets.Parse(VisibleDegrees), PriceFormat());
+
+    private string PriceFormat()
+    {
+        double tick = Symbol != null && Symbol.TickSize > 0 ? Symbol.TickSize : 0.01;
+        int decimals = 0;
+        double probe = tick;
+        while (probe < 1 && decimals < 8)
+        {
+            probe *= 10;
+            decimals++;
+            if (Math.Abs(probe - Math.Round(probe)) < 1e-8)
+                break;
+        }
+
+        return decimals == 0 ? "0" : "0." + new string('0', decimals);
     }
 
     private void Rebuild()
@@ -199,26 +298,25 @@ finally
             bars.Add(new Bar(bars.Count, item.TimeLeft, item.Open, item.High, item.Low, item.Close, item.Volume));
         }
 
+        TimeOnly start = TimeOnly.TryParse(SessionStart, out TimeOnly parsedStart) ? parsedStart : new TimeOnly(9, 30);
+        TimeOnly end = TimeOnly.TryParse(SessionEnd, out TimeOnly parsedEnd) ? parsedEnd : new TimeOnly(16, 0);
+        IReadOnlyList<Bar> selected = SessionWindow.Select(bars, WindowMode, start, end, SessionTimeZone, out string? sessionNotice);
+        int window = WindowMode == WindowMode.Chart ? SessionWindow.ChartCap : WindowBars;
         double tickSize = Symbol != null && Symbol.TickSize > 0 ? Symbol.TickSize : 0.01;
+        bool forming = SessionWindow.LastBarIsForming(bars, selected);
         cache.OnBarClose(
-            bars,
-            new AnalysisRequest(AtrLength, AtrMultiple, WindowBars, MaxSwingStep, Depth, AnchorDegree, tickSize, LastBarForming: true),
+            selected,
+            new AnalysisRequest(AtrLength, AtrMultiple, window, MaxSwingStep, Depth, AnchorDegree, tickSize, forming),
             SymbolName(),
             PeriodName());
+        if (!string.IsNullOrEmpty(sessionNotice))
+        {
+            string combined = string.IsNullOrEmpty(cache.Counts.Notice) ? sessionNotice : cache.Counts.Notice + "\n" + sessionNotice;
+            cache.ReplaceNotice(combined);
+        }
+
         if (AlertOnWaveComplete)
             Publish(cache.Pending);
-
-        CountSet selection = cache.Counts;
-
-        Pattern? count = selection.Choose(Shown);
-        string? empty = Shown == CountSlot.Alternate && selection.Alternate is null
-            ? NoAlternate
-            : null;
-        scene = SceneBuilder.Build(
-            count,
-            new SceneOptions(ShowFibs, ShowChannels, ShowReasoning, ShowInvalidation, ShowTargets),
-            empty,
-            selection.Notice);
     }
 
     private Pen? PenFor(StrokeKind kind) => kind switch
