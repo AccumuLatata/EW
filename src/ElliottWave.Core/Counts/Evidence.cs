@@ -33,13 +33,16 @@ public sealed record ChannelLine(
 
 public sealed record ChannelEvidence(string Name, ChannelLine Base, ChannelLine Parallel, double Deviation);
 
+public sealed record EvidenceSelection(StrokeKind Kind, string Name, double ExpectedRatio);
+
 public sealed record ChartLine(
     StrokeKind Kind,
     DateTime Time1,
     double Price1,
     DateTime Time2,
     double Price2,
-    string Label);
+    string Label,
+    bool Emphasized = false);
 
 public sealed record ChartLabel(DateTime Time, double Price, string Text, bool Above, bool Hollow = false, string Degree = "");
 
