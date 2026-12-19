@@ -141,8 +141,10 @@ public static class SceneBuilder
             lines.Add(Zone(count, low, high, "Fib cluster"));
         }
 
+        bool triangleOpen = PatternPositions.IsTriangle(count)
+            && (count.Status == PivotStatus.Developing || count.End.IsDeveloping || count.Phase != PatternPhase.Complete);
         FibEvidence[] thrust = count.Fibs.Where(fib => fib.Name == "Triangle thrust").ToArray();
-        if (thrust.Length >= 2)
+        if (!triangleOpen && thrust.Length >= 2)
         {
             double low = thrust.Min(fib => fib.LevelPrice);
             double high = thrust.Max(fib => fib.LevelPrice);
@@ -161,7 +163,7 @@ public static class SceneBuilder
     private static int ExpectedSign(Pattern count)
     {
         int sign = count.Direction == WaveDirection.Bullish ? 1 : -1;
-        if (count.Phase is PatternPhase.Wave2 or PatternPhase.Wave4 or PatternPhase.WaveB or PatternPhase.WaveD)
+        if (count.Phase is PatternPhase.Wave2 or PatternPhase.Wave4 or PatternPhase.WaveB or PatternPhase.WaveD or PatternPhase.Connector)
             return -sign;
         if (count.Phase != PatternPhase.Complete)
             return sign;

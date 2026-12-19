@@ -181,11 +181,8 @@ public static class PhaseBuilder
 
         if (pivots.Length == 6)
         {
-            double wave3 = Math.Abs(pivots[3].Price - pivots[2].Price);
-            double wave5 = Math.Abs(pivots[5].Price - pivots[4].Price);
-            if (family == PatternFamily.ContractingDiagonal && wave5 > wave3 + PriceMath.Epsilon(wave3))
-                return;
-            if (family == PatternFamily.ExpandingDiagonal && wave5 < wave3 - PriceMath.Epsilon(wave3))
+            Pattern? classified = Diagonal.Classify(direction, DevelopingEnd(pivots));
+            if (classified is null || classified.Family != family)
                 return;
         }
 

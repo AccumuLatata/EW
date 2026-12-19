@@ -360,6 +360,81 @@ public class LiveHypothesisTests
         Assert.Equal("(2)", scene.Labels.Single(label => label.Hollow).Text);
     }
 
+    [Fact]
+    public void Developing_diagonal_and_triangle_keep_the_hard_rules()
+    {
+        Swing[] percent =
+        [
+            SwingAt(0, 0, 10, SwingKind.Low),
+            SwingAt(1, 1, 20, SwingKind.High),
+            SwingAt(2, 2, 18, SwingKind.Low),
+            SwingAt(3, 3, 30, SwingKind.High),
+            SwingAt(4, 4, 19, SwingKind.Low),
+            SwingAt(5, 5, 34, SwingKind.High, developing: true),
+        ];
+        Bar[] percentBars = percent.Select(pivot => Bar.Point(pivot.BarIndex, pivot.Price)).ToArray();
+        Assert.Null(Diagonal.Classify(WaveDirection.Bullish, percent));
+        Assert.DoesNotContain(
+            PhaseBuilder.Build(percentBars, percent, "Minute", 5),
+            phase => phase.Family == PatternFamily.ExpandingDiagonal && phase.Pivots.Count == 6);
+
+        Swing[] tie =
+        [
+            SwingAt(0, 0, 100, SwingKind.Low),
+            SwingAt(1, 1, 130, SwingKind.High),
+            SwingAt(2, 2, 115, SwingKind.Low),
+            SwingAt(3, 3, 135, SwingKind.High),
+            SwingAt(4, 4, 122, SwingKind.Low),
+            SwingAt(5, 5, 142, SwingKind.High, developing: true),
+        ];
+        Bar[] tieBars = tie.Select(pivot => Bar.Point(pivot.BarIndex, pivot.Price)).ToArray();
+        Assert.DoesNotContain(
+            PhaseBuilder.Build(tieBars, tie, "Minute", 5),
+            phase => phase.Family == PatternFamily.ContractingDiagonal && phase.Pivots.Count == 6);
+
+        Pattern connector = Bare(
+            PatternFamily.DoubleZigzag,
+            WaveDirection.Bullish,
+            PatternPhase.Connector,
+            PivotStatus.Developing,
+            [100, 140, 120, 160, 140],
+            developingEnd: true);
+        DateTime end = connector.End.TimeUtc;
+        connector = connector with
+        {
+            Fibs =
+            [
+                new FibEvidence("Fib cluster", end, end, 178, 180, 182, 180, 1),
+                new FibEvidence("Fib cluster", end, end, 118, 120, 122, 120, 1),
+            ],
+        };
+        ChartScene connectorScene = SceneBuilder.Build(connector, new SceneOptions(false, false, false, ShowTargets: true));
+        ChartLine connectorZone = Assert.Single(connectorScene.Lines, line => line.Kind == StrokeKind.Target);
+        Assert.Equal(120, (connectorZone.Price1 + connectorZone.Price2) / 2, 6);
+
+        Pattern triangle = Bare(
+            PatternFamily.ContractingTriangle,
+            WaveDirection.Bullish,
+            PatternPhase.Complete,
+            PivotStatus.Developing,
+            [100, 140, 110, 130, 115, 125],
+            developingEnd: true);
+        DateTime triangleEnd = triangle.End.TimeUtc;
+        triangle = triangle with
+        {
+            Fibs =
+            [
+                new FibEvidence("Triangle thrust", triangleEnd, triangleEnd, 125, 150, 40, 155, 5),
+                new FibEvidence("Triangle thrust", triangleEnd, triangleEnd, 125, 160, 40, 155, 5),
+            ],
+        };
+        ChartScene openTriangle = SceneBuilder.Build(triangle, new SceneOptions(false, false, false, ShowTargets: true));
+        Assert.DoesNotContain(openTriangle.Lines, line => line.Kind == StrokeKind.Target);
+    }
+
+    private static Swing SwingAt(int sequence, int bar, double price, SwingKind kind, bool developing = false) =>
+        new(sequence, bar, DateTime.UnixEpoch.AddMinutes(bar), price, kind, developing);
+
     private static Pattern Bare(
         PatternFamily family,
         WaveDirection direction,
