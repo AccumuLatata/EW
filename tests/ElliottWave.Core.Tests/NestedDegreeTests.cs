@@ -424,6 +424,12 @@ public class NestedDegreeTests
         Assert.Equal(Degree.Minute, shallow.Degree);
 
         Assert.DoesNotContain(Search([100, 120, 110, 160, 145, 175], 2), pattern => pattern.Family == PatternFamily.Impulse);
+
+        CountSet deeper = ElliottWaveAnalyzer.Analyze(
+            NestedImpulsePrices.Select((price, index) => Bar.Point(index, price)).ToArray(),
+            new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute));
+        Assert.NotNull(deeper.Primary);
+        Assert.NotEmpty(deeper.Primary.Children);
     }
 
     [Fact]
