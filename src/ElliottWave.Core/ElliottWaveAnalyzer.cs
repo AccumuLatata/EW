@@ -58,6 +58,7 @@ public static class ElliottWaveAnalyzer
         found.AddRange(TriangleScanner.Find(kept, request.ClampedSwingStep, found));
         found.AddRange(DiagonalScanner.Find(kept, request.ClampedSwingStep));
         string anchor = Degree.Normalize(request.AnchorDegree);
+        List<Pattern> scanned = found;
         found = NestedSearch.Complete(
             bars,
             kept,
@@ -68,7 +69,9 @@ public static class ElliottWaveAnalyzer
         double lastAtr = atr.Length == 0 ? 0 : atr[^1];
         found = GuidelinePass.Apply(found, request.TickSize, lastAtr);
         int latestBar = bars[^1].Index;
-        List<Pattern> phases = PhaseBuilder.Build(bars, kept, anchor, latestBar, request.ClampedDepth, found);
+        List<Pattern> childPool = Flatten(found);
+        childPool.AddRange(scanned);
+        List<Pattern> phases = PhaseBuilder.Build(bars, kept, anchor, latestBar, request.ClampedDepth, childPool);
         for (int i = 0; i < phases.Count; i++)
             phases[i] = PhaseScore.Apply(phases[i], bars);
         phases = GuidelinePass.Apply(phases, request.TickSize, lastAtr);
@@ -87,6 +90,21 @@ public static class ElliottWaveAnalyzer
         if (capped)
             chosen = chosen with { Notice = NestedSearch.SwingCapNotice };
         return new AnalysisRun(chosen, swings);
+    }
+
+    private static List<Pattern> Flatten(IReadOnlyList<Pattern> patterns)
+    {
+        var all = new List<Pattern>();
+        foreach (Pattern pattern in patterns)
+            Walk(pattern, all);
+        return all;
+    }
+
+    private static void Walk(Pattern pattern, List<Pattern> all)
+    {
+        all.Add(pattern);
+        foreach (Pattern child in pattern.Children)
+            Walk(child, all);
     }
 
     public static IReadOnlyList<Swing> RetainRecent(IReadOnlyList<Swing> swings)

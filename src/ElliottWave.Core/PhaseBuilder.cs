@@ -236,6 +236,9 @@ public static class PhaseBuilder
     private static bool Passes(WaveDirection direction, double price, double limit) =>
         direction == WaveDirection.Bullish ? PriceMath.Greater(price, limit) : PriceMath.Less(price, limit);
 
+    private static bool PassesOrigin(WaveDirection direction, double price, double origin) =>
+        direction == WaveDirection.Bullish ? PriceMath.Less(price, origin) : PriceMath.Greater(price, origin);
+
     private static bool DiagonalOverlap(WaveDirection direction, Swing origin, Swing wave1, Swing wave4)
     {
         bool inside = direction == WaveDirection.Bullish
@@ -303,6 +306,10 @@ public static class PhaseBuilder
         int sign = PriceMath.Sign(direction);
         if ((pivots[connector].Price - pivots[connector - 1].Price) * sign >= 0)
             return;
+        if (components.Any(component => component.Family == PatternFamily.Zigzag) && PassesOrigin(direction, pivots[connector].Price, pivots[0].Price))
+            return;
+        if (take is 7 or 11 && PassesOrigin(direction, pivots[^1].Price, pivots[connector].Price))
+            return;
         if (take >= 10)
         {
             Swing[] second = pivots.Skip(4).Take(4).ToArray();
@@ -344,6 +351,8 @@ public static class PhaseBuilder
 
         int sign = PriceMath.Sign(direction);
         if ((pivots[4].Price - first[^1].Price) * sign >= 0)
+            return;
+        if (components.Any(component => component.Family == PatternFamily.Zigzag) && PassesOrigin(direction, pivots[4].Price, pivots[0].Price))
             return;
 
         if (take == 9)

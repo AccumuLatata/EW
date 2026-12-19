@@ -48,6 +48,16 @@ public static class SceneBuilder
             labels.Add(new ChartLabel(pivot.TimeUtc, pivot.Price, text, pivot.Kind == SwingKind.High, pivot.IsDeveloping));
         }
 
+        if ((count.End.IsDeveloping || count.Status == PivotStatus.Developing) && labels.TrueForAll(label => !label.Hollow))
+        {
+            labels.Add(new ChartLabel(
+                count.End.TimeUtc,
+                count.End.Price,
+                DevelopingGlyph(count),
+                count.End.Kind == SwingKind.High,
+                true));
+        }
+
         if (options.ShowInvalidation
             && double.IsFinite(count.InvalidationPrice)
             && count.InvalidationRule.Length > 0)
@@ -168,6 +178,17 @@ public static class SceneBuilder
         if (PatternPositions.IsTriangle(count))
             return sign;
         return -sign;
+    }
+
+    private static string DevelopingGlyph(Pattern count)
+    {
+        if (count.Family is PatternFamily.DoubleZigzag or PatternFamily.DoubleThree)
+            return Degree.Letter(count.Degree, 'Y');
+        if (count.Family is PatternFamily.TripleZigzag or PatternFamily.TripleThree)
+            return Degree.Letter(count.Degree, count.Pivots.Count > 8 ? 'Z' : 'Y');
+        if (count.Family == PatternFamily.Impulse || count.Family is PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal)
+            return Degree.MotiveGlyph(count.Degree, Math.Clamp(count.Pivots.Count - 1, 1, 5));
+        return Degree.CorrectiveGlyph(count.Degree, Math.Clamp(count.Pivots.Count - 1, 1, 5));
     }
 
     private static IEnumerable<(int Index, string Text)> Marks(Pattern count)

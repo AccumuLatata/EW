@@ -84,7 +84,7 @@ public static class LiveRules
             return (pivots[0].Price, Keep(pattern, pivots[0].Price, "Origin of A"), null, "");
 
         if (pattern.Family is PatternFamily.DoubleThree or PatternFamily.TripleThree)
-            return (pivots[0].Price, Keep(pattern, pivots[0].Price, "Origin of W"), null, "");
+            return (double.NaN, "", null, "");
 
         if (!double.IsFinite(pattern.InvalidationPrice))
             return (double.NaN, "", null, "");
