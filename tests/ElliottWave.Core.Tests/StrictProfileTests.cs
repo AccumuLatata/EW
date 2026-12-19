@@ -57,10 +57,34 @@ public class StrictProfileTests
         var s1 = new AnalysisRequest { Profile = AnalysisProfile.Strict, StrictS1 = true };
         var s2 = new AnalysisRequest { Profile = AnalysisProfile.Strict, StrictS2 = true };
         var s5 = new AnalysisRequest { Profile = AnalysisProfile.Strict, StrictS5 = true };
-        Assert.Single(StrictProfile.Apply([Impulse(20.10, 20.40, 20.25, 20.45, 20.35, 20.60, truncated: false)], s1));
+        Assert.Single(StrictProfile.Apply([Impulse(100, 130, 118, 178, 148, 200, truncated: false)], s1));
         Assert.Single(StrictProfile.Apply([Impulse(10.00, 20.00, 16.18, 30.00, 28.00, 36.00, truncated: false)], s2));
         Assert.Single(StrictProfile.Apply([Impulse(10.00, 15.00, 11.07, 25.00, 23.00, 30.00, truncated: false)], s2));
         Assert.Single(StrictProfile.Apply([Impulse(10.00, 25.00, 18.00, 42.27, 38.00, 50.00, truncated: false)], s5));
+    }
+
+    [Fact]
+    public void Strict_s1_drops_a_nested_deep_wave4()
+    {
+        double[] prices = [100, 130, 110, 170, 140, 190, 170, 180, 150, 180, 160, 250, 200, 300, 270, 285, 240, 280, 250, 360, 310, 400];
+        Bar[] bars = prices.Select((price, index) => Bar.Point(index, price)).ToArray();
+        var orthodox = new AnalysisRequest(3, 0.05, 5000, 5, 2);
+        CountSet kept = ElliottWaveAnalyzer.Analyze(bars, orthodox);
+        Assert.True(ContainsDeepWave4(kept.Primary) || ContainsDeepWave4(kept.Alternate));
+
+        CountSet strict = ElliottWaveAnalyzer.Analyze(bars, orthodox with { Profile = AnalysisProfile.Strict, StrictS1 = true });
+        Assert.False(ContainsDeepWave4(strict.Primary));
+        Assert.False(ContainsDeepWave4(strict.Alternate));
+    }
+
+    [Fact]
+    public void Strict_drops_a_parent_whose_child_fails()
+    {
+        Pattern child = Impulse(100, 130, 118, 178, 140, 200, truncated: false);
+        Pattern parent = Zigzag(100, 200, 180, 220) with { Children = [child] };
+        var strict = new AnalysisRequest { Profile = AnalysisProfile.Strict, StrictS1 = true };
+        Assert.Single(StrictProfile.Apply([parent], new AnalysisRequest()));
+        Assert.Empty(StrictProfile.Apply([parent], strict));
     }
 
     [Fact]
@@ -101,6 +125,22 @@ public class StrictProfileTests
         }
 
         Assert.Contains("Strict_s4_drops_a_truncation", names);
+    }
+
+    private static bool ContainsDeepWave4(Pattern? pattern)
+    {
+        if (pattern is null)
+            return false;
+        if (pattern.Family == PatternFamily.Impulse && pattern.Pivots.Count >= 5)
+        {
+            int sign = pattern.Direction == WaveDirection.Bullish ? 1 : -1;
+            double wave3 = (pattern.Pivots[3].Price - pattern.Pivots[2].Price) * sign;
+            double retrace = (pattern.Pivots[3].Price - pattern.Pivots[4].Price) * sign;
+            if (wave3 > 0 && retrace / wave3 > 0.5)
+                return true;
+        }
+
+        return pattern.Children.Any(ContainsDeepWave4);
     }
 
     private static void Drops(Pattern pattern, Func<AnalysisRequest, AnalysisRequest> arm)

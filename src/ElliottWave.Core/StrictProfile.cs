@@ -27,6 +27,19 @@ public static class StrictProfile
 
     private static bool Reject(Pattern pattern, AnalysisRequest request)
     {
+        if (FailsHere(pattern, request))
+            return true;
+        foreach (Pattern child in pattern.Children)
+        {
+            if (Reject(child, request))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool FailsHere(Pattern pattern, AnalysisRequest request)
+    {
         if (request.StrictS1 && DeepWave4(pattern))
             return true;
         if (request.StrictS2 && OddWave2(pattern))
