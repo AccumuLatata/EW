@@ -306,8 +306,9 @@ public static class PhaseBuilder
         int sign = PriceMath.Sign(direction);
         if ((pivots[connector].Price - pivots[connector - 1].Price) * sign >= 0)
             return;
-        if (components.Any(component => component.Family == PatternFamily.Zigzag) && PassesOrigin(direction, pivots[connector].Price, pivots[0].Price))
-            return;
+        bool xBreaks = components.Any(component => component.Family == PatternFamily.Zigzag)
+            && (PassesOrigin(direction, pivots[4].Price, pivots[0].Price)
+                || (take >= 10 && PassesOrigin(direction, pivots[8].Price, pivots[0].Price)));
         if (take is 7 or 11 && PassesOrigin(direction, pivots[^1].Price, pivots[connector].Price))
             return;
         if (take >= 10)
@@ -326,7 +327,19 @@ public static class PhaseBuilder
         IReadOnlyList<Pattern>? later = take >= 10
             ? Corrective.Monowaves(direction, pivots.Skip(4).Take(4).ToArray())
             : null;
-        AddCombinationFamilies(found, components, later, sharp, sideways, direction, degree, pivots, PatternPhase.WaveC, "Combination phase has an unfinished last leg.");
+        bool yBeyond = take < 10 || (pivots[7].Price - pivots[3].Price) * sign > 0;
+        AddCombinationFamilies(
+            found,
+            components,
+            later,
+            xBreaks || !yBeyond ? sideways : sharp,
+            sideways,
+            direction,
+            degree,
+            pivots,
+            PatternPhase.WaveC,
+            "Combination phase has an unfinished last leg.",
+            allowSharp: !xBreaks && yBeyond);
     }
 
     private static void AddCombinationFamilies(
@@ -339,13 +352,14 @@ public static class PhaseBuilder
         string degree,
         Swing[] pivots,
         PatternPhase phase,
-        string detail)
+        string detail,
+        bool allowSharp = true)
     {
         bool firstZigzag = first.Any(component => component.Family == PatternFamily.Zigzag);
         bool firstFlat = first.Any(component => component.Family != PatternFamily.Zigzag);
         bool secondZigzag = second is null || second.Any(component => component.Family == PatternFamily.Zigzag);
         bool secondFlat = second is not null && second.Any(component => component.Family != PatternFamily.Zigzag);
-        if (firstZigzag && secondZigzag && !secondFlat)
+        if (allowSharp && firstZigzag && secondZigzag && !secondFlat)
             found.Add(Make(sharp, direction, degree, pivots, phase, detail));
         if (firstFlat || secondFlat)
             found.Add(Make(sideways, direction, degree, pivots, phase, detail));
@@ -392,7 +406,8 @@ public static class PhaseBuilder
                 return;
         }
 
-        AddCombinationFamilies(found, components, secondPatterns, sharp, sideways, direction, degree, pivots, PatternPhase.Connector, "Combination phase is waiting for the next leg.");
+        bool yBeyond = take < 9 || (pivots[7].Price - pivots[3].Price) * sign > 0;
+        AddCombinationFamilies(found, components, secondPatterns, sharp, sideways, direction, degree, pivots, PatternPhase.Connector, "Combination phase is waiting for the next leg.", allowSharp: yBeyond);
     }
 
     private static Swing[] DevelopingEnd(IReadOnlyList<Swing> pivots)
