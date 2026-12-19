@@ -1,0 +1,138 @@
+using Xunit;
+
+namespace ElliottWave.Tests;
+
+public class StrictProfileTests
+{
+    [Fact]
+    public void Analysis_is_deterministic()
+    {
+        Bar[] bars = [Bar.Point(0, 100), Bar.Point(1, 120), Bar.Point(2, 110), Bar.Point(3, 160), Bar.Point(4, 145), Bar.Point(5, 175)];
+        var request = new AnalysisRequest(3, 0.4, 50, 5, 1);
+        CountSet first = ElliottWaveAnalyzer.Analyze(bars, request);
+        CountSet second = ElliottWaveAnalyzer.Analyze(bars, request);
+        Assert.Equal(first.Primary?.Family, second.Primary?.Family);
+        Assert.Equal(first.Primary?.Origin.BarIndex, second.Primary?.Origin.BarIndex);
+        Assert.Equal(first.Primary?.End.BarIndex, second.Primary?.End.BarIndex);
+        Assert.Equal(first.Primary?.NormalizedScore, second.Primary?.NormalizedScore);
+        Assert.Equal(first.Alternate?.Family, second.Alternate?.Family);
+        Assert.Equal(first.Alternate?.Origin.BarIndex, second.Alternate?.Origin.BarIndex);
+    }
+
+    [Fact]
+    public void Default_profile_is_orthodox()
+    {
+        var request = new AnalysisRequest();
+        Assert.Equal(AnalysisProfile.Orthodox, request.Profile);
+        Assert.False(request.StrictS1);
+        Assert.False(request.StrictS2);
+        Assert.False(request.StrictS3);
+        Assert.False(request.StrictS4);
+        Assert.False(request.StrictS5);
+    }
+
+    [Fact]
+    public void Strict_s1_drops_a_deep_wave4() =>
+        Drops(Impulse(100, 130, 118, 178, 140, 200, truncated: false), request => request with { StrictS1 = true });
+
+    [Fact]
+    public void Strict_s2_drops_an_odd_wave2() =>
+        Drops(Impulse(100, 140, 136, 200, 190, 230, truncated: false), request => request with { StrictS2 = true });
+
+    [Fact]
+    public void Strict_s3_drops_a_short_c() =>
+        Drops(Zigzag(100, 120, 110, 115), request => request with { StrictS3 = true });
+
+    [Fact]
+    public void Strict_s4_drops_a_truncation() =>
+        Drops(Impulse(100, 110, 104, 140, 130, 136, truncated: true), request => request with { StrictS4 = true });
+
+    [Fact]
+    public void Strict_s5_drops_a_short_wave3() =>
+        Drops(Impulse(100, 120, 112, 142, 130, 160, truncated: false), request => request with { StrictS5 = true });
+
+    [Fact]
+    public void Strict_with_every_switch_off_matches_orthodox()
+    {
+        Bar[] bars = [Bar.Point(0, 100), Bar.Point(1, 120), Bar.Point(2, 110), Bar.Point(3, 160), Bar.Point(4, 145), Bar.Point(5, 175)];
+        var orthodox = new AnalysisRequest(3, 0.4, 50, 5, 1);
+        var strict = orthodox with { Profile = AnalysisProfile.Strict };
+        CountSet left = ElliottWaveAnalyzer.Analyze(bars, orthodox);
+        CountSet right = ElliottWaveAnalyzer.Analyze(bars, strict);
+        Assert.Equal(left.Primary?.Family, right.Primary?.Family);
+        Assert.Equal(left.Primary?.Origin.BarIndex, right.Primary?.Origin.BarIndex);
+        Assert.Equal(left.Alternate?.Family, right.Alternate?.Family);
+    }
+
+    [Fact]
+    public void Catalog_ids_have_a_unique_test_name()
+    {
+        string path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "docs", "rules.md"));
+        string[] lines = File.ReadAllLines(path);
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < lines.Length; i++)
+        {
+            if (!lines[i].StartsWith("| ID |", StringComparison.Ordinal) || !lines[i].Contains("| Status |", StringComparison.Ordinal))
+                continue;
+            string[] header = Cells(lines[i]);
+            int status = Array.IndexOf(header, "Status");
+            int test = Array.IndexOf(header, "Test");
+            Assert.True(status >= 0 && test >= 0);
+            for (int row = i + 2; row < lines.Length && lines[row].StartsWith("|", StringComparison.Ordinal); row++)
+            {
+                string[] cells = Cells(lines[row]);
+                string name = cells[test].Trim().Trim('`');
+                Assert.False(string.IsNullOrWhiteSpace(name));
+                Assert.True(names.Add(name), name);
+                Assert.Equal("Implemented", cells[status].Trim());
+            }
+        }
+
+        Assert.Contains("Strict_s4_drops_a_truncation", names);
+    }
+
+    private static void Drops(Pattern pattern, Func<AnalysisRequest, AnalysisRequest> arm)
+    {
+        var orthodox = new AnalysisRequest { Profile = AnalysisProfile.Orthodox, StrictS1 = true, StrictS2 = true, StrictS3 = true, StrictS4 = true, StrictS5 = true };
+        var strict = arm(new AnalysisRequest { Profile = AnalysisProfile.Strict });
+        Assert.Single(StrictProfile.Apply([pattern], orthodox));
+        Assert.Empty(StrictProfile.Apply([pattern], strict));
+        Assert.Single(StrictProfile.Apply([pattern], new AnalysisRequest { Profile = AnalysisProfile.Strict }));
+    }
+
+    private static string[] Cells(string line) =>
+        line.Split('|', StringSplitOptions.TrimEntries).Where(cell => cell.Length > 0).ToArray();
+
+    private static Pattern Impulse(double a, double b, double c, double d, double e, double f, bool truncated) =>
+        PatternOf(PatternFamily.Impulse, truncated, a, b, c, d, e, f);
+
+    private static Pattern Zigzag(params double[] prices) =>
+        PatternOf(PatternFamily.Zigzag, false, prices);
+
+    private static Pattern PatternOf(PatternFamily family, bool truncated, params double[] prices)
+    {
+        Swing[] pivots = prices.Select((price, index) => new Swing(
+            index,
+            index,
+            DateTime.UnixEpoch.AddMinutes(index),
+            price,
+            index % 2 == 0 ? SwingKind.Low : SwingKind.High,
+            false)).ToArray();
+        return new Pattern(
+            family,
+            WaveDirection.Bullish,
+            Degree.Minute,
+            pivots,
+            [],
+            PatternPhase.Complete,
+            PivotStatus.Confirmed,
+            truncated,
+            1,
+            1,
+            double.NaN,
+            "",
+            [new RuleCheck("fixture", true, true, "fixture")],
+            [],
+            []);
+    }
+}

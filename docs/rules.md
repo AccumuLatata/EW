@@ -216,8 +216,8 @@ A hypothesis is a completed pattern or a phase that has printed its pivots so fa
 | COUNT-1 | Among valid hypotheses whose last pivot is the latest swing, the highest normalized score is primary. The last pivot may be Developing. Ties break toward the earlier origin, then toward this family order: impulse, diagonal, zigzag, double zigzag, triple zigzag, regular flat, expanded flat, running flat, triangle, double three, triple three. If none use the latest swing, the primary is the valid hypothesis with the latest end that the latest price has not invalidated, then the same tie breaks. | Product | Orthodox | PR-08 | Implemented | `Primary_is_the_best_current_hypothesis` |
 | COUNT-2 | The alternate differs in pattern family or in at least two pivots, and is the best such hypothesis. A one-bar shift of the same family is not enough. | Product | Orthodox | PR-08 | Implemented | `Alternate_is_structurally_different` |
 | COUNT-3 | A hypothesis that fails a hard rule is not drawn. | Product | Orthodox | PR-08 | Implemented | `Failed_hard_rule_is_absent` |
-| COUNT-4 | The same bars and the same settings always produce the same primary and alternate. | Product | Orthodox | PR-13 | Planned | `Analysis_is_deterministic` |
-| COUNT-5 | Orthodox is the default profile. | Product | Orthodox | PR-13 | Planned | `Default_profile_is_orthodox` |
+| COUNT-4 | The same bars and the same settings always produce the same primary and alternate. | Product | Orthodox | PR-13 | Implemented | `Analysis_is_deterministic` |
+| COUNT-5 | Orthodox is the default profile. | Product | Orthodox | PR-13 | Implemented | `Default_profile_is_orthodox` |
 
 ## Strict profile
 
@@ -225,11 +225,11 @@ Each switch is off by default. Turning one on drops counts that fail that switch
 
 | ID | Switch | Promotes | PR | Status | Test |
 | --- | --- | --- | --- | --- | --- |
-| S-1 | Drop an impulse whose wave 4 retraces more than 50% of wave 3. | GDE-6 | PR-13 | Planned | `Strict_s1_drops_a_deep_wave4` |
-| S-2 | Drop an impulse whose wave 2 retrace is outside 38.2% to 78.6% of wave 1. | GDE-5 | PR-13 | Planned | `Strict_s2_drops_an_odd_wave2` |
-| S-3 | Drop a zigzag whose wave C does not pass the end of wave A. | ZIG-5 | PR-13 | Planned | `Strict_s3_drops_a_short_c` |
-| S-4 | Drop a truncated fifth that IMP-12 allows. | IMP-12 | PR-13 | Planned | `Strict_s4_drops_a_truncation` |
-| S-5 | Drop an impulse whose wave 3 is under 1.618 times wave 1. | GDE-7 | PR-13 | Planned | `Strict_s5_drops_a_short_wave3` |
+| S-1 | Drop an impulse whose wave 4 retraces more than 50% of wave 3. | GDE-6 | PR-13 | Implemented | `Strict_s1_drops_a_deep_wave4` |
+| S-2 | Drop an impulse whose wave 2 retrace is outside 38.2% to 78.6% of wave 1. | GDE-5 | PR-13 | Implemented | `Strict_s2_drops_an_odd_wave2` |
+| S-3 | Drop a zigzag whose wave C does not pass the end of wave A. | ZIG-5 | PR-13 | Implemented | `Strict_s3_drops_a_short_c` |
+| S-4 | Drop a truncated fifth that IMP-12 allows. | IMP-12 | PR-13 | Implemented | `Strict_s4_drops_a_truncation` |
+| S-5 | Drop an impulse whose wave 3 is under 1.618 times wave 1. | GDE-7 | PR-13 | Implemented | `Strict_s5_drops_a_short_wave3` |
 
 ## Weights
 
