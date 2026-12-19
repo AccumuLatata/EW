@@ -163,10 +163,8 @@ public static class SceneBuilder
     private static int ExpectedSign(Pattern count)
     {
         int sign = count.Direction == WaveDirection.Bullish ? 1 : -1;
-        if (count.Phase is PatternPhase.Wave2 or PatternPhase.Wave4 or PatternPhase.WaveB or PatternPhase.WaveD or PatternPhase.Connector)
-            return -sign;
-        if (count.Phase != PatternPhase.Complete)
-            return sign;
+        if (count.End.IsDeveloping || count.Status == PivotStatus.Developing)
+            return count.End.Kind == SwingKind.High ? 1 : -1;
         if (PatternPositions.IsTriangle(count))
             return sign;
         return -sign;

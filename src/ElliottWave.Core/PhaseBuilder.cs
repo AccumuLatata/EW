@@ -38,13 +38,13 @@ public static class PhaseBuilder
 
         AddCombination(swings, degree, found);
         _ = latestBar;
-        if (depth < 3)
+        if (depth < 2)
             return found;
 
         var nestedPhases = new List<Pattern>();
         foreach (Pattern phase in found)
         {
-            Pattern? attached = AttachChildren(phase, nested);
+            Pattern? attached = AttachChildren(phase, nested, depth >= 3);
             if (attached is not null)
                 nestedPhases.Add(attached);
         }
@@ -272,7 +272,54 @@ public static class PhaseBuilder
     private static void AddCombination(IReadOnlyList<Swing> swings, string degree, List<Pattern> found)
     {
         TryCombination(swings, degree, found, take: 5, PatternFamily.DoubleZigzag, PatternFamily.DoubleThree);
+        TryOpenLast(swings, degree, found, 6, PatternFamily.DoubleZigzag, PatternFamily.DoubleThree);
+        TryOpenLast(swings, degree, found, 7, PatternFamily.DoubleZigzag, PatternFamily.DoubleThree);
         TryCombination(swings, degree, found, take: 9, PatternFamily.TripleZigzag, PatternFamily.TripleThree);
+        TryOpenLast(swings, degree, found, 10, PatternFamily.TripleZigzag, PatternFamily.TripleThree);
+        TryOpenLast(swings, degree, found, 11, PatternFamily.TripleZigzag, PatternFamily.TripleThree);
+    }
+
+    private static void TryOpenLast(
+        IReadOnlyList<Swing> swings,
+        string degree,
+        List<Pattern> found,
+        int take,
+        PatternFamily sharp,
+        PatternFamily sideways)
+    {
+        if (swings.Count < take)
+            return;
+
+        Swing[] pivots = swings.Skip(swings.Count - take).ToArray();
+        if (!Alternates(pivots) || !TryDirection(pivots, out WaveDirection direction))
+            return;
+
+        int connector = take is 6 or 7 ? 4 : 8;
+        Swing[] first = pivots.Take(4).ToArray();
+        IReadOnlyList<Pattern> components = Corrective.Monowaves(direction, first);
+        if (components.Count == 0)
+            return;
+
+        int sign = PriceMath.Sign(direction);
+        if ((pivots[connector].Price - pivots[connector - 1].Price) * sign >= 0)
+            return;
+        if (take >= 10)
+        {
+            Swing[] second = pivots.Skip(4).Take(4).ToArray();
+            if (!TryDirection(second, out WaveDirection secondDirection) || secondDirection != direction)
+                return;
+            if (Corrective.Monowaves(direction, second).Count == 0)
+                return;
+        }
+
+        // The unfinished last leg travels with the combination.
+        if ((pivots[^1].Price - pivots[connector].Price) * sign <= 0 && take is 6 or 10)
+            return;
+
+        if (components.Any(component => component.Family == PatternFamily.Zigzag))
+            found.Add(Make(sharp, direction, degree, pivots, PatternPhase.WaveC, "Combination phase has an unfinished last leg."));
+        if (components.Any(component => component.Family != PatternFamily.Zigzag))
+            found.Add(Make(sideways, direction, degree, pivots, PatternPhase.WaveC, "Combination phase has an unfinished last leg."));
     }
 
     private static void TryCombination(
@@ -324,8 +371,18 @@ public static class PhaseBuilder
         return copy;
     }
 
-    private static Pattern? AttachChildren(Pattern phase, IReadOnlyList<Pattern> nested)
+    private static Pattern? AttachChildren(Pattern phase, IReadOnlyList<Pattern> nested, bool needGrandchildren)
     {
+        if (phase.Family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree)
+        {
+            Pattern? wave = nested.FirstOrDefault(candidate =>
+                (!needGrandchildren || candidate.Children.Count > 0)
+                && candidate.Origin.BarIndex == phase.Origin.BarIndex
+                && phase.Pivots.Count > 3
+                && candidate.End.BarIndex == phase.Pivots[3].BarIndex);
+            return wave is null ? null : phase with { Children = [wave] };
+        }
+
         if (phase.Pivots.Count < 3)
             return null;
 
@@ -335,7 +392,7 @@ public static class PhaseBuilder
             Swing start = phase.Pivots[i];
             Swing end = phase.Pivots[i + 1];
             Pattern? child = nested.FirstOrDefault(candidate =>
-                candidate.Children.Count > 0
+                (!needGrandchildren || candidate.Children.Count > 0)
                 && candidate.Origin.BarIndex == start.BarIndex
                 && candidate.End.BarIndex == end.BarIndex
                 && Math.Abs(candidate.Origin.Price - start.Price) <= PriceMath.Epsilon(start.Price)
