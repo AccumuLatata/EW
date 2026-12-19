@@ -80,10 +80,10 @@ public static class LiveRules
         if (PatternPositions.IsTriangle(pattern))
             return TriangleLevels(pattern, open, latestBar);
 
-        if (pattern.Family is PatternFamily.Zigzag or PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag)
+        if (pattern.Family == PatternFamily.Zigzag)
             return (pivots[0].Price, Keep(pattern, pivots[0].Price, "Origin of A"), null, "");
 
-        if (pattern.Family is PatternFamily.DoubleThree or PatternFamily.TripleThree)
+        if (pattern.Family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree)
             return (double.NaN, "", null, "");
 
         if (!double.IsFinite(pattern.InvalidationPrice))
