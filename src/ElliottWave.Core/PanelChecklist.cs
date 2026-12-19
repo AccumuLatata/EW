@@ -33,6 +33,12 @@ public static class PanelChecklist
 
         foreach (IGrouping<string, FibEvidence> group in count.Fibs.GroupBy(fib => fib.Name))
         {
+            if (group.Key == "Triangle thrust")
+            {
+                rows.Add(new PanelRow("Guideline", Thrust(group.ToArray()), new EvidenceSelection(StrokeKind.Fibonacci, group.Key, group.First().ExpectedRatio)));
+                continue;
+            }
+
             FibEvidence nearest = group.MinBy(fib => fib.Deviation)!;
             rows.Add(new PanelRow(
                 "Guideline",
@@ -64,13 +70,26 @@ public static class PanelChecklist
                 null));
         }
 
+        bool drewThrust = false;
         foreach (ChartLine target in SceneBuilder.Targets(count))
         {
             double low = Math.Min(target.Price1, target.Price2);
             double high = Math.Max(target.Price1, target.Price2);
+            drewThrust |= target.Label == "Triangle thrust";
             rows.Add(new PanelRow(
                 "Target",
                 string.Create(CultureInfo.InvariantCulture, $"{target.Label} {low:0.########} to {high:0.########}"),
+                null));
+        }
+
+        FibEvidence[] storedThrust = count.Fibs.Where(fib => fib.Name == "Triangle thrust").ToArray();
+        if (!drewThrust && storedThrust.Length >= 2)
+        {
+            double low = storedThrust.Min(fib => fib.LevelPrice);
+            double high = storedThrust.Max(fib => fib.LevelPrice);
+            rows.Add(new PanelRow(
+                "Target",
+                string.Create(CultureInfo.InvariantCulture, $"Triangle thrust {low:0.########} to {high:0.########}"),
                 null));
         }
 
@@ -103,10 +122,22 @@ public static class PanelChecklist
             return string.Create(CultureInfo.InvariantCulture, $"Fib cluster {low:0.###} to {high:0.###}");
         }
 
-        if (fib.Name == "Triangle thrust")
-            return string.Create(CultureInfo.InvariantCulture, $"Triangle thrust {fib.LevelPrice:0.###}");
+        if (fib.Name == "Extended fifth retrace")
+        {
+            double low = Math.Min(fib.FromPrice, fib.LevelPrice);
+            double high = Math.Max(fib.FromPrice, fib.LevelPrice);
+            return string.Create(CultureInfo.InvariantCulture, $"Extended fifth retrace {low:0.###} to {high:0.###}");
+        }
         if (fib.Name is "Alternation of mode" or "Prior fourth" or "Corrective alternation" or "Throw-over" or "Triangle E")
             return $"{fib.Name} {(fib.Deviation == 0 ? "pass" : "fail")}";
         return string.Create(CultureInfo.InvariantCulture, $"{fib.Name} measured {fib.ActualRatio:0.###} ideal {fib.ExpectedRatio:0.###}");
+    }
+
+    private static string Thrust(IReadOnlyList<FibEvidence> fibs)
+    {
+        double low = fibs.Min(fib => fib.LevelPrice);
+        double high = fibs.Max(fib => fib.LevelPrice);
+        double center = fibs[0].ActualRatio;
+        return string.Create(CultureInfo.InvariantCulture, $"Triangle thrust {low:0.###} to {high:0.###} center {center:0.###}");
     }
 }

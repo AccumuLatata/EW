@@ -74,6 +74,7 @@ public class ReasoningPanelTests
                 new FibEvidence("Wave 5 momentum", DateTime.UnixEpoch, DateTime.UnixEpoch, 9.286, 5, 9.286, 5, 0),
                 new FibEvidence("Wave 5 net travel", DateTime.UnixEpoch, DateTime.UnixEpoch, 190, 209.44, 0.618, 1.648, 0.03),
                 new FibEvidence("Wave 2 retrace", DateTime.UnixEpoch, DateTime.UnixEpoch, 120, 110, 0.618, 0.5, 0.118),
+                new FibEvidence("Extended fifth retrace", DateTime.UnixEpoch, DateTime.UnixEpoch, 110, 120, 1, 1, 0),
             ],
         };
 
@@ -91,6 +92,28 @@ public class ReasoningPanelTests
         Assert.Contains("ideal 0.618", net, StringComparison.Ordinal);
         Assert.DoesNotContain("measured", net, StringComparison.Ordinal);
         Assert.Contains("measured 0.5 ideal 0.618", retrace, StringComparison.Ordinal);
+        string retraceFifth = rows.Single(row => row.Text.StartsWith("Extended fifth retrace", StringComparison.Ordinal)).Text;
+        Assert.Contains("110", retraceFifth, StringComparison.Ordinal);
+        Assert.Contains("120", retraceFifth, StringComparison.Ordinal);
+        Assert.DoesNotContain("measured", retraceFifth, StringComparison.Ordinal);
+
+        Pattern open = count with
+        {
+            Family = PatternFamily.ContractingTriangle,
+            Phase = PatternPhase.WaveD,
+            Status = PivotStatus.Developing,
+            Fibs =
+            [
+                new FibEvidence("Triangle thrust", DateTime.UnixEpoch, DateTime.UnixEpoch, 100, 140, 40, 150, 10),
+                new FibEvidence("Triangle thrust", DateTime.UnixEpoch, DateTime.UnixEpoch, 100, 160, 40, 150, 10),
+            ],
+        };
+        IReadOnlyList<PanelRow> thrustRows = PanelChecklist.Rows(open);
+        string thrust = thrustRows.Single(row => row.Kind == "Guideline").Text;
+        Assert.Contains("140", thrust, StringComparison.Ordinal);
+        Assert.Contains("160", thrust, StringComparison.Ordinal);
+        Assert.Contains("center 150", thrust, StringComparison.Ordinal);
+        Assert.Contains(thrustRows, row => row.Kind == "Target" && row.Text.Contains("140", StringComparison.Ordinal) && row.Text.Contains("160", StringComparison.Ordinal));
     }
 
     [Fact]
