@@ -113,8 +113,8 @@ public class LiveHypothesisTests
         {
             Fibs =
             [
-                new FibEvidence("Fib cluster", end, end, 170, 190, 190, 190, 0),
-                new FibEvidence("Fib cluster", end, end, 170, 190, 190, 190, 0),
+                new FibEvidence("Fib cluster", end, end, 188, 190, 192, 190, 2),
+                new FibEvidence("Fib cluster", end, end, 188, 190, 192, 190, 2),
             ],
         };
 
@@ -123,7 +123,9 @@ public class LiveHypothesisTests
 
         ChartScene shown = SceneBuilder.Build(impulse, new SceneOptions(false, false, false, ShowTargets: true));
         Assert.Equal(1, shown.Lines.Count(line => line.Kind == StrokeKind.Target));
-        Assert.Equal(190, shown.Lines.Single(line => line.Kind == StrokeKind.Target).Price1);
+        ChartLine cluster = shown.Lines.Single(line => line.Kind == StrokeKind.Target);
+        Assert.Equal(188, Math.Min(cluster.Price1, cluster.Price2));
+        Assert.Equal(192, Math.Max(cluster.Price1, cluster.Price2));
 
         Pattern triangle = Bare(
             PatternFamily.ContractingTriangle,
@@ -142,7 +144,10 @@ public class LiveHypothesisTests
             ],
         };
         ChartScene thrust = SceneBuilder.Build(triangle, new SceneOptions(false, false, false, ShowTargets: true));
-        Assert.Equal(2, thrust.Lines.Count(line => line.Kind == StrokeKind.Target));
+        Assert.Equal(1, thrust.Lines.Count(line => line.Kind == StrokeKind.Target));
+        ChartLine zone = thrust.Lines.Single(line => line.Kind == StrokeKind.Target);
+        Assert.Equal(150, Math.Min(zone.Price1, zone.Price2));
+        Assert.Equal(160, Math.Max(zone.Price1, zone.Price2));
 
         Pattern behind = impulse with
         {
@@ -292,6 +297,18 @@ public class LiveHypothesisTests
         Assert.Equal(PatternFamily.Zigzag, ranked.Alternate.Family);
         Assert.True(PatternRank.StructurallyDifferent(ranked.Alternate, ranked.Primary));
         Assert.False(PatternRank.StructurallyDifferent(shifted, primary));
+
+        Pattern uniform = Bare(
+            PatternFamily.Impulse,
+            WaveDirection.Bullish,
+            PatternPhase.Complete,
+            PivotStatus.Confirmed,
+            [100, 120, 110, 140, 130, 160],
+            developingEnd: false,
+            score: 70,
+            endBar: 11,
+            bars: [1, 3, 5, 7, 9, 11]);
+        Assert.False(PatternRank.StructurallyDifferent(uniform, primary));
     }
 
     [Fact]

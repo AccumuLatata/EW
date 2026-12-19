@@ -110,8 +110,10 @@ public static class PhaseBuilder
         if (pivots.Length >= 3 && !HoldsOrigin(pivots[2].Price, pivots[0].Price, sign))
             return;
 
-        // Overlap is required only once wave 4 exists.
-        if (pivots.Length >= 5 && Exceeds(pivots[4].Price, pivots[1].Price, sign))
+        // Overlap is required only once wave 4 exists. Wave 4 may enter wave 1 and may not pass the origin.
+        if (pivots.Length >= 4 && !Exceeds(pivots[3].Price, pivots[1].Price, sign))
+            return;
+        if (pivots.Length >= 5 && !DiagonalOverlap(direction, pivots[0], pivots[1], pivots[4]))
             return;
 
         PatternFamily? family = null;
@@ -167,20 +169,68 @@ public static class PhaseBuilder
         if (pivots.Length != 5 || !LegsFollow(pivots, direction))
             return;
 
-        double waveA = Math.Abs(pivots[1].Price - pivots[0].Price);
-        double waveB = Math.Abs(pivots[2].Price - pivots[1].Price);
-        double waveC = Math.Abs(pivots[3].Price - pivots[2].Price);
-        double waveD = Math.Abs(pivots[4].Price - pivots[3].Price);
+        int sign = PriceMath.Sign(direction);
+        bool cPassesA = Passes(direction, pivots[3].Price, pivots[1].Price);
+        bool dPassesB = Passes(direction == WaveDirection.Bullish ? WaveDirection.Bearish : WaveDirection.Bullish, pivots[4].Price, pivots[2].Price);
+        double high = pivots.Skip(1).Max(pivot => pivot.Price);
+        double low = pivots.Skip(1).Min(pivot => pivot.Price);
+        double height = high - low;
+        if (height <= PriceMath.Epsilon(high))
+            return;
+
+        bool flatAC = Math.Abs(pivots[3].Price - pivots[1].Price) <= 0.25 * height;
+        bool flatBD = Math.Abs(pivots[4].Price - pivots[2].Price) <= 0.25 * height;
+        bool converges = Converges(pivots[1], pivots[3], pivots[2], pivots[4]);
+        bool diverges = Diverges(pivots[1], pivots[3], pivots[2], pivots[4]);
+
         PatternFamily? family = null;
-        if (waveC < waveA && waveD < waveB)
-            family = PatternFamily.ContractingTriangle;
-        else if (waveC > waveA && waveD > waveB)
+        if (diverges && cPassesA && dPassesB)
             family = PatternFamily.ExpandingTriangle;
+        else if (flatAC != flatBD && converges)
+            family = PatternFamily.BarrierTriangle;
+        else if (converges && !cPassesA && !dPassesB)
+            family = PatternFamily.ContractingTriangle;
 
         if (family is null)
             return;
 
         found.Add(Make(family.Value, direction, degree, pivots, PatternPhase.WaveD, "Triangle phase is waiting for wave E."));
+    }
+
+    private static bool Passes(WaveDirection direction, double price, double limit) =>
+        direction == WaveDirection.Bullish ? PriceMath.Greater(price, limit) : PriceMath.Less(price, limit);
+
+    private static bool DiagonalOverlap(WaveDirection direction, Swing origin, Swing wave1, Swing wave4)
+    {
+        bool inside = direction == WaveDirection.Bullish
+            ? !PriceMath.Greater(wave4.Price, wave1.Price)
+            : !PriceMath.Less(wave4.Price, wave1.Price);
+        bool beyondOrigin = direction == WaveDirection.Bullish
+            ? PriceMath.Less(wave4.Price, origin.Price)
+            : PriceMath.Greater(wave4.Price, origin.Price);
+        return inside && !beyondOrigin;
+    }
+
+    private static bool Converges(Swing endA, Swing endC, Swing endB, Swing endD) =>
+        Intersection(endA, endC, endB, endD) > Math.Max(endC.X, endD.X);
+
+    private static bool Diverges(Swing endA, Swing endC, Swing endB, Swing endD) =>
+        Intersection(endA, endC, endB, endD) < Math.Min(endA.X, endB.X);
+
+    private static double Intersection(Swing start1, Swing end1, Swing start2, Swing end2)
+    {
+        double dx1 = end1.X - start1.X;
+        double dx2 = end2.X - start2.X;
+        if (Math.Abs(dx1) < 1e-9 || Math.Abs(dx2) < 1e-9)
+            return double.NaN;
+
+        double slope1 = (end1.Price - start1.Price) / dx1;
+        double slope2 = (end2.Price - start2.Price) / dx2;
+        double delta = slope1 - slope2;
+        if (Math.Abs(delta) < 1e-12)
+            return double.NaN;
+
+        return (start2.Price - (slope2 * start2.X) - start1.Price + (slope1 * start1.X)) / delta;
     }
 
     private static void AddCombination(IReadOnlyList<Swing> swings, string degree, List<Pattern> found)
@@ -263,7 +313,7 @@ public static class PhaseBuilder
     {
         for (int i = 1; i < pivots.Count; i++)
         {
-            if (pivots[i].Kind == pivots[i - 1].Kind || pivots[i].BarIndex <= pivots[i - 1].BarIndex)
+            if (pivots[i].Kind == pivots[i - 1].Kind || pivots[i].Sequence <= pivots[i - 1].Sequence)
                 return false;
         }
 

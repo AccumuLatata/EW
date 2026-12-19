@@ -135,20 +135,25 @@ public static class SceneBuilder
         FibEvidence? cluster = count.Fibs.FirstOrDefault(fib =>
             fib.Name == "Fib cluster" && Ahead(fib.LevelPrice, count.End.Price, next));
         if (cluster is not null)
-            lines.Add(Zone(count, cluster.LevelPrice, "Fib cluster"));
+        {
+            double low = Math.Min(cluster.FromPrice, cluster.ExpectedRatio);
+            double high = Math.Max(cluster.FromPrice, cluster.ExpectedRatio);
+            lines.Add(Zone(count, low, high, "Fib cluster"));
+        }
 
-        FibEvidence[] thrust = count.Fibs
-            .Where(fib => fib.Name == "Triangle thrust" && Ahead(fib.LevelPrice, count.End.Price, next))
-            .ToArray();
+        FibEvidence[] thrust = count.Fibs.Where(fib => fib.Name == "Triangle thrust").ToArray();
         if (thrust.Length >= 2)
         {
-            foreach (FibEvidence fib in thrust)
-                lines.Add(Zone(count, fib.LevelPrice, "Triangle thrust"));
+            double low = thrust.Min(fib => fib.LevelPrice);
+            double high = thrust.Max(fib => fib.LevelPrice);
+            double center = (low + high) / 2;
+            if (Ahead(center, count.End.Price, next))
+                lines.Add(Zone(count, low, high, "Triangle thrust"));
         }
     }
 
-    private static ChartLine Zone(Pattern count, double price, string label) =>
-        new(StrokeKind.Target, count.End.TimeUtc, price, count.End.TimeUtc, price, label);
+    private static ChartLine Zone(Pattern count, double low, double high, string label) =>
+        new(StrokeKind.Target, count.End.TimeUtc, low, count.End.TimeUtc, high, label);
 
     private static bool Ahead(double level, double end, int sign) =>
         (level - end) * sign > PriceMath.Epsilon(end);

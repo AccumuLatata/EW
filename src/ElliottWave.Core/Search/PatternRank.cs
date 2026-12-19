@@ -31,7 +31,7 @@ public static class PatternRank
 
     public static CountSet Choose(IReadOnlyList<Pattern> found) => Choose(found, double.NaN, -1);
 
-    public static CountSet Choose(IReadOnlyList<Pattern> found, double lastPrice, int latestSwingBar)
+    public static CountSet Choose(IReadOnlyList<Pattern> found, double lastPrice, int latestSwingBar, double latestSwingPrice = double.NaN)
     {
         ArgumentNullException.ThrowIfNull(found);
         List<Pattern> alive = found
@@ -41,7 +41,7 @@ public static class PatternRank
             return CountSet.Empty;
 
         int latest = latestSwingBar >= 0 ? latestSwingBar : alive.Max(count => count.End.BarIndex);
-        List<Pattern> current = alive.Where(count => count.End.BarIndex == latest).ToList();
+        List<Pattern> current = alive.Where(count => EndsOn(count, latest, latestSwingPrice)).ToList();
         Pattern primary = current.Count > 0 ? Best(current, latestEndFirst: false) : Best(alive, latestEndFirst: true);
 
         Pattern? alternate = alive
@@ -61,8 +61,37 @@ public static class PatternRank
         ArgumentNullException.ThrowIfNull(primary);
         if (candidate.Family != primary.Family)
             return true;
+        if (OneBarShift(candidate, primary))
+            return false;
 
         return PivotChanges(candidate, primary) >= 2;
+    }
+
+    private static bool EndsOn(Pattern count, int latestBar, double latestPrice)
+    {
+        if (count.End.BarIndex != latestBar)
+            return false;
+        if (!double.IsFinite(latestPrice))
+            return true;
+        return Math.Abs(count.End.Price - latestPrice) <= PriceMath.Epsilon(latestPrice);
+    }
+
+    private static bool OneBarShift(Pattern candidate, Pattern primary)
+    {
+        if (candidate.Pivots.Count != primary.Pivots.Count)
+            return false;
+
+        bool moved = false;
+        for (int i = 0; i < candidate.Pivots.Count; i++)
+        {
+            int delta = Math.Abs(candidate.Pivots[i].BarIndex - primary.Pivots[i].BarIndex);
+            if (delta > 1)
+                return false;
+            if (delta == 1)
+                moved = true;
+        }
+
+        return moved;
     }
 
     private static Pattern Best(IReadOnlyList<Pattern> candidates, bool latestEndFirst)

@@ -68,7 +68,11 @@ public static class ElliottWaveAnalyzer
         double lastAtr = atr.Length == 0 ? 0 : atr[^1];
         found = GuidelinePass.Apply(found, request.TickSize, lastAtr);
         int latestBar = bars[^1].Index;
-        found.AddRange(PhaseBuilder.Build(bars, kept, anchor, latestBar));
+        List<Pattern> phases = PhaseBuilder.Build(bars, kept, anchor, latestBar);
+        for (int i = 0; i < phases.Count; i++)
+            phases[i] = PhaseScore.Apply(phases[i], bars);
+        phases = GuidelinePass.Apply(phases, request.TickSize, lastAtr);
+        found.AddRange(phases);
         for (int i = 0; i < found.Count; i++)
             found[i] = LiveRules.Apply(found[i], request.TickSize, latestBar);
 
@@ -78,7 +82,8 @@ public static class ElliottWaveAnalyzer
         found.RemoveAll(pattern => pattern.End.BarIndex < windowStart);
 
         int latestSwing = swings.Count == 0 ? -1 : swings[^1].BarIndex;
-        CountSet chosen = PatternRank.Choose(found, bars[^1].Close, latestSwing);
+        double latestPrice = swings.Count == 0 ? double.NaN : swings[^1].Price;
+        CountSet chosen = PatternRank.Choose(found, bars[^1].Close, latestSwing, latestPrice);
         if (capped)
             chosen = chosen with { Notice = NestedSearch.SwingCapNotice };
         return new AnalysisRun(chosen, swings);
