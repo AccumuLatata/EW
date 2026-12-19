@@ -31,6 +31,58 @@ public static class PatternRank
 
     public static CountSet Choose(IReadOnlyList<Pattern> found) => Choose(found, double.NaN, -1);
 
+    public static CountSet Choose(
+        IReadOnlyList<Pattern> found,
+        double lastPrice,
+        int latestSwingBar,
+        double latestSwingPrice,
+        BiasMode bias,
+        Pattern? higherTimeframe)
+    {
+        CountSet plain = Choose(found, lastPrice, latestSwingBar, latestSwingPrice);
+        if (bias == BiasMode.Off || higherTimeframe is null)
+            return plain;
+        ImpliedTrend preferred = bias == BiasMode.AgainstHigherTimeframe
+            ? Trend.Opposite(Trend.Of(higherTimeframe))
+            : Trend.Of(higherTimeframe);
+        if (preferred == ImpliedTrend.Neutral)
+            return plain;
+
+        List<Pattern> alive = found
+            .Where(count => !FailedHard(count) && !LiveRules.Touched(count, lastPrice))
+            .ToList();
+        ImpliedTrend other = Trend.Opposite(preferred);
+        List<Pattern> matching = alive.Where(count => Trend.Of(count) == preferred).ToList();
+        List<Pattern> opposite = alive.Where(count => Trend.Of(count) == other).ToList();
+        if (matching.Count == 0 && opposite.Count == 0)
+            return plain;
+        if (matching.Count == 0)
+            return Directional(opposite, alive, latestSwingBar, latestSwingPrice, plain.Notice);
+
+        int latest = latestSwingBar >= 0 ? latestSwingBar : alive.Max(count => count.End.BarIndex);
+        List<Pattern> current = matching.Where(count => EndsOn(count, latest, latestSwingPrice)).ToList();
+        Pattern primary = current.Count > 0 ? Best(current, latestEndFirst: false) : Best(matching, latestEndFirst: true);
+        Pattern? alternate = opposite.Count == 0
+            ? null
+            : opposite.Any(count => EndsOn(count, latest, latestSwingPrice))
+                ? Best(opposite.Where(count => EndsOn(count, latest, latestSwingPrice)).ToList(), latestEndFirst: false)
+                : Best(opposite, latestEndFirst: true);
+        return new CountSet(primary, alternate, plain.Notice);
+    }
+
+    private static CountSet Directional(
+        List<Pattern> directional,
+        List<Pattern> alive,
+        int latestSwingBar,
+        double latestSwingPrice,
+        string? notice)
+    {
+        int latest = latestSwingBar >= 0 ? latestSwingBar : alive.Max(count => count.End.BarIndex);
+        List<Pattern> current = directional.Where(count => EndsOn(count, latest, latestSwingPrice)).ToList();
+        Pattern primary = current.Count > 0 ? Best(current, latestEndFirst: false) : Best(directional, latestEndFirst: true);
+        return new CountSet(primary, null, notice);
+    }
+
     public static CountSet Choose(IReadOnlyList<Pattern> found, double lastPrice, int latestSwingBar, double latestSwingPrice = double.NaN)
     {
         ArgumentNullException.ThrowIfNull(found);

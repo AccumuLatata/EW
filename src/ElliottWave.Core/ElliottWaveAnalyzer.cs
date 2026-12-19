@@ -10,7 +10,9 @@ public sealed record AnalysisRequest(
     double TickSize = 0.01,
     bool LastBarForming = false,
     DateTime? PinnedOriginUtc = null,
-    IReadOnlyList<DateTime>? ForcedPivotUtc = null)
+    IReadOnlyList<DateTime>? ForcedPivotUtc = null,
+    BiasMode Bias = BiasMode.Off,
+    IReadOnlyList<Bar>? HigherTimeframeBars = null)
 {
     public const int MinSwingStep = 1;
     public const int MaxSwingStepLimit = 11;
@@ -94,10 +96,19 @@ public static class ElliottWaveAnalyzer
         if (request.PinnedOriginUtc is DateTime pinnedOrigin && found.Count == 0)
             return new AnalysisRun(new CountSet(null, null, "Pinned origin admits no valid count."), swings);
 
-        CountSet chosen = PatternRank.Choose(found, bars[^1].Close, latestSwing, latestPrice);
+        Pattern? higher = HigherPrimary(request);
+        CountSet chosen = PatternRank.Choose(
+            found,
+            bars[^1].Close,
+            latestSwing,
+            latestPrice,
+            request.Bias,
+            higher);
         string? notice = capped ? NestedSearch.SwingCapNotice : null;
         if (request.PinnedOriginUtc is DateTime pinnedAt)
             notice = Join(notice, "Origin pinned at " + pinnedAt.ToString("o", System.Globalization.CultureInfo.InvariantCulture) + ".");
+        if (request.Bias != BiasMode.Off)
+            notice = Join(notice, BiasSentence(request.Bias, higher));
         if (!string.IsNullOrEmpty(forcedNotice))
             notice = Join(notice, forcedNotice);
         if (notice is not null)
@@ -118,6 +129,32 @@ public static class ElliottWaveAnalyzer
         all.Add(pattern);
         foreach (Pattern child in pattern.Children)
             Walk(child, all);
+    }
+
+    private static Pattern? HigherPrimary(AnalysisRequest request)
+    {
+        if (request.Bias == BiasMode.Off || request.HigherTimeframeBars is null)
+            return null;
+        IReadOnlyList<Bar> closed = Trend.WithoutFormingBar(request.HigherTimeframeBars);
+        if (closed.Count == 0)
+            return null;
+        var higher = request with
+        {
+            Depth = 2,
+            Bias = BiasMode.Off,
+            HigherTimeframeBars = null,
+            WindowBars = Math.Max(closed.Count, 1),
+            LastBarForming = false,
+            PinnedOriginUtc = null,
+            ForcedPivotUtc = null,
+        };
+        return Analyze(closed, higher).Primary;
+    }
+
+    private static string BiasSentence(BiasMode bias, Pattern? higher)
+    {
+        string family = higher is null ? "missing" : higher.Family.ToString();
+        return $"Bias {bias}, higher timeframe {family}, implied trend {Trend.Of(higher)}.";
     }
 
     private static string Join(string? left, string right) =>

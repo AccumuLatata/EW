@@ -135,6 +135,17 @@ public sealed class ElliottWaveIndicator : Indicator
     })]
     public PointerMode Pointer { get; set; } = PointerMode.Off;
 
+    [InputParameter("Bias", 140, variants: new object[]
+    {
+        "Off", BiasMode.Off,
+        "With higher timeframe", BiasMode.WithHigherTimeframe,
+        "Against higher timeframe", BiasMode.AgainstHigherTimeframe,
+    })]
+    public BiasMode Bias { get; set; } = BiasMode.Off;
+
+    [InputParameter("Higher multiple", 141, 2, 100, 1, 0)]
+    public int HigherMultiple { get; set; } = 15;
+
     private bool mouseHooked;
 
     public ElliottWaveIndicator()
@@ -219,7 +230,9 @@ public sealed class ElliottWaveIndicator : Indicator
             tick,
             HistoricalData.Count,
             PinnedOriginUtc,
-            ForcedPivotsUtc);
+            ForcedPivotsUtc,
+            Bias,
+            HigherMultiple);
         EvidenceSelection? emphasis = SharedCounts.Read(SymbolName(), PeriodName())?.Selection;
         string display = $"{Shown}|{ShowFibs}|{ShowChannels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}";
         bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis);
@@ -360,7 +373,9 @@ public sealed class ElliottWaveIndicator : Indicator
                 tickSize,
                 forming,
                 ParseTime(PinnedOriginUtc),
-                ParseTimes(ForcedPivotsUtc)),
+                ParseTimes(ForcedPivotsUtc),
+                Bias,
+                HigherBars()),
             SymbolName(),
             PeriodName());
         if (!string.IsNullOrEmpty(sessionNotice))
@@ -444,6 +459,25 @@ public sealed class ElliottWaveIndicator : Indicator
         }
 
         return nearest;
+    }
+
+    private IReadOnlyList<Bar>? HigherBars()
+    {
+        if (Bias == BiasMode.Off || Symbol == null || HistoricalData?.Aggregation is not HistoryAggregationTime current)
+            return null;
+
+        int multiplier = Math.Max(1, current.Period.PeriodMultiplier) * Math.Clamp(HigherMultiple, 2, 100);
+        var period = new Period(current.Period.BasePeriod, multiplier);
+        HistoricalData history = Symbol.GetHistory(period, HistoricalData.FromTime);
+        var bars = new List<Bar>();
+        for (int i = 0; i < history.Count; i++)
+        {
+            if (history[i, SeekOriginHistory.Begin] is not HistoryItemBar item)
+                continue;
+            bars.Add(new Bar(bars.Count, item.TimeLeft, item.Open, item.High, item.Low, item.Close, item.Volume));
+        }
+
+        return bars;
     }
 
     private static DateTime? ParseTime(string text) =>
