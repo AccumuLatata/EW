@@ -183,6 +183,21 @@ public sealed class ElliottWaveIndicator : Indicator
 
     protected override void OnInit()
     {
+        try
+        {
+            CreateResources();
+        }
+        catch (Exception ex)
+        {
+            LogError(ex);
+        }
+    }
+
+    private void CreateResources()
+    {
+        if (font is not null)
+            return;
+
         font = new Font("Segoe UI", 9f, FontStyle.Regular, GraphicsUnit.Pixel);
         impulsePen = new Pen(Color.DeepSkyBlue, 2f);
         fibPen = new Pen(Color.FromArgb(170, Color.Goldenrod), 1f);
@@ -202,6 +217,11 @@ public sealed class ElliottWaveIndicator : Indicator
         degreeBrushes["Cycle"] = new SolidBrush(Color.Firebrick);
         degreeBrushes["Supercycle"] = new SolidBrush(Color.Brown);
         degreeBrushes["Grand Supercycle"] = new SolidBrush(Color.Maroon);
+        HookMouse();
+    }
+
+    private void HookMouse()
+    {
         if (!mouseHooked && CurrentChart != null)
         {
             CurrentChart.MouseDown += OnChartMouseDown;
@@ -219,6 +239,9 @@ public sealed class ElliottWaveIndicator : Indicator
 
     protected override void OnUpdate(UpdateArgs args)
     {
+        if (HistoricalData is null)
+            return;
+
         if (args.Reason == UpdateReason.NewTick)
         {
             if (HistoricalData.Count > 0
@@ -243,12 +266,24 @@ public sealed class ElliottWaveIndicator : Indicator
         }
         catch (Exception ex)
         {
-            DrawStatus(args, "Elliott Wave: " + ex.Message);
+            LogError(ex);
+            DrawStatus(args, "Elliott Wave: " + ex.GetType().Name + ": " + ex.Message);
         }
     }
 
     private void PaintCount(PaintChartEventArgs args)
     {
+        if (args?.Graphics is null)
+            return;
+
+        CreateResources();
+        HookMouse();
+        if (HistoricalData is null)
+        {
+            DrawStatus(args, "Elliott Wave: history is not ready.");
+            return;
+        }
+
         ApplyPreset();
         ApplyPointer();
         double tick = Symbol != null && Symbol.TickSize > 0 ? Symbol.TickSize : 0.01;
@@ -293,11 +328,17 @@ public sealed class ElliottWaveIndicator : Indicator
 
         SharedCounts.Publish(SymbolName(), PeriodName(), cache.Counts, Shown);
 
-        if (scene is null || CurrentChart?.MainWindow is null)
+        if (scene is null)
             return;
 
+        IChartWindow? window = PaintWindow(args);
+        if (window?.CoordinatesConverter is null)
+        {
+            DrawStatus(args, "Elliott Wave: chart window is not ready.");
+            return;
+        }
+
         Graphics graphics = args.Graphics;
-        var window = CurrentChart.MainWindow;
         var converter = window.CoordinatesConverter;
         RectangleF previousClip = graphics.ClipBounds;
         graphics.SetClip(window.ClientRectangle);
@@ -366,15 +407,45 @@ public sealed class ElliottWaveIndicator : Indicator
 
     private void DrawStatus(PaintChartEventArgs args, string text)
     {
-        if (args.Graphics is null || string.IsNullOrEmpty(text))
+        if (args?.Graphics is null || string.IsNullOrEmpty(text))
             return;
 
-        Font statusFont = font ?? new Font("Segoe UI", 9f, FontStyle.Regular, GraphicsUnit.Pixel);
-        Brush statusBrush = labelBrush ?? Brushes.DeepSkyBlue;
-        Rectangle area = CurrentChart?.MainWindow?.ClientRectangle ?? args.Rectangle;
-        args.Graphics.DrawString(text, statusFont, statusBrush, area.Left + 8, area.Top + 8);
-        if (font is null)
-            statusFont.Dispose();
+        try
+        {
+            Font statusFont = font ?? new Font("Segoe UI", 9f, FontStyle.Regular, GraphicsUnit.Pixel);
+            Brush statusBrush = labelBrush ?? Brushes.DeepSkyBlue;
+            Rectangle area = PaintWindow(args)?.ClientRectangle ?? args.Rectangle;
+            args.Graphics.DrawString(text, statusFont, statusBrush, area.Left + 8, area.Top + 8);
+            if (font is null)
+                statusFont.Dispose();
+        }
+        catch (Exception ex)
+        {
+            LogError(ex);
+        }
+    }
+
+    private IChartWindow? PaintWindow(PaintChartEventArgs args)
+    {
+        if (CurrentChart is null)
+            return null;
+
+        IChartWindow[]? windows = CurrentChart.Windows;
+        if (windows is not null && args.WindowIndex >= 0 && args.WindowIndex < windows.Length)
+            return windows[args.WindowIndex] ?? CurrentChart.MainWindow;
+
+        return CurrentChart.MainWindow;
+    }
+
+    private static void LogError(Exception ex)
+    {
+        try
+        {
+            Core.Instance.Loggers.Log("[Elliott Wave] " + ex, LoggingLevel.Error);
+        }
+        catch (Exception)
+        {
+        }
     }
 
     private void ApplyPreset()
@@ -470,7 +541,7 @@ public sealed class ElliottWaveIndicator : Indicator
 
     private string SymbolName() => Symbol?.Name ?? "";
 
-    private string PeriodName() => HistoricalData.Aggregation.ToString();
+    private string PeriodName() => HistoricalData?.Aggregation?.ToString() ?? "";
 
     private void ApplyPointer()
     {
