@@ -183,7 +183,8 @@ public sealed class ElliottWaveIndicator : Indicator
             SessionTimeZone,
             tick,
             HistoricalData.Count);
-        string display = $"{Shown}|{ShowFibs}|{ShowChannels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{VisibleDegrees}|{PriceFormat()}";
+        EvidenceSelection? emphasis = SharedCounts.Read(SymbolName(), PeriodName())?.Selection;
+        string display = $"{Shown}|{ShowFibs}|{ShowChannels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}";
         bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis);
         if (analyzed)
         {
@@ -193,9 +194,11 @@ public sealed class ElliottWaveIndicator : Indicator
 
         if (scene is null || analyzed || display != displaySignature)
         {
-            scene = cache.Scene(Shown, DisplayOptions(), NoAlternate);
+            scene = cache.Scene(Shown, DisplayOptions(), NoAlternate, emphasis);
             displaySignature = display;
         }
+
+        SharedCounts.Publish(SymbolName(), PeriodName(), cache.Counts, Shown);
 
         if (scene is null || CurrentChart?.MainWindow is null)
             return;
@@ -213,12 +216,16 @@ public sealed class ElliottWaveIndicator : Indicator
                 if (pen is null)
                     continue;
 
+                float width = pen.Width;
+                if (line.Emphasized)
+                    pen.Width = 3f;
                 graphics.DrawLine(
                     pen,
                     (float)converter.GetChartX(line.Time1),
                     (float)converter.GetChartY(line.Price1),
                     (float)converter.GetChartX(line.Time2),
                     (float)converter.GetChartY(line.Price2));
+                pen.Width = width;
             }
 
             if (font is not null && labelBrush is not null)

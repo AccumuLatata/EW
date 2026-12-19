@@ -17,7 +17,14 @@ public sealed record SceneOptions(
 
 public static class SceneBuilder
 {
-    public static ChartScene Build(Pattern? count, SceneOptions options, string? emptyReason = null, string? notice = null)
+    public static IReadOnlyList<ChartLine> Targets(Pattern count)
+    {
+        var lines = new List<ChartLine>();
+        AddTargets(count, lines);
+        return lines;
+    }
+
+    public static ChartScene Build(Pattern? count, SceneOptions options, string? emptyReason = null, string? notice = null, EvidenceSelection? emphasis = null)
     {
         if (count is null)
         {
@@ -99,7 +106,8 @@ public static class SceneBuilder
                         fib.LevelPrice,
                         fib.ToTime,
                         fib.LevelPrice,
-                        $"{fib.Name} {fib.ExpectedRatio.ToString("0.###", CultureInfo.InvariantCulture)}"));
+                        $"{fib.Name} {fib.ExpectedRatio.ToString("0.###", CultureInfo.InvariantCulture)}",
+                        Emphasized(emphasis, StrokeKind.Fibonacci, fib.Name, fib.ExpectedRatio)));
                 }
             }
         }
@@ -108,8 +116,8 @@ public static class SceneBuilder
         {
             foreach (ChannelEvidence channel in count.Channels)
             {
-                lines.Add(ToChart(channel.Base));
-                lines.Add(ToChart(channel.Parallel));
+                lines.Add(ToChart(channel.Base, emphasis));
+                lines.Add(ToChart(channel.Parallel, emphasis));
             }
         }
 
@@ -127,8 +135,14 @@ public static class SceneBuilder
         return string.IsNullOrEmpty(text) ? notice : text + "\n" + notice;
     }
 
-    private static ChartLine ToChart(ChannelLine line) =>
-        new(StrokeKind.Channel, line.Time1, line.Price1, line.Time2, line.Price2, line.Name);
+    private static ChartLine ToChart(ChannelLine line, EvidenceSelection? emphasis) =>
+        new(StrokeKind.Channel, line.Time1, line.Price1, line.Time2, line.Price2, line.Name, Emphasized(emphasis, StrokeKind.Channel, line.Name, 0));
+
+    private static bool Emphasized(EvidenceSelection? emphasis, StrokeKind kind, string name, double ratio) =>
+        emphasis is not null
+        && emphasis.Kind == kind
+        && emphasis.Name == name
+        && Math.Abs(emphasis.ExpectedRatio - ratio) <= 1e-9;
 
     public static string Describe(Pattern count) => Describe(count, "0.########");
 

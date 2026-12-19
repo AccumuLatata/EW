@@ -28,13 +28,13 @@ public sealed class AnalysisCache
 
     public void ReplaceNotice(string notice) => Counts = Counts with { Notice = notice };
 
-    public ChartScene Scene(CountSlot slot, SceneOptions options, string? emptyReason = null)
+    public ChartScene Scene(CountSlot slot, SceneOptions options, string? emptyReason = null, EvidenceSelection? emphasis = null)
     {
         Pattern? count = Counts.Choose(slot);
         string? empty = slot == CountSlot.Alternate && count is null
             ? emptyReason ?? "No diverse alternate in this window."
             : null;
-        return SceneBuilder.Build(count, options, empty, Counts.Notice);
+        return SceneBuilder.Build(count, options, empty, Counts.Notice, emphasis);
     }
 
     public void OnTick(double price, string symbol, string period)
