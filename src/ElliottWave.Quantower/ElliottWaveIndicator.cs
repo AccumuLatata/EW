@@ -176,7 +176,7 @@ public sealed class ElliottWaveIndicator : Indicator
         Description = "Orthodox impulse count with a primary and an alternate. Fibs and channels are the guideline evidence.";
         SeparateWindow = false;
         LineSeries series = AddLineSeries("Elliott", Color.Transparent, 1, LineStyle.Solid);
-        series.Visible = false;
+        series.Visible = true;
     }
 
     public override string ShortName => "Elliott Wave";
@@ -186,6 +186,7 @@ public sealed class ElliottWaveIndicator : Indicator
         try
         {
             CreateResources();
+            SetValue(double.NaN);
         }
         catch (Exception ex)
         {
@@ -260,14 +261,37 @@ public sealed class ElliottWaveIndicator : Indicator
 
     public override void OnPaintChart(PaintChartEventArgs args)
     {
+        Graphics? owned = null;
         try
         {
+            if (args is null)
+                return;
+
+            if (args.Graphics is null)
+            {
+                owned = GraphicsFromHdc(args);
+                if (owned is not null)
+                    args.Graphics = owned;
+            }
+
+            if (args.Graphics is null)
+            {
+                LogOnce("Elliott Wave paint: no graphics surface.");
+                return;
+            }
+
+            LogOnce("Elliott Wave paint.");
+            DrawStatus(args, "Elliott Wave");
             PaintCount(args);
         }
         catch (Exception ex)
         {
             LogError(ex);
             DrawStatus(args, "Elliott Wave: " + ex.GetType().Name + ": " + ex.Message);
+        }
+        finally
+        {
+            owned?.Dispose();
         }
     }
 
@@ -432,17 +456,29 @@ public sealed class ElliottWaveIndicator : Indicator
 
         try
         {
-            Font statusFont = font ?? new Font("Segoe UI", 9f, FontStyle.Regular, GraphicsUnit.Pixel);
-            Brush statusBrush = labelBrush ?? Brushes.DeepSkyBlue;
-            Rectangle area = PaintWindow(args)?.ClientRectangle ?? args.Rectangle;
-            args.Graphics.DrawString(text, statusFont, statusBrush, area.Left + 8, area.Top + 8);
-            if (font is null)
-                statusFont.Dispose();
+            using Font statusFont = new("Segoe UI", 12f, FontStyle.Bold, GraphicsUnit.Pixel);
+            Rectangle area = args.Rectangle;
+            if (area.Width <= 0 || area.Height <= 0)
+                area = PaintWindow(args)?.ClientRectangle ?? new Rectangle(8, 8, 420, 28);
+
+            float x = area.Left + 8;
+            float y = area.Top + 8;
+            SizeF size = args.Graphics.MeasureString(text, statusFont);
+            args.Graphics.FillRectangle(Brushes.Gold, x - 4, y - 2, size.Width + 8, size.Height + 4);
+            args.Graphics.DrawString(text, statusFont, Brushes.Black, x, y);
         }
         catch (Exception ex)
         {
             LogError(ex);
         }
+    }
+
+    private static Graphics? GraphicsFromHdc(PaintChartEventArgs args)
+    {
+        object? hdc = args.GetType().GetProperty("Hdc")?.GetValue(args);
+        if (hdc is IntPtr pointer && pointer != IntPtr.Zero)
+            return Graphics.FromHdc(pointer);
+        return null;
     }
 
     private IChartWindow? PaintWindow(PaintChartEventArgs args)
@@ -458,6 +494,23 @@ public sealed class ElliottWaveIndicator : Indicator
             return windows[args.WindowIndex];
 
         return null;
+    }
+
+    private bool paintLogged;
+
+    private void LogOnce(string message)
+    {
+        if (paintLogged)
+            return;
+
+        paintLogged = true;
+        try
+        {
+            Core.Instance.Loggers.Log("[Elliott Wave] " + message, LoggingLevel.Error);
+        }
+        catch (Exception)
+        {
+        }
     }
 
     private static void LogError(Exception ex)
