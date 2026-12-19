@@ -254,8 +254,6 @@ public sealed class ElliottWaveIndicator : Indicator
 
             return;
         }
-
-        SetValue(double.NaN);
     }
 
     public override void OnPaintChart(PaintChartEventArgs args)
