@@ -21,10 +21,12 @@ public static class AnalysisSignature
         double tickSize,
         int barCount,
         string pinnedOriginUtc = "",
-        string forcedPivotsUtc = "") =>
+        string forcedPivotsUtc = "",
+        BiasMode bias = BiasMode.Off,
+        int higherMultiple = 15) =>
         string.Create(
             System.Globalization.CultureInfo.InvariantCulture,
-            $"{atrLength}|{atrMultiple}|{windowBars}|{maxSwingStep}|{anchorDegree}|{depth}|{preset}|{windowMode}|{sessionStart}|{sessionEnd}|{sessionTimeZone}|{tickSize}|{barCount}|{pinnedOriginUtc}|{forcedPivotsUtc}");
+            $"{atrLength}|{atrMultiple}|{windowBars}|{maxSwingStep}|{anchorDegree}|{depth}|{preset}|{windowMode}|{sessionStart}|{sessionEnd}|{sessionTimeZone}|{tickSize}|{barCount}|{pinnedOriginUtc}|{forcedPivotsUtc}|{bias}|{higherMultiple}");
 
     public static bool Changed(string previous, string next) => !string.Equals(previous, next, StringComparison.Ordinal);
 }

@@ -343,7 +343,7 @@ Goal: a one-minute count can be preferred in the direction implied by a higher-t
 In scope:
 
 - DAY-7.
-- The indicator requests the higher timeframe through the Quantower historical-data API and drops the forming higher-timeframe bar. The multiple is a setting, default 15, meaning a 15-times-higher aggregation of the chart period. The core never requests data.
+- The indicator requests the higher timeframe through the Quantower historical-data API and drops the forming higher-timeframe bar. The multiple is a setting, default 15, meaning a 15-times-higher aggregation of the chart period. The core never requests data. The public history example is `Symbol.GetHistory(Period, fromTime)`. This pull request multiplies the chart's `HistoryAggregationTime` period by the setting, calls that method, and passes every bar except the last into the analyzer. This machine has no Quantower binary, so that call was not compiled here.
 - The higher-timeframe bars are analyzed with the same analyzer, depth 2. `ImpliedTrend` is the impulse's own direction, the opposite of a zigzag or flat's direction, and neutral for a triangle, a combination, or a missing count.
 - Bias setting: Off, With higher timeframe, Against higher timeframe. Off is the default.
 - With the bias on, the primary is the best hypothesis whose `ImpliedTrend` matches the preferred direction and whose last pivot is the latest swing, using the COUNT-1 fallback when needed. The best hypothesis in the other non-neutral direction becomes the alternate when it exists. A neutral hypothesis becomes primary only when no directional hypothesis exists. Turning bias off restores COUNT-1.
