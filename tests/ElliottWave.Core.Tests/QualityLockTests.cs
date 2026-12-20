@@ -79,7 +79,7 @@ public class QualityLockTests
         Assert.DoesNotContain("Nested waves were not found", shallow.Notice ?? "", StringComparison.Ordinal);
     }
 
-    // Q-06 may change the miss to 0. The impulse is taken from ImpulseScanner.Find, because the returned count is not that impulse.
+    // Q-06 updates the miss to 0. The impulse is taken from ImpulseScanner.Find, because the returned count is not that impulse.
     [Fact]
     public void Gap_channel_miss_is_locked()
     {
@@ -89,14 +89,16 @@ public class QualityLockTests
             .FirstOrDefault(pattern => pattern.Family == PatternFamily.Impulse && pattern.End.BarIndex == 5);
 
         Assert.NotNull(impulse);
-        ChannelEvidence channel = impulse.Channels.Single(item => item.Name == "Base channel");
+        ChartScene scene = SceneBuilder.Build(impulse, new SceneOptions(false, true, false));
+        ChartLine channel = scene.Lines.Single(line => line.Kind == StrokeKind.Channel && line.Label == "Base channel base");
+        Assert.NotNull(channel.Bar1);
+        Assert.NotNull(channel.Bar2);
         Bar wave2 = bars[2];
-        double span = channel.Base.Time2.Ticks - channel.Base.Time1.Ticks;
-        double fraction = (wave2.TimeUtc.Ticks - channel.Base.Time1.Ticks) / span;
-        double drawn = channel.Base.Price1 + (fraction * (channel.Base.Price2 - channel.Base.Price1));
+        double fraction = (wave2.Index - channel.Bar1.Value) / (double)(channel.Bar2.Value - channel.Bar1.Value);
+        double drawn = channel.Price1 + (fraction * (channel.Price2 - channel.Price1));
         double miss = Math.Abs(drawn - wave2.Low);
 
-        Assert.Equal(9.9827, miss, precision: 2);
+        Assert.Equal(0, miss, precision: 2);
     }
 
     private static readonly double[] NestedImpulse =

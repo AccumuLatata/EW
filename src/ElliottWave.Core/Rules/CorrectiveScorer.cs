@@ -166,7 +166,7 @@ public static class CorrectiveScorer
     }
 
     private static ChannelLine Line(string name, TrendLine line, Swing from, Swing to) =>
-        new(name, from.TimeUtc, line.PriceAt(from.X), to.TimeUtc, line.PriceAt(to.X));
+        new(name, from.TimeUtc, line.PriceAt(from.X), to.TimeUtc, line.PriceAt(to.X), from.BarIndex, to.BarIndex);
 
     private static double Proximity(double deviation, double full = 0.03, double zero = 0.12)
     {

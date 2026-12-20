@@ -10,7 +10,7 @@ namespace ElliottWave.Quantower;
 
 /// <summary>
 /// Chart indicator. The count is calculated in ElliottWave.Core and painted here.
-/// Counts update when a bar closes. Fibonacci levels and channels are off until the user turns them on.
+/// Counts update when a bar closes. Fibonacci levels stay off until the user turns them on. Channels start on.
 /// </summary>
 public sealed class ElliottWaveIndicator : Indicator
 {
@@ -19,6 +19,7 @@ public sealed class ElliottWaveIndicator : Indicator
     private readonly AnalysisCache cache = new();
     private readonly Dictionary<string, Brush> degreeBrushes = [];
     private ChartScene? scene;
+    private IReadOnlyList<Bar> drawnBars = [];
     private string analysisSignature = "";
     private string displaySignature = "";
     private ChartPreset appliedPreset = ChartPreset.Intraday;
@@ -44,7 +45,7 @@ public sealed class ElliottWaveIndicator : Indicator
     public bool ShowFibs { get; set; }
 
     [InputParameter("Show channels", 30)]
-    public bool ShowChannels { get; set; }
+    public bool ShowChannels { get; set; } = true;
 
     [InputParameter("Show reasoning", 40)]
     public bool ShowReasoning { get; set; }
@@ -400,9 +401,9 @@ public sealed class ElliottWaveIndicator : Indicator
                     pen.Width = 3f;
                 graphics.DrawLine(
                     pen,
-                    (float)converter.GetChartX(line.Time1),
+                    ChartX(converter, line.Bar1, line.Time1),
                     (float)converter.GetChartY(line.Price1),
-                    (float)converter.GetChartX(line.Time2),
+                    ChartX(converter, line.Bar2, line.Time2),
                     (float)converter.GetChartY(line.Price2));
                 pen.Width = width;
             }
@@ -599,6 +600,7 @@ public sealed class ElliottWaveIndicator : Indicator
         TimeOnly start = TimeOnly.TryParse(SessionStart, out TimeOnly parsedStart) ? parsedStart : new TimeOnly(9, 30);
         TimeOnly end = TimeOnly.TryParse(SessionEnd, out TimeOnly parsedEnd) ? parsedEnd : new TimeOnly(16, 0);
         IReadOnlyList<Bar> selected = SessionWindow.Select(bars, WindowMode, start, end, SessionTimeZone, out string? sessionNotice);
+        drawnBars = selected;
         int window = WindowMode == WindowMode.Chart ? SessionWindow.ChartCap : WindowBars;
         double tickSize = Symbol != null && Symbol.TickSize > 0 ? Symbol.TickSize : 0.01;
         bool forming = SessionWindow.LastBarIsForming(bars, selected);
@@ -633,6 +635,13 @@ public sealed class ElliottWaveIndicator : Indicator
 
         if (AlertOnWaveComplete)
             Publish(cache.Pending);
+    }
+
+    private float ChartX(IChartWindowCoordinatesConverter converter, int? barIndex, DateTime time)
+    {
+        if (barIndex is int index && index >= 0 && index < drawnBars.Count)
+            time = drawnBars[index].TimeUtc;
+        return (float)converter.GetChartX(time);
     }
 
     private void DrawTarget(Graphics graphics, IChartWindow window, ChartLine line)

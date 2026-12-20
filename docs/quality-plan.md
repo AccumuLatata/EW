@@ -235,7 +235,7 @@ In scope:
 - `ChartLine` gains the two bar indexes. Existing tests that read time and price stay valid. New assertions read the indexes.
 - `SceneBuilder` copies the pivot bar index onto impulse lines and channel lines. The indicator uses the bar index to get the chart X when the index is present.
 - `Gap_channel_passes_through_wave_two` uses GapImpulse. The base channel price at the wave-2 bar equals the wave-2 price, within `PriceMath.Epsilon`. The Q-01 miss lock is updated to a miss of 0.
-- `Child_channels_are_drawn_when_channels_are_shown` uses the NestedImpulse primary from Q-02, `ShowChannels` true. The scene contains more channel lines than the parent channel count alone. With `ShowChannels` false, the scene contains no channel lines.
+- `Child_channels_are_drawn_when_channels_are_shown` uses the NestedImpulse primary from Q-02, `ShowChannels` true. That primary is a Minuette double zigzag. Its channel list is already the two child corrective channels, so the scene draws each of those channels once. The NestedImpulse alternate at the same settings is a Minuette zigzag whose children own channels the parent does not store. With `ShowChannels` true, that alternate scene contains more channel lines than the parent channel count alone. With `ShowChannels` false, both scenes contain no channel lines. The earlier sentence that the primary scene contains more channel lines than the parent count was wrong, because those child channels are already on the parent.
 - `Show channels` default becomes On. README and the indicator default change in this pull request. Existing tests that pass `ShowChannels` explicitly stay unchanged.
 - Triangle boundary lines use the same bar-index drawing.
 - `Evidence_toggle_does_not_rescan` still passes.

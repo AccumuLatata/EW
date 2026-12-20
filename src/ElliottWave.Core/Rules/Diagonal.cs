@@ -43,8 +43,8 @@ public static class Diagonal
         var boundary = new TrendLine(end1.X, end1.Price, end3.X, end3.Price);
         ChannelEvidence throwLine = new(
             "Throw-over",
-            new ChannelLine("1-3 boundary", end1.TimeUtc, end1.Price, end3.TimeUtc, end3.Price),
-            new ChannelLine("1-3 boundary extended", end3.TimeUtc, end3.Price, end5.TimeUtc, boundary.PriceAt(end5.X)),
+            new ChannelLine("1-3 boundary", end1.TimeUtc, end1.Price, end3.TimeUtc, end3.Price, end1.BarIndex, end3.BarIndex),
+            new ChannelLine("1-3 boundary extended", end3.TimeUtc, end3.Price, end5.TimeUtc, boundary.PriceAt(end5.X), end3.BarIndex, end5.BarIndex),
             throwOver ? 0 : 1);
         return new Pattern(
             family,

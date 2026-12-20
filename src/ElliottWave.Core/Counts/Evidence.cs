@@ -29,7 +29,9 @@ public sealed record ChannelLine(
     DateTime Time1,
     double Price1,
     DateTime Time2,
-    double Price2);
+    double Price2,
+    int Bar1 = -1,
+    int Bar2 = -1);
 
 public sealed record ChannelEvidence(string Name, ChannelLine Base, ChannelLine Parallel, double Deviation);
 
@@ -42,7 +44,9 @@ public sealed record ChartLine(
     DateTime Time2,
     double Price2,
     string Label,
-    bool Emphasized = false);
+    bool Emphasized = false,
+    int? Bar1 = null,
+    int? Bar2 = null);
 
 public sealed record ChartLabel(DateTime Time, double Price, string Text, bool Above, bool Hollow = false, string Degree = "");
 
