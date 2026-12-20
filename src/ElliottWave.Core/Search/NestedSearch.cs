@@ -23,7 +23,8 @@ public static class NestedSearch
         IReadOnlyList<Swing> swings,
         List<Pattern> found,
         int depth,
-        string anchor)
+        string anchor,
+        HashSet<int>? majorEndpointBars = null)
     {
         depth = Math.Clamp(depth, 1, Degree.MaxDepth);
         anchor = Degree.Normalize(anchor);
@@ -62,6 +63,13 @@ public static class NestedSearch
                 kept = BestFromStart(kept, 1);
             built = kept;
             pool = kept;
+        }
+
+        if (majorEndpointBars is not null)
+        {
+            built = built
+                .Where(pattern => majorEndpointBars.Contains(pattern.Origin.BarIndex) && majorEndpointBars.Contains(pattern.End.BarIndex))
+                .ToList();
         }
 
         return built;
