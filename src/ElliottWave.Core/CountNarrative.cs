@@ -79,6 +79,7 @@ public static class CountNarrative
         PatternPhase.WaveA => "wave B",
         PatternPhase.WaveB => "wave C",
         PatternPhase.WaveC when IsTriangle(count.Family) => "wave D",
+        PatternPhase.WaveC when IsCombination(count.Family) => CombinationNext(count),
         PatternPhase.WaveC => "the end of wave C",
         PatternPhase.WaveD => "wave E",
         PatternPhase.WaveE => "the end of wave E",
@@ -88,6 +89,19 @@ public static class CountNarrative
 
     private static bool IsTriangle(PatternFamily family) =>
         family is PatternFamily.ContractingTriangle or PatternFamily.BarrierTriangle or PatternFamily.ExpandingTriangle;
+
+    private static bool IsCombination(PatternFamily family) =>
+        family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree;
+
+    private static string CombinationNext(Pattern count)
+    {
+        int pivots = count.Pivots.Count;
+        if (pivots is 6 or 10)
+            return "wave B of the unfinished last leg";
+        if (pivots is 7 or 11)
+            return "wave C of the unfinished last leg";
+        return "the end of the unfinished last leg";
+    }
 
     private static bool IsMotive(PatternFamily family) =>
         family is PatternFamily.Impulse or PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal;

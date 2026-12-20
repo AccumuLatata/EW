@@ -100,7 +100,7 @@ public static class PanelChecklist
     {
         ArgumentNullException.ThrowIfNull(shared);
         var rows = new List<PanelRow>();
-        foreach (string sentence in CountNarrative.Sentences(shared.Counts, shared.Slot))
+        foreach (string sentence in CountNarrative.Sentences(shared.Counts, shared.Slot, shared.PriceFormat))
             rows.Add(new PanelRow("Narrative", sentence, null));
         rows.Add(new PanelRow("Series", shared.Symbol + " " + shared.Period, null));
         rows.AddRange(Rows(shared.Counts.Choose(shared.Slot), shared.LastAtr));

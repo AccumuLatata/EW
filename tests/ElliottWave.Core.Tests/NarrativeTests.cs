@@ -75,16 +75,29 @@ public class NarrativeTests
     }
 
     [Fact]
+    public void Combination_wave_c_expects_the_next_leg_wave()
+    {
+        Bar[] bars = Points([100, 130, 110, 140, 115, 150]);
+        CountSet counts = ElliottWaveAnalyzer.Analyze(bars, new AnalysisRequest(3, 0.05, 400, 5, 1, Degree.Minute));
+        Assert.NotNull(counts.Primary);
+        Assert.Equal(PatternPhase.WaveC, counts.Primary.Phase);
+        Assert.True(counts.Primary.Family is PatternFamily.DoubleZigzag or PatternFamily.DoubleThree);
+        string next = CountNarrative.Sentences(counts, CountSlot.Primary)[3];
+        Assert.Equal("Next: wave B of the unfinished last leg.", next);
+    }
+
+    [Fact]
     public void Panel_matches_the_chart_narrative()
     {
         SharedCounts.Clear();
         Bar[] bars = Points([400, 340, 370, 280, 310, 240, 280, 255, 300]);
         var cache = new AnalysisCache();
         cache.OnBarClose(bars, new AnalysisRequest(3, 0.05, 400, 5, 1, Degree.Minute), "TEST", "1m");
-        SharedCounts.Publish("TEST", "1m", cache.Counts, CountSlot.Primary, cache.LastAtr);
+        string format = PriceText.Format(0.01);
+        SharedCounts.Publish("TEST", "1m", cache.Counts, CountSlot.Primary, cache.LastAtr, format);
 
-        ChartScene scene = cache.Scene(CountSlot.Primary, new SceneOptions(false, false, true));
-        IReadOnlyList<string> sentences = CountNarrative.Sentences(cache.Counts, CountSlot.Primary);
+        ChartScene scene = cache.Scene(CountSlot.Primary, new SceneOptions(false, false, true, PriceFormat: format));
+        IReadOnlyList<string> sentences = CountNarrative.Sentences(cache.Counts, CountSlot.Primary, format);
         IReadOnlyList<PanelRow> rows = PanelChecklist.Rows(SharedCounts.Read("TEST", "1m")!);
         string[] panel = rows.Where(row => row.Kind == "Narrative").Select(row => row.Text).ToArray();
 
