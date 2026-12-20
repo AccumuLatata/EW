@@ -23,6 +23,7 @@ public sealed class ElliottWaveIndicator : Indicator
     private string displaySignature = "";
     private ChartPreset appliedPreset = ChartPreset.Intraday;
     private Font? font;
+    private int drawnFontSize;
     private Pen? impulsePen;
     private Pen? fibPen;
     private Pen? channelPen;
@@ -52,6 +53,9 @@ public sealed class ElliottWaveIndicator : Indicator
 
     [InputParameter("Show targets", 42)]
     public bool ShowTargets { get; set; }
+
+    [InputParameter("Font size", 43, 8, 32, 1, 0)]
+    public int FontSize { get; set; } = 14;
 
     [InputParameter("ATR length", 50, 1, 200, 1, 0)]
     public int AtrLength { get; set; } = 14;
@@ -195,10 +199,17 @@ public sealed class ElliottWaveIndicator : Indicator
 
     private void CreateResources()
     {
-        if (font is not null)
+        int size = Math.Clamp(FontSize, 8, 32);
+        if (font is null || drawnFontSize != size)
+        {
+            font?.Dispose();
+            font = new Font("Segoe UI", size, FontStyle.Regular, GraphicsUnit.Pixel);
+            drawnFontSize = size;
+        }
+
+        if (impulsePen is not null)
             return;
 
-        font = new Font("Segoe UI", 9f, FontStyle.Regular, GraphicsUnit.Pixel);
         impulsePen = new Pen(Color.DeepSkyBlue, 2f);
         fibPen = new Pen(Color.FromArgb(170, Color.Goldenrod), 1f);
         channelPen = new Pen(Color.FromArgb(180, Color.MediumPurple), 1f) { DashStyle = DashStyle.Dash };
@@ -278,7 +289,6 @@ public sealed class ElliottWaveIndicator : Indicator
             }
 
             LogOnce("Elliott Wave paint.");
-            DrawStatus(args, "Elliott Wave");
             PaintCount(args);
         }
         catch (Exception ex)
@@ -391,7 +401,7 @@ public sealed class ElliottWaveIndicator : Indicator
                 foreach (ChartLabel label in scene.Labels)
                 {
                     float x = (float)converter.GetChartX(label.Time);
-                    float y = (float)converter.GetChartY(label.Price) + (label.Above ? -16 : 4);
+                    float y = (float)converter.GetChartY(label.Price) + (label.Above ? -(drawnFontSize + 8) : 4);
                     if (label.Hollow && hollowPen is not null)
                         graphics.DrawEllipse(hollowPen, x - 3, y - 3, 6, 6);
                     Brush brush = degreeBrushes.TryGetValue(label.Degree, out Brush? degreeBrush) && degreeBrush is not null
@@ -400,22 +410,11 @@ public sealed class ElliottWaveIndicator : Indicator
                     graphics.DrawString(label.Text, font, brush, x, y);
                 }
 
-                string status = ChartStatus();
-                graphics.DrawString(
-                    status,
-                    font,
-                    labelBrush,
-                    window.ClientRectangle.Left + 8,
-                    window.ClientRectangle.Top + 8);
+                Rectangle area = window.ClientRectangle;
+                float textY = area.Top + 8;
+                textY = DrawRight(graphics, font, labelBrush, area, ChartStatus(), textY);
                 if (!string.IsNullOrEmpty(scene.Reasoning))
-                {
-                    graphics.DrawString(
-                        scene.Reasoning,
-                        font,
-                        labelBrush,
-                        window.ClientRectangle.Left + 8,
-                        window.ClientRectangle.Top + 28);
-                }
+                    DrawRight(graphics, font, labelBrush, area, scene.Reasoning, textY + 4);
             }
         }
         finally
@@ -453,14 +452,15 @@ public sealed class ElliottWaveIndicator : Indicator
 
         try
         {
-            using Font statusFont = new("Segoe UI", 12f, FontStyle.Bold, GraphicsUnit.Pixel);
+            int sizePx = Math.Clamp(FontSize, 8, 32);
+            using Font statusFont = new("Segoe UI", sizePx, FontStyle.Bold, GraphicsUnit.Pixel);
             Rectangle area = args.Rectangle;
             if (area.Width <= 0 || area.Height <= 0)
                 area = PaintWindow(args)?.ClientRectangle ?? new Rectangle(8, 8, 420, 28);
 
-            float x = area.Left + 8;
-            float y = area.Top + 8;
             SizeF size = args.Graphics.MeasureString(text, statusFont);
+            float x = area.Right - size.Width - 12;
+            float y = area.Top + 8;
             args.Graphics.FillRectangle(Brushes.Gold, x - 4, y - 2, size.Width + 8, size.Height + 4);
             args.Graphics.DrawString(text, statusFont, Brushes.Black, x, y);
         }
@@ -468,6 +468,19 @@ public sealed class ElliottWaveIndicator : Indicator
         {
             LogError(ex);
         }
+    }
+
+    private static float DrawRight(Graphics graphics, Font font, Brush brush, Rectangle area, string text, float y)
+    {
+        foreach (string line in text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
+        {
+            SizeF size = graphics.MeasureString(line, font);
+            float x = area.Right - size.Width - 12;
+            graphics.DrawString(line, font, brush, x, y);
+            y += size.Height;
+        }
+
+        return y;
     }
 
     private static Graphics? GraphicsFromHdc(PaintChartEventArgs args)
