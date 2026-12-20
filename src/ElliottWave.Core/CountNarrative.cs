@@ -16,34 +16,32 @@ public static class CountNarrative
 
         return
         [
-            Preferred(selected),
-            Alternate(counts, slot),
+            slot == CountSlot.Alternate ? Reading("Alternate reading", selected) : Reading("Preferred reading", selected),
+            OtherReading(counts, slot),
             Invalidation(selected, priceFormat),
             NextWave(selected),
         ];
     }
 
-    private static string Preferred(Pattern count)
+    private static string Reading(string label, Pattern count)
     {
         string direction = count.Direction == WaveDirection.Bullish ? "bullish" : "bearish";
-        return $"Preferred reading: {count.Degree} {Family(count.Family)}, {direction}, phase {count.Phase}.";
+        return $"{label}: {count.Degree} {Family(count.Family)}, {direction}, phase {count.Phase}.";
     }
 
-    private static string Alternate(CountSet counts, CountSlot slot)
+    private static string OtherReading(CountSet counts, CountSlot slot)
     {
         if (slot == CountSlot.Alternate)
         {
             if (counts.Primary is not Pattern primary)
                 return "No diverse alternate.";
-            string direction = primary.Direction == WaveDirection.Bullish ? "bullish" : "bearish";
-            return $"Primary reading: {primary.Degree} {Family(primary.Family)}, {direction}, phase {primary.Phase}.";
+            return Reading("Primary reading", primary);
         }
 
         if (counts.Alternate is not Pattern alternate)
             return "No diverse alternate.";
 
-        string side = alternate.Direction == WaveDirection.Bullish ? "bullish" : "bearish";
-        return $"Alternate reading: {alternate.Degree} {Family(alternate.Family)}, {side}, phase {alternate.Phase}.";
+        return Reading("Alternate reading", alternate);
     }
 
     private static string Invalidation(Pattern count, string priceFormat)
@@ -52,13 +50,14 @@ public static class CountNarrative
             return "Invalidation: none stored.";
 
         string price = count.InvalidationPrice.ToString(string.IsNullOrWhiteSpace(priceFormat) ? "0.########" : priceFormat, CultureInfo.InvariantCulture);
-        return $"Invalidation {price}: {count.InvalidationRule}.";
+        string rule = count.InvalidationRule.TrimEnd('.');
+        return $"Invalidation {price}: {rule}.";
     }
 
     private static string NextWave(Pattern count)
     {
         if (count.Phase != PatternPhase.Complete)
-            return "Next: " + After(count.Phase) + ".";
+            return "Next: " + After(count) + ".";
 
         if (IsMotive(count.Family))
         {
@@ -70,7 +69,7 @@ public static class CountNarrative
         return $"Next: the pattern is complete, and the next structure is a {trend} motive wave in the direction of the larger trend.";
     }
 
-    private static string After(PatternPhase phase) => phase switch
+    private static string After(Pattern count) => count.Phase switch
     {
         PatternPhase.Wave1 => "wave 2",
         PatternPhase.Wave2 => "wave 3",
@@ -79,12 +78,16 @@ public static class CountNarrative
         PatternPhase.Wave5 => "the end of wave 5",
         PatternPhase.WaveA => "wave B",
         PatternPhase.WaveB => "wave C",
-        PatternPhase.WaveC => "wave D",
+        PatternPhase.WaveC when IsTriangle(count.Family) => "wave D",
+        PatternPhase.WaveC => "the end of wave C",
         PatternPhase.WaveD => "wave E",
         PatternPhase.WaveE => "the end of wave E",
         PatternPhase.Connector => "the next corrective leg",
         _ => "the next wave",
     };
+
+    private static bool IsTriangle(PatternFamily family) =>
+        family is PatternFamily.ContractingTriangle or PatternFamily.BarrierTriangle or PatternFamily.ExpandingTriangle;
 
     private static bool IsMotive(PatternFamily family) =>
         family is PatternFamily.Impulse or PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal;

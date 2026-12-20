@@ -27,6 +27,54 @@ public class NarrativeTests
     }
 
     [Fact]
+    public void Alternate_slot_does_not_call_the_alternate_preferred()
+    {
+        Bar[] bars = Points([100, 120, 110, 160, 145, 175]);
+        var cache = new AnalysisCache();
+        cache.OnBarClose(bars, new AnalysisRequest(3, 0.05, 400, 5, 1, Degree.Minute), "TEST", "1m");
+        Assert.NotNull(cache.Counts.Alternate);
+
+        IReadOnlyList<string> sentences = CountNarrative.Sentences(cache.Counts, CountSlot.Alternate);
+        Assert.StartsWith("Alternate reading:", sentences[0], StringComparison.Ordinal);
+        Assert.StartsWith("Primary reading:", sentences[1], StringComparison.Ordinal);
+        Assert.DoesNotContain("Preferred reading:", sentences[0], StringComparison.Ordinal);
+
+        ChartScene scene = cache.Scene(CountSlot.Alternate, new SceneOptions(false, false, true));
+        Assert.Contains(sentences[0], scene.Reasoning ?? "", StringComparison.Ordinal);
+        Assert.Contains(sentences[1], scene.Reasoning ?? "", StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Developing_flat_does_not_expect_wave_d()
+    {
+        DateTime end = DateTime.UnixEpoch.AddMinutes(3);
+        var flat = new Pattern(
+            PatternFamily.RegularFlat,
+            WaveDirection.Bullish,
+            Degree.Minute,
+            [
+                new Swing(0, 0, DateTime.UnixEpoch, 100, SwingKind.Low, false),
+                new Swing(1, 1, DateTime.UnixEpoch.AddMinutes(1), 120, SwingKind.High, false),
+                new Swing(2, 2, DateTime.UnixEpoch.AddMinutes(2), 102, SwingKind.Low, false),
+                new Swing(3, 3, end, 118, SwingKind.High, true),
+            ],
+            [],
+            PatternPhase.WaveC,
+            PivotStatus.Developing,
+            false,
+            1,
+            1,
+            double.NaN,
+            "",
+            [new RuleCheck("fixture", true, true, "fixture")],
+            [],
+            []);
+        var counts = new CountSet(flat, null);
+        string next = CountNarrative.Sentences(counts, CountSlot.Primary)[3];
+        Assert.Equal("Next: the end of wave C.", next);
+    }
+
+    [Fact]
     public void Panel_matches_the_chart_narrative()
     {
         SharedCounts.Clear();

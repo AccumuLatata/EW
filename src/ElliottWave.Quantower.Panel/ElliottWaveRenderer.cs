@@ -59,26 +59,27 @@ public sealed class ElliottWaveRenderer : Renderer
         IReadOnlyList<PanelRow> next = missing is not null || shared is null
             ? [new PanelRow("Empty", missing ?? "No count published.", null)]
             : PanelChecklist.Rows(shared);
-        lock (rows)
-        {
-            rows.Clear();
-            rows.AddRange(next);
-        }
-
         using var brush = new SolidBrush(Color.Black);
         int y = 8;
         int width = Math.Max(40, boundsWidth - 16);
-        rowTops.Clear();
+        var tops = new List<int>();
         foreach (PanelRow row in next)
         {
-            rowTops.Add(y);
+            tops.Add(y);
             string text = row.Kind + "  " + row.Text;
             SizeF size = graphics.MeasureString(text, font, width);
             graphics.DrawString(text, font, brush, new RectangleF(8, y, width, size.Height));
             y += Math.Max(18, (int)Math.Ceiling(size.Height) + 2);
         }
 
-        rowTops.Add(y);
+        tops.Add(y);
+        lock (rows)
+        {
+            rows.Clear();
+            rows.AddRange(next);
+            rowTops.Clear();
+            rowTops.AddRange(tops);
+        }
     }
 
     private void OnMouseDown(NativeMouseEventArgs args)
