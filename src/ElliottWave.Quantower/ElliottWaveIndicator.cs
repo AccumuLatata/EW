@@ -363,7 +363,7 @@ public sealed class ElliottWaveIndicator : Indicator
             displaySignature = display;
         }
 
-        SharedCounts.Publish(SymbolName(), PeriodName(), cache.Counts, Shown);
+        SharedCounts.Publish(SymbolName(), PeriodName(), cache.Counts, Shown, cache.LastAtr);
 
         if (scene is null)
         {

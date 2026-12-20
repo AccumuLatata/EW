@@ -9,7 +9,7 @@ public sealed record PanelRow(string Kind, string Text, EvidenceSelection? Selec
 /// </summary>
 public static class PanelChecklist
 {
-    public static IReadOnlyList<PanelRow> Rows(Pattern? count)
+    public static IReadOnlyList<PanelRow> Rows(Pattern? count, double latestAtr = double.NaN)
     {
         if (count is null)
             return [new PanelRow("Empty", "No valid count in this window.", null)];
@@ -71,7 +71,7 @@ public static class PanelChecklist
         }
 
         bool drewThrust = false;
-        foreach (ChartLine target in SceneBuilder.Targets(count))
+        foreach (ChartLine target in SceneBuilder.Targets(count, latestAtr))
         {
             double low = Math.Min(target.Price1, target.Price2);
             double high = Math.Max(target.Price1, target.Price2);
@@ -103,7 +103,7 @@ public static class PanelChecklist
         {
             new("Series", shared.Symbol + " " + shared.Period, null),
         };
-        rows.AddRange(Rows(shared.Counts.Choose(shared.Slot)));
+        rows.AddRange(Rows(shared.Counts.Choose(shared.Slot), shared.LastAtr));
         return rows;
     }
 

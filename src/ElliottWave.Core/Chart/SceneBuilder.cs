@@ -18,14 +18,14 @@ public sealed record SceneOptions(
 
 public static class SceneBuilder
 {
-    public static IReadOnlyList<ChartLine> Targets(Pattern count)
+    public static IReadOnlyList<ChartLine> Targets(Pattern count, double latestAtr = double.NaN)
     {
         var lines = new List<ChartLine>();
-        AddTargets(count, lines);
+        AddTargets(count, lines, latestAtr);
         return lines;
     }
 
-    public static ChartScene Build(Pattern? count, SceneOptions options, string? emptyReason = null, string? notice = null, EvidenceSelection? emphasis = null, Pattern? context = null)
+    public static ChartScene Build(Pattern? count, SceneOptions options, string? emptyReason = null, string? notice = null, EvidenceSelection? emphasis = null, Pattern? context = null, double latestAtr = double.NaN)
     {
         if (count is null)
         {
@@ -35,8 +35,8 @@ public static class SceneBuilder
         var lines = new List<ChartLine>();
         var labels = new List<ChartLabel>();
         if (options.ShowContext && context is not null)
-            AddPattern(context, options, lines, labels, emphasis: null, evidence: false, channels: false);
-        AddPattern(count, options, lines, labels, emphasis, evidence: true, channels: true);
+            AddPattern(context, options, lines, labels, emphasis: null, evidence: false, channels: false, latestAtr);
+        AddPattern(count, options, lines, labels, emphasis, evidence: true, channels: true, latestAtr);
         StackLabels(labels);
         return new ChartScene(lines, labels, Reasoning(options, Describe(count, options.PriceFormat), notice));
     }
@@ -48,7 +48,8 @@ public static class SceneBuilder
         List<ChartLabel> labels,
         EvidenceSelection? emphasis,
         bool evidence,
-        bool channels)
+        bool channels,
+        double latestAtr)
     {
         if (DegreeVisible(options, count.Degree))
         {
@@ -106,7 +107,7 @@ public static class SceneBuilder
             }
 
             if (options.ShowTargets)
-                AddTargets(count, lines);
+                AddTargets(count, lines, latestAtr);
 
             if (options.ShowFibs)
             {
@@ -139,7 +140,7 @@ public static class SceneBuilder
         }
 
         foreach (Pattern child in count.Children)
-            AddPattern(child, options, lines, labels, emphasis, evidence: false, channels);
+            AddPattern(child, options, lines, labels, emphasis, evidence: false, channels, latestAtr);
     }
 
     private static void StackLabels(List<ChartLabel> labels)
@@ -235,7 +236,7 @@ public static class SceneBuilder
         return text.ToString();
     }
 
-    private static void AddTargets(Pattern count, List<ChartLine> lines)
+    private static void AddTargets(Pattern count, List<ChartLine> lines, double latestAtr)
     {
         int next = ExpectedSign(count);
         FibEvidence? cluster = count.Fibs.FirstOrDefault(fib =>
@@ -264,6 +265,7 @@ public static class SceneBuilder
 
         FibEvidence[] ahead = count.Fibs
             .Where(fib => GuidelinePass.IsPriceLevel(fib.Name) && Ahead(fib.LevelPrice, count.End.Price, next))
+            .Where(fib => !double.IsFinite(latestAtr) || Math.Abs(fib.LevelPrice - count.End.Price) <= 4 * latestAtr)
             .OrderBy(fib => Math.Abs(fib.LevelPrice - count.End.Price))
             .ToArray();
         if (ahead.Length == 0)
