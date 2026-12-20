@@ -145,6 +145,8 @@ public static class ElliottWaveAnalyzer
             notice = Join(notice, "Origin pinned at " + pinnedAt.TimeUtc.ToString("o", System.Globalization.CultureInfo.InvariantCulture) + ".");
         if (chosen.Primary is Pattern primary && latestSwing >= 0 && primary.End.BarIndex != latestSwing)
             notice = Join(notice, "The count ends before the latest swing.");
+        if (chosen.Primary is Pattern built && !string.Equals(built.Degree, anchor, StringComparison.Ordinal))
+            notice = Join(notice, "Anchor " + anchor + " was not assembled. Showing " + built.Degree + ".");
         if (request.Bias != BiasMode.Off)
             notice = Join(notice, BiasSentence(request.Bias, higher));
         if (!string.IsNullOrEmpty(forcedNotice))
