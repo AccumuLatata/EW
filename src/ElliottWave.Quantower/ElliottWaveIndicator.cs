@@ -448,7 +448,10 @@ public sealed class ElliottWaveIndicator : Indicator
             targets = drawn ? ", targets on" : ", no target zone";
         }
 
-        return $"Elliott Wave: {count.Degree} {count.Family}, {fibs}, {channels}{targets}";
+        string status = $"Elliott Wave: {count.Degree} {count.Family}, {fibs}, {channels}{targets}";
+        if (!string.IsNullOrEmpty(cache.Counts.Notice))
+            status += "\n" + cache.Counts.Notice;
+        return status;
     }
 
     private string EmptyStatus()
@@ -456,7 +459,12 @@ public sealed class ElliottWaveIndicator : Indicator
         if (Shown == CountSlot.Alternate && cache.Counts.Alternate is null)
             return NoAlternate;
         if (cache.Counts.Primary is null)
-            return "No valid count in this window. Depth 3 needs nested waves. Set Depth to 1.";
+        {
+            return string.IsNullOrEmpty(cache.Counts.Notice)
+                ? "No valid count in this window."
+                : cache.Counts.Notice;
+        }
+
         return "The count is hidden by Visible degrees.";
     }
 
