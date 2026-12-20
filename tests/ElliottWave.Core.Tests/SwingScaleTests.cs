@@ -44,13 +44,32 @@ public class SwingScaleTests
         Assert.NotNull(run.Counts.Primary);
         Assert.NotNull(run.MajorSwings);
         var majorBars = run.MajorSwings.Select(swing => swing.BarIndex).ToHashSet();
-        Assert.All(run.Counts.Primary.Pivots, pivot => Assert.Contains(pivot.BarIndex, majorBars));
+        Assert.Contains(run.Counts.Primary.Origin.BarIndex, majorBars);
+        Assert.Contains(run.Counts.Primary.End.BarIndex, majorBars);
+        if (run.Counts.Primary.Children.Count == 0)
+            Assert.All(run.Counts.Primary.Pivots, pivot => Assert.Contains(pivot.BarIndex, majorBars));
+        else
+            Assert.All(run.Counts.Primary.Children, child =>
+            {
+                Assert.Contains(child.Origin.BarIndex, majorBars);
+                Assert.Contains(child.End.BarIndex, majorBars);
+            });
         Assert.Contains(run.Swings, swing => !majorBars.Contains(swing.BarIndex));
 
         CountSet deeper = ElliottWaveAnalyzer.Analyze(bars, request with { Depth = 3 });
         Assert.NotNull(deeper.Primary);
         Assert.NotEmpty(deeper.Primary.Children);
         Assert.DoesNotContain("Showing the depth 1 count.", deeper.Notice ?? "", StringComparison.Ordinal);
+
+        CountSet combination = ElliottWaveAnalyzer.Analyze(
+            NestedImpulse.Select((price, index) => Bar.Point(index, price)).ToArray(),
+            new AnalysisRequest(3, 0.4, 400, 5, 2, Degree.Minute));
+        Assert.NotNull(combination.Primary);
+        Assert.NotEmpty(combination.Primary.Children);
+        Assert.DoesNotContain("Showing the depth 1 count.", combination.Notice ?? "", StringComparison.Ordinal);
+        Assert.Contains(
+            combination.Primary.Children.SelectMany(child => child.Pivots),
+            pivot => pivot.BarIndex is 3 or 4);
     }
 
     [Fact]

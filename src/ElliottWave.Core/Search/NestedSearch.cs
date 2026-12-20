@@ -75,7 +75,7 @@ public static class NestedSearch
         if (majorEndpointBars is not null)
         {
             built = built
-                .Where(pattern => pattern.Degree != anchor || pattern.Pivots.All(pivot => majorEndpointBars.Contains(pivot.BarIndex)))
+                .Where(pattern => pattern.Degree != anchor || TopEndpointsAreMajor(pattern, majorEndpointBars))
                 .ToList();
         }
 
@@ -515,6 +515,16 @@ public static class NestedSearch
         list.Insert(index, node);
         if (list.Count > BeamWidth)
             list.RemoveAt(list.Count - 1);
+    }
+
+    public static bool TopEndpointsAreMajor(Pattern pattern, HashSet<int> majorBars)
+    {
+        if (!majorBars.Contains(pattern.Origin.BarIndex) || !majorBars.Contains(pattern.End.BarIndex))
+            return false;
+        if (pattern.Children.Count == 0)
+            return pattern.Pivots.All(pivot => majorBars.Contains(pivot.BarIndex));
+        return pattern.Children.All(child =>
+            majorBars.Contains(child.Origin.BarIndex) && majorBars.Contains(child.End.BarIndex));
     }
 
     private static Dictionary<int, int> Indexes(IReadOnlyList<Swing> swings)
