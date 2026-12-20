@@ -75,7 +75,7 @@ public static class NestedSearch
         if (majorEndpointBars is not null)
         {
             built = built
-                .Where(pattern => pattern.Pivots.All(pivot => majorEndpointBars.Contains(pivot.BarIndex)))
+                .Where(pattern => pattern.Degree != anchor || pattern.Pivots.All(pivot => majorEndpointBars.Contains(pivot.BarIndex)))
                 .ToList();
         }
 

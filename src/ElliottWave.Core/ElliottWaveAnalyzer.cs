@@ -205,7 +205,8 @@ public static class ElliottWaveAnalyzer
         found.RemoveAll(pattern => pattern.End.BarIndex < windowStart);
         if (majorBars is not null)
         {
-            found.RemoveAll(pattern => pattern.Pivots.Any(pivot => !majorBars.Contains(pivot.BarIndex)));
+            found.RemoveAll(pattern =>
+                pattern.Degree == anchor && pattern.Pivots.Any(pivot => !majorBars.Contains(pivot.BarIndex)));
         }
 
         return StrictProfile.Apply(found, request);
