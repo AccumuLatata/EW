@@ -57,23 +57,18 @@ public class CoverageRankingTests
     {
         double[] prices = [100, 124, 108, 134];
         Bar[] bars = prices.Select((price, index) => Bar.Point(index, price)).ToArray();
-        IReadOnlyList<Swing> swings = ZigZag.Detect(bars, Atr.Reversal(bars, 3, 0.05));
-        var found = ImpulseScanner.Find(bars, swings, 5);
-        found.AddRange(CorrectiveScanner.Find(bars, swings, 5));
-        found.AddRange(TriangleScanner.Find(swings, 5, found));
-        found.AddRange(DiagonalScanner.Find(swings, 5));
-
-        int latest = swings[^1].BarIndex;
-        Assert.DoesNotContain(
-            found,
-            pattern => pattern.End.BarIndex == latest
-                && pattern.Family is PatternFamily.Impulse or PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal);
-        Assert.Contains(found, pattern => pattern.Family == PatternFamily.Zigzag && pattern.End.BarIndex == latest);
 
         CountSet counts = ElliottWaveAnalyzer.Analyze(bars, Depth1());
         Assert.NotNull(counts.Primary);
         Assert.Equal(PatternFamily.Zigzag, counts.Primary.Family);
         Assert.Equal(bars[^1].Index, counts.Primary.End.BarIndex);
+
+        List<Pattern> candidates = AnalyzerCandidates(bars);
+        Assert.Contains(
+            candidates,
+            pattern => pattern.End.BarIndex == counts.Primary.End.BarIndex
+                && pattern.Family is PatternFamily.Impulse or PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal);
+        Assert.DoesNotContain(candidates, motive => Covers(motive, counts.Primary));
     }
 
     [Fact]
@@ -118,6 +113,52 @@ public class CoverageRankingTests
             pattern.Family == PatternFamily.Impulse && pattern.Origin.BarIndex == 0 && pattern.End.BarIndex == 21);
         Assert.NotNull(impulse);
         return impulse.NormalizedScore;
+    }
+
+    private static List<Pattern> AnalyzerCandidates(Bar[] bars)
+    {
+        IReadOnlyList<Swing> swings = ZigZag.Detect(bars, Atr.Reversal(bars, 3, 0.05));
+        var scanned = ImpulseScanner.Find(bars, swings, 5);
+        scanned.AddRange(CorrectiveScanner.Find(bars, swings, 5));
+        scanned.AddRange(TriangleScanner.Find(swings, 5, scanned));
+        scanned.AddRange(DiagonalScanner.Find(swings, 5));
+        List<Pattern> found = NestedSearch.Complete(bars, swings, scanned, 1, Degree.Minute);
+        double[] atr = Atr.Wilder(bars, 3);
+        found = GuidelinePass.Apply(found, 0.01, atr[^1]);
+        var childPool = new List<Pattern>();
+        foreach (Pattern pattern in found)
+            Walk(pattern, childPool);
+        childPool.AddRange(scanned);
+        List<Pattern> phases = PhaseBuilder.Build(bars, swings, Degree.Minute, bars[^1].Index, 1, childPool);
+        for (int i = 0; i < phases.Count; i++)
+            phases[i] = PhaseScore.Apply(phases[i], bars);
+        phases = GuidelinePass.Apply(phases, 0.01, atr[^1]);
+        found.AddRange(phases);
+        for (int i = 0; i < found.Count; i++)
+            found[i] = LiveRules.Apply(found[i], 0.01, bars[^1].Index);
+        return found;
+    }
+
+    private static void Walk(Pattern pattern, List<Pattern> all)
+    {
+        all.Add(pattern);
+        foreach (Pattern child in pattern.Children)
+            Walk(child, all);
+    }
+
+    private static bool Covers(Pattern motive, Pattern corrective)
+    {
+        if (motive.Family is not (PatternFamily.Impulse or PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal))
+            return false;
+        if (corrective.Family is PatternFamily.Impulse or PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal)
+            return false;
+        if (motive.NormalizedScore < PatternRank.CoverageScoreFloor)
+            return false;
+        if (motive.Origin.BarIndex >= corrective.Origin.BarIndex)
+            return false;
+        if (motive.End.BarIndex != corrective.End.BarIndex)
+            return false;
+        return corrective.Pivots.All(pivot => motive.Pivots.Any(item => item.BarIndex == pivot.BarIndex && item.Price == pivot.Price));
     }
 
     private static Pattern CoveringImpulse(Bar[] bars, double multiple)
