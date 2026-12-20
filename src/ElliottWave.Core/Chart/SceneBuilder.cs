@@ -25,7 +25,7 @@ public static class SceneBuilder
         return lines;
     }
 
-    public static ChartScene Build(Pattern? count, SceneOptions options, string? emptyReason = null, string? notice = null, EvidenceSelection? emphasis = null, Pattern? context = null, double latestAtr = double.NaN)
+    public static ChartScene Build(Pattern? count, SceneOptions options, string? emptyReason = null, string? notice = null, EvidenceSelection? emphasis = null, Pattern? context = null, double latestAtr = double.NaN, CountSet? counts = null, CountSlot slot = CountSlot.Primary)
     {
         if (count is null)
         {
@@ -38,7 +38,14 @@ public static class SceneBuilder
             AddPattern(context, options, lines, labels, emphasis: null, evidence: false, channels: false, latestAtr);
         AddPattern(count, options, lines, labels, emphasis, evidence: true, channels: true, latestAtr);
         StackLabels(labels);
-        return new ChartScene(lines, labels, Reasoning(options, Describe(count, options.PriceFormat), notice));
+        string text = Describe(count, options.PriceFormat);
+        if (counts is not null)
+        {
+            foreach (string sentence in CountNarrative.Sentences(counts, slot, options.PriceFormat))
+                text += "\n" + sentence;
+        }
+
+        return new ChartScene(lines, labels, Reasoning(options, text, notice));
     }
 
     private static void AddPattern(

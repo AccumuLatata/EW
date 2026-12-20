@@ -10,6 +10,8 @@ public sealed class ElliottWaveRenderer : Renderer
     private readonly BufferedGraphic bufferedGraphic;
     private readonly Font font = new("Segoe UI", 9f, FontStyle.Regular, GraphicsUnit.Pixel);
     private readonly List<PanelRow> rows = [];
+    private readonly List<int> rowTops = [];
+    private int boundsWidth = 320;
     private string symbol = "";
     private string period = "";
 
@@ -44,6 +46,7 @@ public sealed class ElliottWaveRenderer : Renderer
         if (bounds.Width == 0 || bounds.Height == 0)
             return;
 
+        boundsWidth = bounds.Width;
         bufferedGraphic.Resize(bounds.Width, bounds.Height);
         bufferedGraphic.IsDirty = true;
     }
@@ -64,19 +67,37 @@ public sealed class ElliottWaveRenderer : Renderer
 
         using var brush = new SolidBrush(Color.Black);
         int y = 8;
+        int width = Math.Max(40, boundsWidth - 16);
+        rowTops.Clear();
         foreach (PanelRow row in next)
         {
-            graphics.DrawString(row.Kind + "  " + row.Text, font, brush, 8, y);
-            y += 18;
+            rowTops.Add(y);
+            string text = row.Kind + "  " + row.Text;
+            SizeF size = graphics.MeasureString(text, font, width);
+            graphics.DrawString(text, font, brush, new RectangleF(8, y, width, size.Height));
+            y += Math.Max(18, (int)Math.Ceiling(size.Height) + 2);
         }
+
+        rowTops.Add(y);
     }
 
     private void OnMouseDown(NativeMouseEventArgs args)
     {
-        int index = (args.Y - 8) / 18;
         PanelRow? row;
         lock (rows)
+        {
+            int index = -1;
+            for (int i = 0; i < rowTops.Count - 1; i++)
+            {
+                if (args.Y >= rowTops[i] && args.Y < rowTops[i + 1])
+                {
+                    index = i;
+                    break;
+                }
+            }
+
             row = index >= 0 && index < rows.Count ? rows[index] : null;
+        }
         if (row?.Selection is null)
             return;
 
