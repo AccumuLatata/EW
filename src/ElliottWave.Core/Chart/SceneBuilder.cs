@@ -31,41 +31,47 @@ public static class SceneBuilder
             return new ChartScene([], [], Reasoning(options, emptyReason ?? "No valid count in this window.", notice));
         }
 
-        if (!DegreeVisible(options, count.Degree))
-            return new ChartScene([], [], Reasoning(options, Describe(count, options.PriceFormat), notice));
-
         var lines = new List<ChartLine>();
         var labels = new List<ChartLabel>();
-        for (int i = 0; i < count.Pivots.Count - 1; i++)
+        AddPattern(count, options, lines, labels, emphasis, evidence: true);
+        return new ChartScene(lines, labels, Reasoning(options, Describe(count, options.PriceFormat), notice));
+    }
+
+    private static void AddPattern(
+        Pattern count,
+        SceneOptions options,
+        List<ChartLine> lines,
+        List<ChartLabel> labels,
+        EvidenceSelection? emphasis,
+        bool evidence)
+    {
+        if (DegreeVisible(options, count.Degree))
         {
-            Swing from = count.Pivots[i];
-            Swing to = count.Pivots[i + 1];
-            lines.Add(new ChartLine(
-                StrokeKind.Impulse,
-                from.TimeUtc,
-                from.Price,
-                to.TimeUtc,
-                to.Price,
-                count.Family == PatternFamily.Impulse
-                    ? (i + 1).ToString(CultureInfo.InvariantCulture)
-                    : ""));
-        }
+            for (int i = 0; i < count.Pivots.Count - 1; i++)
+            {
+                Swing from = count.Pivots[i];
+                Swing to = count.Pivots[i + 1];
+                lines.Add(new ChartLine(
+                    StrokeKind.Impulse,
+                    from.TimeUtc,
+                    from.Price,
+                    to.TimeUtc,
+                    to.Price,
+                    count.Family == PatternFamily.Impulse
+                        ? (i + 1).ToString(CultureInfo.InvariantCulture)
+                        : ""));
+            }
 
-        foreach ((int index, string text) in Marks(count))
-        {
-            if (index < 0 || index >= count.Pivots.Count)
-                continue;
+            foreach ((int index, string text) in Marks(count))
+            {
+                if (index < 0 || index >= count.Pivots.Count)
+                    continue;
 
-            Swing pivot = count.Pivots[index];
-            if (!DegreeVisible(options, count.Degree))
-                continue;
+                Swing pivot = count.Pivots[index];
+                labels.Add(new ChartLabel(pivot.TimeUtc, pivot.Price, text, pivot.Kind == SwingKind.High, pivot.IsDeveloping, count.Degree));
+            }
 
-            labels.Add(new ChartLabel(pivot.TimeUtc, pivot.Price, text, pivot.Kind == SwingKind.High, pivot.IsDeveloping, count.Degree));
-        }
-
-        if ((count.End.IsDeveloping || count.Status == PivotStatus.Developing) && labels.TrueForAll(label => !label.Hollow))
-        {
-            if (DegreeVisible(options, count.Degree))
+            if ((count.End.IsDeveloping || count.Status == PivotStatus.Developing) && labels.TrueForAll(label => !label.Hollow || label.Degree != count.Degree))
             {
                 labels.Add(new ChartLabel(
                     count.End.TimeUtc,
@@ -77,51 +83,55 @@ public static class SceneBuilder
             }
         }
 
-        if (options.ShowInvalidation
-            && double.IsFinite(count.InvalidationPrice)
-            && count.InvalidationRule.Length > 0)
+        if (evidence && DegreeVisible(options, count.Degree))
         {
-            lines.Add(new ChartLine(
-                StrokeKind.Invalidation,
-                count.Origin.TimeUtc,
-                count.InvalidationPrice,
-                count.End.TimeUtc,
-                count.InvalidationPrice,
-                "invalidation"));
-        }
-
-        if (options.ShowTargets)
-            AddTargets(count, lines);
-
-        if (options.ShowFibs)
-        {
-            foreach (IGrouping<string, FibEvidence> group in count.Fibs.GroupBy(fib => fib.Name))
+            if (options.ShowInvalidation
+                && double.IsFinite(count.InvalidationPrice)
+                && !string.IsNullOrEmpty(count.InvalidationRule))
             {
-                FibEvidence nearest = group.MinBy(fib => fib.Deviation)!;
-                foreach (FibEvidence fib in group.Where(fib => fib.Deviation <= 0.12 || ReferenceEquals(fib, nearest)))
+                lines.Add(new ChartLine(
+                    StrokeKind.Invalidation,
+                    count.Origin.TimeUtc,
+                    count.InvalidationPrice,
+                    count.End.TimeUtc,
+                    count.InvalidationPrice,
+                    "invalidation"));
+            }
+
+            if (options.ShowTargets)
+                AddTargets(count, lines);
+
+            if (options.ShowFibs)
+            {
+                foreach (IGrouping<string, FibEvidence> group in count.Fibs.GroupBy(fib => fib.Name))
                 {
-                    lines.Add(new ChartLine(
-                        StrokeKind.Fibonacci,
-                        fib.FromTime,
-                        fib.LevelPrice,
-                        fib.ToTime,
-                        fib.LevelPrice,
-                        $"{fib.Name} {fib.ExpectedRatio.ToString("0.###", CultureInfo.InvariantCulture)}",
-                        Emphasized(emphasis, StrokeKind.Fibonacci, fib.Name, fib.ExpectedRatio)));
+                    FibEvidence nearest = group.MinBy(fib => fib.Deviation)!;
+                    foreach (FibEvidence fib in group.Where(fib => fib.Deviation <= 0.12 || ReferenceEquals(fib, nearest)))
+                    {
+                        lines.Add(new ChartLine(
+                            StrokeKind.Fibonacci,
+                            fib.FromTime,
+                            fib.LevelPrice,
+                            fib.ToTime,
+                            fib.LevelPrice,
+                            $"{fib.Name} {fib.ExpectedRatio.ToString("0.###", CultureInfo.InvariantCulture)}",
+                            Emphasized(emphasis, StrokeKind.Fibonacci, fib.Name, fib.ExpectedRatio)));
+                    }
+                }
+            }
+
+            if (options.ShowChannels)
+            {
+                foreach (ChannelEvidence channel in count.Channels)
+                {
+                    lines.Add(ToChart(channel.Base, emphasis, channel.Name));
+                    lines.Add(ToChart(channel.Parallel, emphasis, channel.Name));
                 }
             }
         }
 
-        if (options.ShowChannels)
-        {
-            foreach (ChannelEvidence channel in count.Channels)
-            {
-                lines.Add(ToChart(channel.Base, emphasis, channel.Name));
-                lines.Add(ToChart(channel.Parallel, emphasis, channel.Name));
-            }
-        }
-
-        return new ChartScene(lines, labels, Reasoning(options, Describe(count, options.PriceFormat), notice));
+        foreach (Pattern child in count.Children)
+            AddPattern(child, options, lines, labels, emphasis, evidence: false);
     }
 
     private static string? Reasoning(SceneOptions options, string? text, string? notice)

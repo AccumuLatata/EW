@@ -43,6 +43,7 @@ public static class NestedSearch
             found);
         if (swings.Count >= 48 && pool.Count > 80)
             pool = BestFromStart(pool, 1);
+        var built = new List<Pattern>();
         for (int level = 2; level <= depth; level++)
         {
             string degree = Degree.Lower(anchor, depth - level);
@@ -53,14 +54,17 @@ public static class NestedSearch
             assembled.AddRange(Triangles(indexOf, pool, degree));
             assembled.AddRange(Diagonals(indexOf, pool, degree));
             assembled.AddRange(Promote(found, pool, degree));
-            pool = PatternRank.TakeBest(assembled, BeamWidth);
-            if (swings.Count >= 48 && pool.Count > 80)
-                pool = BestFromStart(pool, 1);
-            if (pool.Count == 0)
+            List<Pattern> kept = PatternRank.TakeBest(assembled, BeamWidth);
+            if (kept.Count == 0)
                 break;
+
+            if (swings.Count >= 48 && kept.Count > 80)
+                kept = BestFromStart(kept, 1);
+            built = kept;
+            pool = kept;
         }
 
-        return pool;
+        return built;
     }
 
     private static Pattern Decorate(Pattern pattern, string degree, bool stepChildren)

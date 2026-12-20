@@ -33,6 +33,7 @@ dotnet build src\ElliottWave.Quantower.Panel\ElliottWave.Quantower.Panel.csproj 
 | Depth | 3 |
 | Show invalidation | On |
 | Show targets | Off |
+| Font size | 14 |
 | Alert on invalidation | Off |
 | Alert on wave complete | Off |
 | Preset | Intraday |
@@ -49,4 +50,4 @@ dotnet build src\ElliottWave.Quantower.Panel\ElliottWave.Quantower.Panel.csproj 
 
 Window mode is Chart, Last N bars, or Regular session. Chart is capped at 5,000 bars. Preset is Intraday, Swing, All, or Custom. Profile Orthodox ignores the Strict switches. Profile Strict drops a count that fails a switch that is on.
 
-On the chart, switch **Count** between Primary and Alternate. **Show fibs**, **Show channels**, and **Show reasoning** draw the guideline evidence for the selected count. Counts update when a bar closes. A tick can fire the invalidation alert without a new scan.
+On the chart, switch **Count** between Primary and Alternate. **Show fibs**, **Show channels**, and **Show reasoning** draw the guideline evidence for the selected count. Fibs and channels stay off until those settings are turned on. Counts update when a bar closes. A tick can fire the invalidation alert without a new scan. The chart always shows an Elliott Wave status line at the top right. **Font size** sets the label and status text. When the window has no count, that line says so. Depth 3 needs nested waves. Set **Depth** to 1 to count the swings themselves.
