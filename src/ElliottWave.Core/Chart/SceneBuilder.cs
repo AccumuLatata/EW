@@ -35,8 +35,8 @@ public static class SceneBuilder
         var lines = new List<ChartLine>();
         var labels = new List<ChartLabel>();
         if (options.ShowContext && context is not null)
-            AddPattern(context, options, lines, labels, emphasis: null, evidence: false);
-        AddPattern(count, options, lines, labels, emphasis, evidence: true);
+            AddPattern(context, options, lines, labels, emphasis: null, evidence: false, channels: false);
+        AddPattern(count, options, lines, labels, emphasis, evidence: true, channels: true);
         return new ChartScene(lines, labels, Reasoning(options, Describe(count, options.PriceFormat), notice));
     }
 
@@ -46,7 +46,8 @@ public static class SceneBuilder
         List<ChartLine> lines,
         List<ChartLabel> labels,
         EvidenceSelection? emphasis,
-        bool evidence)
+        bool evidence,
+        bool channels)
     {
         if (DegreeVisible(options, count.Degree))
         {
@@ -62,7 +63,9 @@ public static class SceneBuilder
                     to.Price,
                     count.Family == PatternFamily.Impulse
                         ? (i + 1).ToString(CultureInfo.InvariantCulture)
-                        : ""));
+                        : "",
+                    Bar1: from.BarIndex,
+                    Bar2: to.BarIndex));
             }
 
             foreach ((int index, string text) in Marks(count))
@@ -123,18 +126,19 @@ public static class SceneBuilder
                 }
             }
 
-            if (options.ShowChannels)
+        }
+
+        if (channels && options.ShowChannels && DegreeVisible(options, count.Degree))
+        {
+            foreach (ChannelEvidence channel in count.Channels)
             {
-                foreach (ChannelEvidence channel in count.Channels)
-                {
-                    lines.Add(ToChart(channel.Base, emphasis, channel.Name));
-                    lines.Add(ToChart(channel.Parallel, emphasis, channel.Name));
-                }
+                lines.Add(ToChart(channel.Base, emphasis, channel.Name));
+                lines.Add(ToChart(channel.Parallel, emphasis, channel.Name));
             }
         }
 
         foreach (Pattern child in count.Children)
-            AddPattern(child, options, lines, labels, emphasis, evidence: false);
+            AddPattern(child, options, lines, labels, emphasis, evidence: false, channels);
     }
 
     private static string? Reasoning(SceneOptions options, string? text, string? notice)
@@ -149,7 +153,16 @@ public static class SceneBuilder
     }
 
     private static ChartLine ToChart(ChannelLine line, EvidenceSelection? emphasis, string channelName) =>
-        new(StrokeKind.Channel, line.Time1, line.Price1, line.Time2, line.Price2, line.Name, Emphasized(emphasis, StrokeKind.Channel, channelName, 0));
+        new(
+            StrokeKind.Channel,
+            line.Time1,
+            line.Price1,
+            line.Time2,
+            line.Price2,
+            line.Name,
+            Emphasized(emphasis, StrokeKind.Channel, channelName, 0),
+            line.Bar1 >= 0 ? line.Bar1 : null,
+            line.Bar2 >= 0 ? line.Bar2 : null);
 
     private static bool Emphasized(EvidenceSelection? emphasis, StrokeKind kind, string name, double ratio) =>
         emphasis is not null

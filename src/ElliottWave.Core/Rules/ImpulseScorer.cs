@@ -370,7 +370,7 @@ public static class ImpulseScorer
     }
 
     private static ChannelLine Line(string name, TrendLine line, Swing from, Swing to) =>
-        new(name, from.TimeUtc, line.PriceAt(from.X), to.TimeUtc, line.PriceAt(to.X));
+        new(name, from.TimeUtc, line.PriceAt(from.X), to.TimeUtc, line.PriceAt(to.X), from.BarIndex, to.BarIndex);
 
     private static (double Ideal, double Deviation) Nearest(double actual, double[] ideals)
     {

@@ -116,8 +116,8 @@ public static class Triangle
         var bd = new TrendLine(endB.X, endB.Price, endD.X, endD.Price);
         return new ChannelEvidence(
             "Triangle boundaries",
-            new ChannelLine("A-C", endA.TimeUtc, endA.Price, endE.TimeUtc, ac.PriceAt(endE.X)),
-            new ChannelLine("B-D", endB.TimeUtc, endB.Price, endE.TimeUtc, bd.PriceAt(endE.X)),
+            new ChannelLine("A-C", endA.TimeUtc, endA.Price, endE.TimeUtc, ac.PriceAt(endE.X), endA.BarIndex, endE.BarIndex),
+            new ChannelLine("B-D", endB.TimeUtc, endB.Price, endE.TimeUtc, bd.PriceAt(endE.X), endB.BarIndex, endE.BarIndex),
             0);
     }
 }
