@@ -35,7 +35,7 @@ public sealed record AnalysisRequest(
     public int ClampedDepth => Math.Clamp(Depth, 1, Degree.MaxDepth);
 }
 
-public readonly record struct AnalysisRun(CountSet Counts, IReadOnlyList<Swing> Swings, IReadOnlyList<Swing>? MajorSwings = null);
+public readonly record struct AnalysisRun(CountSet Counts, IReadOnlyList<Swing> Swings, IReadOnlyList<Swing>? MajorSwings = null, double LastAtr = 0);
 
 public static class ElliottWaveAnalyzer
 {
@@ -60,7 +60,7 @@ public static class ElliottWaveAnalyzer
         ArgumentNullException.ThrowIfNull(bars);
         request ??= AnalysisRequest.Default;
         if (bars.Count == 0)
-            return new AnalysisRun(CountSet.Empty, []);
+            return new AnalysisRun(CountSet.Empty, [], LastAtr: 0);
 
         // ATR and the zigzag see every bar. The window only drops hypotheses that ended before it.
         IReadOnlyList<Swing> detected = ZigZag.Detect(
@@ -149,7 +149,7 @@ public static class ElliottWaveAnalyzer
             string reason = pinOutsideCap
                 ? "Pinned origin is outside the last 64 swings."
                 : "Pinned origin admits no valid count.";
-            return new AnalysisRun(new CountSet(null, null, reason), swings, major);
+            return new AnalysisRun(new CountSet(null, null, reason), swings, major, lastAtr);
         }
 
         Pattern? higher = HigherPrimary(request);
@@ -181,7 +181,7 @@ public static class ElliottWaveAnalyzer
             chosen = chosen with { Notice = notice };
         if (chosen.Primary is Pattern selected)
             chosen = chosen with { Context = ContextFor(contextPool, selected) };
-        return new AnalysisRun(chosen, swings, major);
+        return new AnalysisRun(chosen, swings, major, lastAtr);
     }
 
     private static List<Pattern> BuildAtDepth(

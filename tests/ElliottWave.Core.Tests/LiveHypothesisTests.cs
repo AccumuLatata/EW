@@ -164,6 +164,13 @@ public class LiveHypothesisTests
         ChartLine level = Assert.Single(fallback.Lines, line => line.Kind == StrokeKind.Target);
         Assert.Equal(188, level.Price1);
         Assert.Equal("Wave 5 versus wave 1", level.Label);
+
+        Pattern distant = impulse with
+        {
+            Fibs = [new FibEvidence("Wave 5 versus wave 1", end, end, 170, 250, 1, 1, 0)],
+        };
+        ChartScene capped = SceneBuilder.Build(distant, new SceneOptions(false, false, false, ShowTargets: true), latestAtr: 5);
+        Assert.DoesNotContain(capped.Lines, line => line.Kind == StrokeKind.Target);
     }
 
     [Fact]
