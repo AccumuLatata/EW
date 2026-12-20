@@ -83,6 +83,22 @@ public class SwingScaleTests
     }
 
     [Fact]
+    public void Major_endpoints_still_assemble_when_the_minor_cap_drops_them()
+    {
+        Bar[] bars = CoarseMajorBars();
+        CountSet counts = ElliottWaveAnalyzer.Analyze(bars, new AnalysisRequest(3, 0.05, 400, 5, 2, Degree.Minute));
+        AnalysisRun run = ElliottWaveAnalyzer.Run(bars, new AnalysisRequest(3, 0.05, 400, 5, 2, Degree.Minute));
+
+        Assert.NotNull(counts.Primary);
+        Assert.NotEmpty(counts.Primary.Children);
+        Assert.DoesNotContain("Showing the depth 1 count.", counts.Notice ?? "", StringComparison.Ordinal);
+        Assert.NotNull(run.MajorSwings);
+        var majorBars = run.MajorSwings.Select(swing => swing.BarIndex).ToHashSet();
+        Assert.Contains(counts.Primary.Origin.BarIndex, majorBars);
+        Assert.Contains(counts.Primary.End.BarIndex, majorBars);
+    }
+
+    [Fact]
     public void Nested_wave_three_keeps_minor_children()
     {
         double[] spliced = [400, 340, 370, 340, 350, 310, 325, 280, 310, 240, 280, 255, 300];
@@ -135,6 +151,25 @@ public class SwingScaleTests
         {
             bars[i] = new Bar(i, time, prices[i], prices[i], prices[i], prices[i], 1);
             time = time.AddMinutes(1);
+        }
+
+        return bars;
+    }
+
+    private static Bar[] CoarseMajorBars()
+    {
+        var bars = new Bar[400];
+        double price = 220;
+        DateTime time = new(2026, 6, 1, 14, 0, 0, DateTimeKind.Utc);
+        bars[0] = new Bar(0, time, price, price, price, price, 1);
+        for (int i = 1; i < bars.Length; i++)
+        {
+            int phase = (i - 1) % 4;
+            price += phase < 3 ? 2 : -0.15;
+            if (i % 54 == 0)
+                price -= 8.4;
+            time = time.AddMinutes(1);
+            bars[i] = new Bar(i, time, price, price, price, price, 1);
         }
 
         return bars;

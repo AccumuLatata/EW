@@ -191,6 +191,8 @@ public static class ElliottWaveAnalyzer
         IReadOnlyList<Swing> major)
     {
         List<Pattern> found = NestedSearch.Complete(bars, kept, scanned, depth, anchor, majorBars);
+        if (depth > 1 && found.Count == 0 && major.Count >= 2)
+            found = MajorNested(bars, kept, scanned, major, request, anchor, depth, majorBars);
         found = GuidelinePass.Apply(found, request.TickSize, lastAtr);
         List<Pattern> childPool = Flatten(found);
         childPool.AddRange(scanned);
@@ -210,6 +212,43 @@ public static class ElliottWaveAnalyzer
         }
 
         return StrictProfile.Apply(found, request);
+    }
+
+    private static List<Pattern> MajorNested(
+        IReadOnlyList<Bar> bars,
+        IReadOnlyList<Swing> kept,
+        List<Pattern> minorScanned,
+        IReadOnlyList<Swing> major,
+        AnalysisRequest request,
+        string anchor,
+        int depth,
+        HashSet<int>? majorBars)
+    {
+        var scanned = ImpulseScanner.Find(bars, major, request.ClampedSwingStep);
+        scanned.AddRange(CorrectiveScanner.Find(bars, major, request.ClampedSwingStep));
+        scanned.AddRange(TriangleScanner.Find(major, request.ClampedSwingStep, scanned));
+        scanned.AddRange(DiagonalScanner.Find(major, request.ClampedSwingStep));
+        List<Pattern> found = NestedSearch.Complete(bars, major, scanned, depth, anchor, majorBars);
+        List<Pattern> minorChildren = NestedSearch.Complete(bars, kept, minorScanned, Math.Max(1, depth - 1), Degree.Child(anchor));
+        for (int i = 0; i < found.Count; i++)
+            found[i] = Subdivide(found[i], minorChildren);
+        return found;
+    }
+
+    private static Pattern Subdivide(Pattern pattern, List<Pattern> minorChildren)
+    {
+        if (pattern.Children.Count == 0)
+            return pattern;
+
+        Pattern[] children = pattern.Children.Select(child =>
+        {
+            Pattern? minor = minorChildren.FirstOrDefault(candidate =>
+                candidate.Family == child.Family
+                && candidate.Origin.BarIndex == child.Origin.BarIndex
+                && candidate.End.BarIndex == child.End.BarIndex);
+            return minor ?? Subdivide(child, minorChildren);
+        }).ToArray();
+        return pattern with { Children = children };
     }
 
     private static Swing? ResolvePin(
