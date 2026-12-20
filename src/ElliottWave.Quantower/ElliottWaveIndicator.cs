@@ -31,6 +31,7 @@ public sealed class ElliottWaveIndicator : Indicator
     private Pen? targetPen;
     private Pen? hollowPen;
     private Brush? labelBrush;
+    private Brush? targetBrush;
 
     [InputParameter("Count", 10, variants: new object[]
     {
@@ -214,7 +215,8 @@ public sealed class ElliottWaveIndicator : Indicator
         fibPen = new Pen(Color.FromArgb(170, Color.Goldenrod), 1f);
         channelPen = new Pen(Color.FromArgb(180, Color.MediumPurple), 1f) { DashStyle = DashStyle.Dash };
         invalidationPen = new Pen(Color.FromArgb(160, Color.OrangeRed), 1f) { DashStyle = DashStyle.Dot };
-        targetPen = new Pen(Color.FromArgb(200, Color.SeaGreen), 1f) { DashStyle = DashStyle.Dash };
+        targetPen = new Pen(Color.FromArgb(220, Color.SeaGreen), 1.5f);
+        targetBrush = new SolidBrush(Color.FromArgb(50, Color.SeaGreen));
         hollowPen = new Pen(Color.DeepSkyBlue, 1.5f);
         labelBrush = new SolidBrush(Color.DeepSkyBlue);
         degreeBrushes["Submicro"] = new SolidBrush(Color.DarkGray);
@@ -380,6 +382,12 @@ public sealed class ElliottWaveIndicator : Indicator
         {
             foreach (ChartLine line in scene.Lines)
             {
+                if (line.Kind == StrokeKind.Target)
+                {
+                    DrawTarget(graphics, window, line);
+                    continue;
+                }
+
                 Pen? pen = PenFor(line.Kind);
                 if (pen is null)
                     continue;
@@ -433,7 +441,14 @@ public sealed class ElliottWaveIndicator : Indicator
 
         string fibs = ShowFibs ? "fibs on" : "fibs off";
         string channels = ShowChannels ? "channels on" : "channels off";
-        return $"Elliott Wave: {count.Degree} {count.Family}, {fibs}, {channels}";
+        string targets = "";
+        if (ShowTargets)
+        {
+            bool drawn = scene is not null && scene.Lines.Any(line => line.Kind == StrokeKind.Target);
+            targets = drawn ? ", targets on" : ", no target zone";
+        }
+
+        return $"Elliott Wave: {count.Degree} {count.Family}, {fibs}, {channels}{targets}";
     }
 
     private string EmptyStatus()
@@ -607,6 +622,45 @@ public sealed class ElliottWaveIndicator : Indicator
 
         if (AlertOnWaveComplete)
             Publish(cache.Pending);
+    }
+
+    private void DrawTarget(Graphics graphics, IChartWindow window, ChartLine line)
+    {
+        if (targetPen is null || window.CoordinatesConverter is null || HistoricalData is null || HistoricalData.Count == 0)
+            return;
+        if (HistoricalData[HistoricalData.Count - 1, SeekOriginHistory.Begin] is not HistoryItemBar last)
+            return;
+
+        var converter = window.CoordinatesConverter;
+        Rectangle area = window.ClientRectangle;
+        float lastX = (float)converter.GetChartX(last.TimeLeft);
+        float left = Math.Max(lastX + 6, area.Left);
+        float right = area.Right - 4;
+        if (right - left < 8)
+            return;
+
+        float y1 = (float)converter.GetChartY(line.Price1);
+        float y2 = (float)converter.GetChartY(line.Price2);
+        float top = Math.Min(y1, y2);
+        float height = Math.Max(2f, Math.Abs(y2 - y1));
+        if (targetBrush is not null && Math.Abs(y2 - y1) >= 1f)
+            graphics.FillRectangle(targetBrush, left, top, right - left, height);
+
+        graphics.DrawLine(targetPen, left, y1, right, y1);
+        if (Math.Abs(y2 - y1) >= 1f)
+            graphics.DrawLine(targetPen, left, y2, right, y2);
+
+        if (font is null)
+            return;
+
+        double low = Math.Min(line.Price1, line.Price2);
+        double high = Math.Max(line.Price1, line.Price2);
+        string format = PriceFormat();
+        string text = low == high
+            ? $"{line.Label} {low.ToString(format, CultureInfo.InvariantCulture)}"
+            : $"{line.Label} {low.ToString(format, CultureInfo.InvariantCulture)} to {high.ToString(format, CultureInfo.InvariantCulture)}";
+        Brush brush = targetPen.Brush;
+        graphics.DrawString(text, font, brush, left + 4, top - drawnFontSize - 2);
     }
 
     private Pen? PenFor(StrokeKind kind) => kind switch
