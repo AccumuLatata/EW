@@ -113,17 +113,22 @@ public static class ElliottWaveAnalyzer
         if (request.PinnedOriginUtc is not null && pinnedSwing is null)
             found.Clear();
 
+        // Pinning keeps counts that start at the pin. A context wave ends at that origin and starts earlier,
+        // so context is chosen from the accepted set before this filter.
+        List<Pattern> contextPool = found;
         if (pinnedSwing is Swing pin)
         {
             List<Pattern> atPin = found.Where(pattern => pattern.Origin.TimeUtc == pin.TimeUtc).ToList();
             if (allowShallowFallback && atPin.Count == 0 && request.ClampedDepth > 1 && !pinOutsideCap)
             {
-                List<Pattern> shallow = BuildAtDepth(bars, kept, scanned, request, anchor, lastAtr, latestBar, windowStart, 1, null, [])
+                List<Pattern> shallow = BuildAtDepth(bars, kept, scanned, request, anchor, lastAtr, latestBar, windowStart, 1, null, []);
+                List<Pattern> shallowAtPin = shallow
                     .Where(pattern => pattern.Origin.TimeUtc == pin.TimeUtc)
                     .ToList();
-                if (shallow.Count > 0)
+                if (shallowAtPin.Count > 0)
                 {
-                    found = shallow;
+                    contextPool = shallow;
+                    found = shallowAtPin;
                     depthNotice = Join(depthNotice, "No nested count starts at the pinned origin. Showing the depth 1 count.");
                 }
                 else
@@ -174,6 +179,8 @@ public static class ElliottWaveAnalyzer
             notice = Join(notice, forcedNotice);
         if (notice is not null)
             chosen = chosen with { Notice = notice };
+        if (chosen.Primary is Pattern selected)
+            chosen = chosen with { Context = ContextFor(contextPool, selected) };
         return new AnalysisRun(chosen, swings, major);
     }
 
@@ -256,6 +263,29 @@ public static class ElliottWaveAnalyzer
             return minor ?? Subdivide(child, minorChildren);
         }).ToArray();
         return pattern with { Children = children };
+    }
+
+    private static Pattern? ContextFor(IReadOnlyList<Pattern> found, Pattern primary)
+    {
+        string? higher = HigherDegree(primary.Degree);
+        return found
+            .Where(pattern => pattern.Phase == PatternPhase.Complete)
+            .Where(pattern => pattern.End.BarIndex == primary.Origin.BarIndex)
+            .Where(pattern => pattern.Degree == primary.Degree || pattern.Degree == higher)
+            .Where(pattern => !pattern.Rules.Any(rule => rule.Required && !rule.Passed))
+            .Where(pattern => PatternRank.StructurallyDifferent(pattern, primary))
+            .OrderByDescending(pattern => pattern.NormalizedScore)
+            .ThenBy(pattern => pattern.Origin.BarIndex)
+            .ThenBy(pattern => PatternRank.FamilyOrder(pattern.Family))
+            .FirstOrDefault();
+    }
+
+    private static string? HigherDegree(string degree)
+    {
+        int index = Array.IndexOf(Degree.SmallestToLargest, degree);
+        if (index < 0 || index + 1 >= Degree.SmallestToLargest.Length)
+            return null;
+        return Degree.SmallestToLargest[index + 1];
     }
 
     private static Swing? ResolvePin(

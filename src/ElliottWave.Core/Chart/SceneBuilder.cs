@@ -10,7 +10,8 @@ public sealed record SceneOptions(
     bool ShowInvalidation = true,
     bool ShowTargets = false,
     IReadOnlySet<string>? VisibleDegrees = null,
-    string PriceFormat = "0.########")
+    string PriceFormat = "0.########",
+    bool ShowContext = false)
 {
     public static SceneOptions LabelsOnly { get; } = new(false, false, false);
 }
@@ -24,7 +25,7 @@ public static class SceneBuilder
         return lines;
     }
 
-    public static ChartScene Build(Pattern? count, SceneOptions options, string? emptyReason = null, string? notice = null, EvidenceSelection? emphasis = null)
+    public static ChartScene Build(Pattern? count, SceneOptions options, string? emptyReason = null, string? notice = null, EvidenceSelection? emphasis = null, Pattern? context = null)
     {
         if (count is null)
         {
@@ -33,6 +34,8 @@ public static class SceneBuilder
 
         var lines = new List<ChartLine>();
         var labels = new List<ChartLabel>();
+        if (options.ShowContext && context is not null)
+            AddPattern(context, options, lines, labels, emphasis: null, evidence: false);
         AddPattern(count, options, lines, labels, emphasis, evidence: true);
         return new ChartScene(lines, labels, Reasoning(options, Describe(count, options.PriceFormat), notice));
     }

@@ -55,6 +55,9 @@ public sealed class ElliottWaveIndicator : Indicator
     [InputParameter("Show targets", 42)]
     public bool ShowTargets { get; set; }
 
+    [InputParameter("Show context", 44)]
+    public bool ShowContext { get; set; } = true;
+
     [InputParameter("Font size", 43, 8, 32, 1, 0)]
     public int FontSize { get; set; } = 14;
 
@@ -345,7 +348,7 @@ public sealed class ElliottWaveIndicator : Indicator
             StrictS4,
             StrictS5);
         EvidenceSelection? emphasis = SharedCounts.Read(SymbolName(), PeriodName())?.Selection;
-        string display = $"{Shown}|{ShowFibs}|{ShowChannels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}";
+        string display = $"{Shown}|{ShowFibs}|{ShowChannels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}";
         bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis);
         if (analyzed)
         {
@@ -574,7 +577,7 @@ public sealed class ElliottWaveIndicator : Indicator
     }
 
     private SceneOptions DisplayOptions() =>
-        new(ShowFibs, ShowChannels, ShowReasoning, ShowInvalidation, ShowTargets, ChartPresets.Parse(VisibleDegrees), PriceFormat());
+        new(ShowFibs, ShowChannels, ShowReasoning, ShowInvalidation, ShowTargets, ChartPresets.Parse(VisibleDegrees), PriceFormat(), ShowContext);
 
     private string PriceFormat()
     {

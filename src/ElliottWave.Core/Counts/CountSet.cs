@@ -1,6 +1,6 @@
 namespace ElliottWave;
 
-public sealed record CountSet(Pattern? Primary, Pattern? Alternate, string? Notice = null)
+public sealed record CountSet(Pattern? Primary, Pattern? Alternate, string? Notice = null, Pattern? Context = null)
 {
     public static CountSet Empty { get; } = new(null, null);
 
