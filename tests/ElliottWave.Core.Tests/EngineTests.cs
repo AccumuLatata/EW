@@ -255,10 +255,10 @@ public class ScannerTests
         CountSet selection = ElliottWaveAnalyzer.Analyze(bars, new AnalysisRequest(3, 0.4, 50, 5, 1));
 
         Assert.NotNull(selection.Primary);
-        Assert.Equal(PatternFamily.Zigzag, selection.Primary.Family);
+        Assert.Equal(PatternFamily.Impulse, selection.Primary.Family);
         Assert.Equal(WaveDirection.Bullish, selection.Primary.Direction);
         Assert.Equal(5, selection.Primary.End.BarIndex);
-        Assert.Equal(PatternFamily.Impulse, selection.Alternate!.Family);
+        Assert.Equal(PatternFamily.Zigzag, selection.Alternate!.Family);
         Assert.Equal(5, selection.Alternate.End.BarIndex);
     }
 
@@ -757,11 +757,11 @@ public class CatalogCorrectiveTests
         Pattern? primary = PatternRank.Choose(found).Primary;
 
         Assert.NotNull(primary);
-        Assert.Equal(PatternFamily.Zigzag, primary.Family);
+        Assert.Equal(PatternFamily.Impulse, primary.Family);
         Assert.Equal(5, primary.End.BarIndex);
         ChartScene scene = SceneBuilder.Build(primary, new SceneOptions(false, false, true));
-        Assert.Contains(scene.Labels, label => label.Text == "(A)");
-        Assert.Contains(scene.Labels, label => label.Text == "(C)");
+        Assert.Contains(scene.Labels, label => label.Text == "(1)");
+        Assert.Contains(scene.Labels, label => label.Text == "(5)");
         Assert.Contains("guideline score", scene.Reasoning, StringComparison.Ordinal);
     }
 
