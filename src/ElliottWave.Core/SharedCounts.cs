@@ -7,7 +7,8 @@ public sealed record SharedCount(
     CountSlot Slot,
     EvidenceSelection? Selection,
     long Version,
-    double LastAtr = double.NaN);
+    double LastAtr = double.NaN,
+    string PriceFormat = "0.########");
 
 /// <summary>
 /// One result for one symbol and period, shared by the indicator and the panel in this process.
@@ -20,7 +21,7 @@ public static class SharedCounts
 
     public static string Key(string symbol, string period) => symbol + "|" + period;
 
-    public static void Publish(string symbol, string period, CountSet counts, CountSlot slot, double lastAtr = double.NaN)
+    public static void Publish(string symbol, string period, CountSet counts, CountSlot slot, double lastAtr = double.NaN, string priceFormat = "0.########")
     {
         ArgumentNullException.ThrowIfNull(counts);
         lock (Gate)
@@ -31,12 +32,12 @@ public static class SharedCounts
             if (slots.TryGetValue(key, out SharedCount? existing))
             {
                 selection = existing.Selection;
-                if (ReferenceEquals(existing.Counts, counts) && existing.Slot == slot && existing.LastAtr == lastAtr)
+                if (ReferenceEquals(existing.Counts, counts) && existing.Slot == slot && existing.LastAtr == lastAtr && existing.PriceFormat == priceFormat)
                     return;
                 version = existing.Version + 1;
             }
 
-            slots[key] = new SharedCount(symbol, period, counts, slot, selection, version, lastAtr);
+            slots[key] = new SharedCount(symbol, period, counts, slot, selection, version, lastAtr, priceFormat);
             latestKey = key;
         }
     }

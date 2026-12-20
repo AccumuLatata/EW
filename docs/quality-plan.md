@@ -316,12 +316,12 @@ In scope:
 - The panel rows start with the four sentences, then the current checklist.
 - `Narrative_names_primary_alternate_invalidation_and_next_wave` uses DeclineThenCorrection. The text contains the primary family, the alternate family or `No diverse alternate`, the invalidation price, and `next`.
 - `Panel_matches_the_chart_narrative` feeds the same bars to the cache scene and to `PanelChecklist`. The four sentences match.
-- `Reasoning_panel_matches_the_chart` still passes: same invalidation, same score, same rule ids.
+- `Panel_matches_the_indicator_result` still passes: same invalidation, same score, same rule ids. The earlier name `Reasoning_panel_matches_the_chart` is not a test in this repository.
 - The panel renderer may wrap the longer text. It does not add a second analysis.
 
 Out of scope: ranking, new rules, editing pivots from the panel, a lesson library, screenshots.
 
-Done when DAY-16 reads Implemented, the panel and the chart show the same four sentences, and the existing panel match test passes.
+Done when DAY-16 reads Implemented, the panel and the chart show the same four sentences, and `Panel_matches_the_indicator_result` passes.
 
 Drift lock: the narrative formats the count the analyzer already chose. It does not pick a different count to make the sentence cleaner.
 

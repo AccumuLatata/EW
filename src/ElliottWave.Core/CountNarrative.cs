@@ -1,0 +1,127 @@
+using System.Globalization;
+
+namespace ElliottWave;
+
+/// <summary>
+/// Formats the count the analyzer already chose. It does not rank or rescan.
+/// </summary>
+public static class CountNarrative
+{
+    public static IReadOnlyList<string> Sentences(CountSet counts, CountSlot slot, string priceFormat = "0.########")
+    {
+        ArgumentNullException.ThrowIfNull(counts);
+        Pattern? selected = counts.Choose(slot);
+        if (selected is null)
+            return [];
+
+        return
+        [
+            slot == CountSlot.Alternate ? Reading("Alternate reading", selected) : Reading("Preferred reading", selected),
+            OtherReading(counts, slot),
+            Invalidation(selected, priceFormat),
+            NextWave(selected),
+        ];
+    }
+
+    private static string Reading(string label, Pattern count)
+    {
+        string direction = count.Direction == WaveDirection.Bullish ? "bullish" : "bearish";
+        return $"{label}: {count.Degree} {Family(count.Family)}, {direction}, phase {count.Phase}.";
+    }
+
+    private static string OtherReading(CountSet counts, CountSlot slot)
+    {
+        if (slot == CountSlot.Alternate)
+        {
+            if (counts.Primary is not Pattern primary)
+                return "No diverse alternate.";
+            return Reading("Primary reading", primary);
+        }
+
+        if (counts.Alternate is not Pattern alternate)
+            return "No diverse alternate.";
+
+        return Reading("Alternate reading", alternate);
+    }
+
+    private static string Invalidation(Pattern count, string priceFormat)
+    {
+        if (!double.IsFinite(count.InvalidationPrice) || count.InvalidationRule.Length == 0)
+            return "Invalidation: none stored.";
+
+        string price = count.InvalidationPrice.ToString(string.IsNullOrWhiteSpace(priceFormat) ? "0.########" : priceFormat, CultureInfo.InvariantCulture);
+        string rule = count.InvalidationRule.TrimEnd('.');
+        return $"Invalidation {price}: {rule}.";
+    }
+
+    private static string NextWave(Pattern count)
+    {
+        if (count.Phase != PatternPhase.Complete)
+            return "Next: " + After(count) + ".";
+
+        if (IsMotive(count.Family))
+        {
+            string opposite = count.Direction == WaveDirection.Bullish ? "bearish" : "bullish";
+            return $"Next: the pattern is complete, and the next structure is a {opposite} correction.";
+        }
+
+        string trend = count.Direction == WaveDirection.Bullish ? "bearish" : "bullish";
+        return $"Next: the pattern is complete, and the next structure is a {trend} motive wave in the direction of the larger trend.";
+    }
+
+    private static string After(Pattern count) => count.Phase switch
+    {
+        PatternPhase.Wave1 => "wave 2",
+        PatternPhase.Wave2 => "wave 3",
+        PatternPhase.Wave3 => "wave 4",
+        PatternPhase.Wave4 => "wave 5",
+        PatternPhase.Wave5 => "the end of wave 5",
+        PatternPhase.WaveA => "wave B",
+        PatternPhase.WaveB => "wave C",
+        PatternPhase.WaveC when IsTriangle(count.Family) => "wave D",
+        PatternPhase.WaveC when IsCombination(count.Family) => CombinationNext(count),
+        PatternPhase.WaveC => "the end of wave C",
+        PatternPhase.WaveD => "wave E",
+        PatternPhase.WaveE => "the end of wave E",
+        PatternPhase.Connector => "the next corrective leg",
+        _ => "the next wave",
+    };
+
+    private static bool IsTriangle(PatternFamily family) =>
+        family is PatternFamily.ContractingTriangle or PatternFamily.BarrierTriangle or PatternFamily.ExpandingTriangle;
+
+    private static bool IsCombination(PatternFamily family) =>
+        family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree;
+
+    private static string CombinationNext(Pattern count)
+    {
+        int pivots = count.Pivots.Count;
+        if (pivots is 6 or 10)
+            return "wave B of the unfinished last leg";
+        if (pivots is 7 or 11)
+            return "wave C of the unfinished last leg";
+        return "the end of the unfinished last leg";
+    }
+
+    private static bool IsMotive(PatternFamily family) =>
+        family is PatternFamily.Impulse or PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal;
+
+    private static string Family(PatternFamily family) => family switch
+    {
+        PatternFamily.Impulse => "impulse",
+        PatternFamily.Zigzag => "zigzag",
+        PatternFamily.DoubleZigzag => "double zigzag",
+        PatternFamily.TripleZigzag => "triple zigzag",
+        PatternFamily.RegularFlat => "regular flat",
+        PatternFamily.ExpandedFlat => "expanded flat",
+        PatternFamily.RunningFlat => "running flat",
+        PatternFamily.ContractingTriangle => "contracting triangle",
+        PatternFamily.BarrierTriangle => "barrier triangle",
+        PatternFamily.ExpandingTriangle => "expanding triangle",
+        PatternFamily.ContractingDiagonal => "contracting diagonal",
+        PatternFamily.ExpandingDiagonal => "expanding diagonal",
+        PatternFamily.DoubleThree => "double three",
+        PatternFamily.TripleThree => "triple three",
+        _ => family.ToString(),
+    };
+}
