@@ -191,8 +191,15 @@ public static class ElliottWaveAnalyzer
         IReadOnlyList<Swing> major)
     {
         List<Pattern> found = NestedSearch.Complete(bars, kept, scanned, depth, anchor, majorBars);
-        if (depth > 1 && found.Count == 0 && major.Count >= 2)
-            found = MajorNested(bars, kept, scanned, major, request, anchor, depth, majorBars);
+        bool majorOutsideMinor = major.Any(swing => kept.All(minorSwing => minorSwing.BarIndex != swing.BarIndex));
+        if (depth > 1 && major.Count >= 2 && found.All(pattern => pattern.Degree != anchor) && (found.Count == 0 || majorOutsideMinor))
+        {
+            List<Pattern> majorFound = MajorNested(bars, kept, scanned, major, request, anchor, depth, majorBars);
+            if (majorFound.Any(pattern => pattern.Degree == anchor))
+                found = majorFound.Where(pattern => pattern.Degree == anchor).ToList();
+            else if (majorFound.Count > 0)
+                found.AddRange(majorFound);
+        }
         found = GuidelinePass.Apply(found, request.TickSize, lastAtr);
         List<Pattern> childPool = Flatten(found);
         childPool.AddRange(scanned);

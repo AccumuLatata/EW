@@ -96,6 +96,13 @@ public class SwingScaleTests
         var majorBars = run.MajorSwings.Select(swing => swing.BarIndex).ToHashSet();
         Assert.Contains(counts.Primary.Origin.BarIndex, majorBars);
         Assert.Contains(counts.Primary.End.BarIndex, majorBars);
+
+        CountSet deeper = ElliottWaveAnalyzer.Analyze(bars, new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute));
+        Assert.NotNull(deeper.Primary);
+        Assert.NotEmpty(deeper.Primary.Children);
+        Assert.DoesNotContain("Showing the depth 1 count.", deeper.Notice ?? "", StringComparison.Ordinal);
+        Assert.True(deeper.Primary.Origin.BarIndex < 276);
+        Assert.Contains(deeper.Primary.Origin.BarIndex, majorBars);
     }
 
     [Fact]
