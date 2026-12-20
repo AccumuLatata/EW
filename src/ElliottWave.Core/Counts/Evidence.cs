@@ -48,7 +48,7 @@ public sealed record ChartLine(
     int? Bar1 = null,
     int? Bar2 = null);
 
-public sealed record ChartLabel(DateTime Time, double Price, string Text, bool Above, bool Hollow = false, string Degree = "");
+public sealed record ChartLabel(DateTime Time, double Price, string Text, bool Above, bool Hollow = false, string Degree = "", int Stack = 0);
 
 public sealed record ChartScene(
     IReadOnlyList<ChartLine> Lines,
