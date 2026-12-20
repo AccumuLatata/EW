@@ -37,6 +37,7 @@ public static class SceneBuilder
         if (options.ShowContext && context is not null)
             AddPattern(context, options, lines, labels, emphasis: null, evidence: false, channels: false);
         AddPattern(count, options, lines, labels, emphasis, evidence: true, channels: true);
+        StackLabels(labels);
         return new ChartScene(lines, labels, Reasoning(options, Describe(count, options.PriceFormat), notice));
     }
 
@@ -139,6 +140,29 @@ public static class SceneBuilder
 
         foreach (Pattern child in count.Children)
             AddPattern(child, options, lines, labels, emphasis, evidence: false, channels);
+    }
+
+    private static void StackLabels(List<ChartLabel> labels)
+    {
+        foreach (IGrouping<(DateTime Time, double Price), (ChartLabel Label, int Index)> group in labels
+            .Select((label, index) => (Label: label, Index: index))
+            .GroupBy(item => (item.Label.Time, item.Label.Price)))
+        {
+            int stack = 0;
+            foreach ((ChartLabel label, int index) in group
+                .OrderByDescending(item => DegreeRank(item.Label.Degree))
+                .ThenBy(item => item.Index))
+            {
+                labels[index] = label with { Stack = stack };
+                stack++;
+            }
+        }
+    }
+
+    private static int DegreeRank(string degree)
+    {
+        int index = Array.IndexOf(Degree.SmallestToLargest, degree);
+        return index < 0 ? -1 : index;
     }
 
     private static string? Reasoning(SceneOptions options, string? text, string? notice)

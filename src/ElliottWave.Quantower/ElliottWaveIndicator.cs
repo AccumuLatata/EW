@@ -414,6 +414,7 @@ public sealed class ElliottWaveIndicator : Indicator
                 {
                     float x = (float)converter.GetChartX(label.Time);
                     float y = (float)converter.GetChartY(label.Price) + (label.Above ? -(drawnFontSize + 8) : 4);
+                    y += label.Above ? -(label.Stack * drawnFontSize) : label.Stack * drawnFontSize;
                     if (label.Hollow && hollowPen is not null)
                         graphics.DrawEllipse(hollowPen, x - 3, y - 3, 6, 6);
                     Brush brush = degreeBrushes.TryGetValue(label.Degree, out Brush? degreeBrush) && degreeBrush is not null
