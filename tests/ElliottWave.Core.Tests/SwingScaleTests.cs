@@ -55,6 +55,16 @@ public class SwingScaleTests
                 Assert.Contains(child.End.BarIndex, majorBars);
             });
         Assert.Contains(run.Swings, swing => !majorBars.Contains(swing.BarIndex));
+        Assert.NotNull(run.Counts.Alternate);
+        Assert.NotEmpty(run.Counts.Alternate.Children);
+        Assert.Contains(
+            run.Counts.Alternate.Children.SelectMany(child => child.Pivots),
+            pivot => !majorBars.Contains(pivot.BarIndex));
+        Assert.All(run.Counts.Alternate.Children, child =>
+        {
+            Assert.Contains(child.Origin.BarIndex, majorBars);
+            Assert.Contains(child.End.BarIndex, majorBars);
+        });
 
         CountSet deeper = ElliottWaveAnalyzer.Analyze(bars, request with { Depth = 3 });
         Assert.NotNull(deeper.Primary);
