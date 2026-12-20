@@ -407,7 +407,7 @@ public class NestedDegreeTests
 
         Bar[] bars = Enumerable.Range(0, 90).Select(index => Bar.Point(index, 40 + (index * 0.7) + (index % 2 == 0 ? 0 : 5))).ToArray();
         CountSet selection = ElliottWaveAnalyzer.Analyze(bars, new AnalysisRequest(3, 0.05, 5000, 5, 1));
-        Assert.Equal(NestedSearch.SwingCapNotice, selection.Notice);
+        Assert.Contains(NestedSearch.SwingCapNotice, selection.Notice ?? "", StringComparison.Ordinal);
         ChartScene scene = SceneBuilder.Build(selection.Primary, new SceneOptions(false, false, true), notice: selection.Notice);
         Assert.Contains("Swing cap was hit.", scene.Reasoning, StringComparison.Ordinal);
         if (selection.Primary is not null)

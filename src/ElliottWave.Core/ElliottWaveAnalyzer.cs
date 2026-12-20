@@ -46,10 +46,13 @@ public static class ElliottWaveAnalyzer
         if (bars.Count == 0)
             return CountSet.Empty;
 
-        return Run(bars, request).Counts;
+        return Run(bars, request, allowShallowFallback: true).Counts;
     }
 
-    public static AnalysisRun Run(IReadOnlyList<Bar> bars, AnalysisRequest? request = null)
+    public static AnalysisRun Run(IReadOnlyList<Bar> bars, AnalysisRequest? request = null) =>
+        Run(bars, request, allowShallowFallback: true);
+
+    private static AnalysisRun Run(IReadOnlyList<Bar> bars, AnalysisRequest? request, bool allowShallowFallback)
     {
         ArgumentNullException.ThrowIfNull(bars);
         request ??= AnalysisRequest.Default;
@@ -62,46 +65,68 @@ public static class ElliottWaveAnalyzer
             Atr.Reversal(bars, request.AtrLength, request.AtrMultiple),
             lastBarConfirms: !request.LastBarForming);
         IReadOnlyList<Swing> swings = ForcedPivots.Apply(bars, detected, request.ForcedPivotUtc, out string? forcedNotice);
-        bool capped = swings.Count > ImpulseScanner.DefaultMaxSwings;
-        IReadOnlyList<Swing> kept = RetainRecent(swings);
-        var found = ImpulseScanner.Find(bars, kept, request.ClampedSwingStep);
-        found.AddRange(CorrectiveScanner.Find(bars, kept, request.ClampedSwingStep));
-        found.AddRange(TriangleScanner.Find(kept, request.ClampedSwingStep, found));
-        found.AddRange(DiagonalScanner.Find(kept, request.ClampedSwingStep));
+        Swing? pinnedSwing = ResolvePin(bars, swings, request.PinnedOriginUtc, out string? pinNotice);
+        IReadOnlyList<Swing> kept = RetainForSearch(swings, pinnedSwing, out bool capped, out bool pinOutsideCap);
+        var scanned = ImpulseScanner.Find(bars, kept, request.ClampedSwingStep);
+        scanned.AddRange(CorrectiveScanner.Find(bars, kept, request.ClampedSwingStep));
+        scanned.AddRange(TriangleScanner.Find(kept, request.ClampedSwingStep, scanned));
+        scanned.AddRange(DiagonalScanner.Find(kept, request.ClampedSwingStep));
         string anchor = Degree.Normalize(request.AnchorDegree);
-        List<Pattern> scanned = found;
-        found = NestedSearch.Complete(
-            bars,
-            kept,
-            found,
-            request.ClampedDepth,
-            anchor);
         double[] atr = Atr.Wilder(bars, Math.Max(1, request.AtrLength));
         double lastAtr = atr.Length == 0 ? 0 : atr[^1];
-        found = GuidelinePass.Apply(found, request.TickSize, lastAtr);
         int latestBar = bars[^1].Index;
-        List<Pattern> childPool = Flatten(found);
-        childPool.AddRange(scanned);
-        List<Pattern> phases = PhaseBuilder.Build(bars, kept, anchor, latestBar, request.ClampedDepth, childPool);
-        for (int i = 0; i < phases.Count; i++)
-            phases[i] = PhaseScore.Apply(phases[i], bars);
-        phases = GuidelinePass.Apply(phases, request.TickSize, lastAtr);
-        found.AddRange(phases);
-        for (int i = 0; i < found.Count; i++)
-            found[i] = LiveRules.Apply(found[i], request.TickSize, latestBar);
-
         int windowStart = bars.Count <= request.WindowBars
             ? bars[0].Index
             : bars[bars.Count - request.WindowBars].Index;
-        found.RemoveAll(pattern => pattern.End.BarIndex < windowStart);
-        found = StrictProfile.Apply(found, request);
-        if (request.PinnedOriginUtc is DateTime pinned)
-            found.RemoveAll(pattern => pattern.Origin.TimeUtc != pinned);
+
+        List<Pattern> found = BuildAtDepth(bars, kept, scanned, request, anchor, lastAtr, latestBar, windowStart, request.ClampedDepth);
+        string? depthNotice = null;
+        if (allowShallowFallback && request.ClampedDepth > 1 && found.Count == 0)
+        {
+            List<Pattern> shallow = BuildAtDepth(bars, kept, scanned, request, anchor, lastAtr, latestBar, windowStart, 1);
+            if (shallow.Count > 0)
+            {
+                found = shallow;
+                depthNotice = "Nested waves were not found. Showing the depth 1 count.";
+            }
+        }
+
+        if (request.PinnedOriginUtc is not null && pinnedSwing is null)
+            found.Clear();
+
+        if (pinnedSwing is Swing pin)
+        {
+            List<Pattern> atPin = found.Where(pattern => pattern.Origin.TimeUtc == pin.TimeUtc).ToList();
+            if (allowShallowFallback && atPin.Count == 0 && request.ClampedDepth > 1 && !pinOutsideCap)
+            {
+                List<Pattern> shallow = BuildAtDepth(bars, kept, scanned, request, anchor, lastAtr, latestBar, windowStart, 1)
+                    .Where(pattern => pattern.Origin.TimeUtc == pin.TimeUtc)
+                    .ToList();
+                if (shallow.Count > 0)
+                {
+                    found = shallow;
+                    depthNotice = Join(depthNotice, "No nested count starts at the pinned origin. Showing the depth 1 count.");
+                }
+                else
+                {
+                    found = atPin;
+                }
+            }
+            else
+            {
+                found = atPin;
+            }
+        }
 
         int latestSwing = swings.Count == 0 ? -1 : swings[^1].BarIndex;
         double latestPrice = swings.Count == 0 ? double.NaN : swings[^1].Price;
-        if (request.PinnedOriginUtc is DateTime pinnedOrigin && found.Count == 0)
-            return new AnalysisRun(new CountSet(null, null, "Pinned origin admits no valid count."), swings);
+        if (request.PinnedOriginUtc is not null && found.Count == 0)
+        {
+            string reason = pinOutsideCap
+                ? "Pinned origin is outside the last 64 swings."
+                : "Pinned origin admits no valid count.";
+            return new AnalysisRun(new CountSet(null, null, reason), swings);
+        }
 
         Pattern? higher = HigherPrimary(request);
         CountSet chosen = PatternRank.Choose(
@@ -112,8 +137,14 @@ public static class ElliottWaveAnalyzer
             request.Bias,
             higher);
         string? notice = capped ? NestedSearch.SwingCapNotice : null;
-        if (request.PinnedOriginUtc is DateTime pinnedAt)
-            notice = Join(notice, "Origin pinned at " + pinnedAt.ToString("o", System.Globalization.CultureInfo.InvariantCulture) + ".");
+        if (depthNotice is not null)
+            notice = Join(notice, depthNotice);
+        if (pinNotice is not null)
+            notice = Join(notice, pinNotice);
+        if (pinnedSwing is Swing pinnedAt)
+            notice = Join(notice, "Origin pinned at " + pinnedAt.TimeUtc.ToString("o", System.Globalization.CultureInfo.InvariantCulture) + ".");
+        if (chosen.Primary is Pattern primary && latestSwing >= 0 && primary.End.BarIndex != latestSwing)
+            notice = Join(notice, "The count ends before the latest swing.");
         if (request.Bias != BiasMode.Off)
             notice = Join(notice, BiasSentence(request.Bias, higher));
         if (!string.IsNullOrEmpty(forcedNotice))
@@ -121,6 +152,89 @@ public static class ElliottWaveAnalyzer
         if (notice is not null)
             chosen = chosen with { Notice = notice };
         return new AnalysisRun(chosen, swings);
+    }
+
+    private static List<Pattern> BuildAtDepth(
+        IReadOnlyList<Bar> bars,
+        IReadOnlyList<Swing> kept,
+        List<Pattern> scanned,
+        AnalysisRequest request,
+        string anchor,
+        double lastAtr,
+        int latestBar,
+        int windowStart,
+        int depth)
+    {
+        List<Pattern> found = NestedSearch.Complete(bars, kept, scanned, depth, anchor);
+        found = GuidelinePass.Apply(found, request.TickSize, lastAtr);
+        List<Pattern> childPool = Flatten(found);
+        childPool.AddRange(scanned);
+        List<Pattern> phases = PhaseBuilder.Build(bars, kept, anchor, latestBar, depth, childPool);
+        for (int i = 0; i < phases.Count; i++)
+            phases[i] = PhaseScore.Apply(phases[i], bars);
+        phases = GuidelinePass.Apply(phases, request.TickSize, lastAtr);
+        found.AddRange(phases);
+        for (int i = 0; i < found.Count; i++)
+            found[i] = LiveRules.Apply(found[i], request.TickSize, latestBar);
+        found.RemoveAll(pattern => pattern.End.BarIndex < windowStart);
+        return StrictProfile.Apply(found, request);
+    }
+
+    private static Swing? ResolvePin(
+        IReadOnlyList<Bar> bars,
+        IReadOnlyList<Swing> swings,
+        DateTime? pinned,
+        out string? notice)
+    {
+        notice = null;
+        if (pinned is not DateTime time || swings.Count == 0)
+            return null;
+
+        foreach (Swing swing in swings)
+        {
+            if (swing.TimeUtc == time)
+                return swing;
+        }
+
+        Bar? bar = null;
+        foreach (Bar candidate in bars)
+        {
+            if (candidate.TimeUtc == time)
+            {
+                bar = candidate;
+                break;
+            }
+        }
+
+        if (bar is not Bar clicked)
+            return null;
+
+        Swing nearest = swings[0];
+        int best = Math.Abs(nearest.BarIndex - clicked.Index);
+        foreach (Swing swing in swings)
+        {
+            int gap = Math.Abs(swing.BarIndex - clicked.Index);
+            if (gap < best)
+            {
+                best = gap;
+                nearest = swing;
+            }
+        }
+
+        notice = "Pinned origin moved to the swing at " + nearest.TimeUtc.ToString("o", System.Globalization.CultureInfo.InvariantCulture) + ".";
+        return nearest;
+    }
+
+    private static IReadOnlyList<Swing> RetainForSearch(
+        IReadOnlyList<Swing> swings,
+        Swing? pinned,
+        out bool capped,
+        out bool pinOutsideCap)
+    {
+        capped = swings.Count > ImpulseScanner.DefaultMaxSwings;
+        IReadOnlyList<Swing> kept = RetainRecent(swings);
+        pinOutsideCap = capped && pinned is Swing pin && kept.Count > 0 && pin.BarIndex < kept[0].BarIndex;
+        return kept;
     }
 
     private static List<Pattern> Flatten(IReadOnlyList<Pattern> patterns)
@@ -155,7 +269,7 @@ public static class ElliottWaveAnalyzer
             PinnedOriginUtc = null,
             ForcedPivotUtc = null,
         };
-        return Analyze(closed, higher).Primary;
+        return Run(closed, higher, allowShallowFallback: false).Counts.Primary;
     }
 
     private static string BiasSentence(BiasMode bias, Pattern? higher)
