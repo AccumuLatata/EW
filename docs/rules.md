@@ -126,6 +126,12 @@ The anchor degree is the degree of the top-level pattern. Depth counts the top p
 | DEG-5 | Default search depth is 3. The maximum is 4. A request above 4 is clamped to 4. | Product | Orthodox | PR-06 | Implemented | `Search_depth_is_capped_at_four` |
 | DEG-6 | The requested anchor is the degree of the top pattern when the nested search assembles that degree. When the search returns a count whose top degree is lower than the anchor, the chart keeps that lower degree and its glyphs. The notice says the anchor was not assembled and names the degree shown. The engine does not relabel the lower degree as the anchor. DAY-12 still applies only when the nested search returns no count. | Product | Orthodox | Q-03 | Implemented | `Anchor_miss_keeps_the_built_degree` |
 
+## Swings
+
+| ID | Rule | Class | Profile | PR | Status | Test |
+| --- | --- | --- | --- | --- | --- | --- |
+| SWG-1 | The analyzer builds a minor zigzag with the request ATR length and ATR multiple, and a major zigzag with the same ATR length and `AtrMultiple * 2.5`. Depth 1 uses the minor zigzag only. Depth above 1 uses minor swings for the bottom degree and major swings as candidate endpoints for the top degree. A confirmed swing on either scale keeps its bar time and price when later bars are appended. Each scale keeps at most 64 swings. The minor cap notice stays `Swing cap was hit.` The major cap notice is `Major swing cap was hit.` A pin is resolved on the minor swings, as DAY-8 already does. | Product | Orthodox | Q-04 | Implemented | `Second_scale_does_not_change_depth_one` |
+
 Chart glyphs. A pattern whose degree is still Unassigned keeps the Intermediate glyphs. PR-06 assigns the anchor degree and uses that row.
 
 | Degree | Motive glyphs | Corrective glyphs |
@@ -284,5 +290,6 @@ The live search keeps the last 64 swings. `Search_keeps_the_last_64_swings` cove
 | Default window | 400 bars |
 | Maximum window | 5,000 bars |
 | CoverageScoreFloor | 40 |
+| Major swing ATR multiple | 2.5 times the request ATR multiple |
 
 Max swing step is clamped to the inclusive range 1..11 inside the analyzer from PR-02. The scanner still walks odd index steps, as PR-01 does.

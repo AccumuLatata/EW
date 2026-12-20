@@ -23,7 +23,8 @@ public static class NestedSearch
         IReadOnlyList<Swing> swings,
         List<Pattern> found,
         int depth,
-        string anchor)
+        string anchor,
+        HashSet<int>? majorEndpointBars = null)
     {
         depth = Math.Clamp(depth, 1, Degree.MaxDepth);
         anchor = Degree.Normalize(anchor);
@@ -47,6 +48,13 @@ public static class NestedSearch
         for (int level = 2; level <= depth; level++)
         {
             string degree = Degree.Lower(anchor, depth - level);
+            if (majorEndpointBars is not null && level == depth)
+            {
+                pool = pool
+                    .Where(pattern => majorEndpointBars.Contains(pattern.Origin.BarIndex) && majorEndpointBars.Contains(pattern.End.BarIndex))
+                    .ToList();
+            }
+
             var assembled = new List<Pattern>();
             assembled.AddRange(Impulses(bars, indexOf, pool, degree));
             assembled.AddRange(Correctives(indexOf, pool, degree, PatternFamily.Zigzag));
@@ -62,6 +70,13 @@ public static class NestedSearch
                 kept = BestFromStart(kept, 1);
             built = kept;
             pool = kept;
+        }
+
+        if (majorEndpointBars is not null)
+        {
+            built = built
+                .Where(pattern => pattern.Degree != anchor || TopEndpointsAreMajor(pattern, majorEndpointBars))
+                .ToList();
         }
 
         return built;
@@ -500,6 +515,16 @@ public static class NestedSearch
         list.Insert(index, node);
         if (list.Count > BeamWidth)
             list.RemoveAt(list.Count - 1);
+    }
+
+    public static bool TopEndpointsAreMajor(Pattern pattern, HashSet<int> majorBars)
+    {
+        if (!majorBars.Contains(pattern.Origin.BarIndex) || !majorBars.Contains(pattern.End.BarIndex))
+            return false;
+        if (pattern.Children.Count == 0)
+            return pattern.Pivots.All(pivot => majorBars.Contains(pivot.BarIndex));
+        return pattern.Children.All(child =>
+            majorBars.Contains(child.Origin.BarIndex) && majorBars.Contains(child.End.BarIndex));
     }
 
     private static Dictionary<int, int> Indexes(IReadOnlyList<Swing> swings)
