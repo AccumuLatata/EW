@@ -98,11 +98,11 @@ public static class ElliottWaveAnalyzer
             ? bars[0].Index
             : bars[bars.Count - request.WindowBars].Index;
 
-        List<Pattern> found = BuildAtDepth(bars, kept, scanned, request, anchor, lastAtr, latestBar, windowStart, request.ClampedDepth, majorBars);
+        List<Pattern> found = BuildAtDepth(bars, kept, scanned, request, anchor, lastAtr, latestBar, windowStart, request.ClampedDepth, majorBars, major);
         string? depthNotice = null;
         if (allowShallowFallback && request.ClampedDepth > 1 && found.Count == 0)
         {
-            List<Pattern> shallow = BuildAtDepth(bars, kept, scanned, request, anchor, lastAtr, latestBar, windowStart, 1, null);
+            List<Pattern> shallow = BuildAtDepth(bars, kept, scanned, request, anchor, lastAtr, latestBar, windowStart, 1, null, []);
             if (shallow.Count > 0)
             {
                 found = shallow;
@@ -118,7 +118,7 @@ public static class ElliottWaveAnalyzer
             List<Pattern> atPin = found.Where(pattern => pattern.Origin.TimeUtc == pin.TimeUtc).ToList();
             if (allowShallowFallback && atPin.Count == 0 && request.ClampedDepth > 1 && !pinOutsideCap)
             {
-                List<Pattern> shallow = BuildAtDepth(bars, kept, scanned, request, anchor, lastAtr, latestBar, windowStart, 1, null)
+                List<Pattern> shallow = BuildAtDepth(bars, kept, scanned, request, anchor, lastAtr, latestBar, windowStart, 1, null, [])
                     .Where(pattern => pattern.Origin.TimeUtc == pin.TimeUtc)
                     .ToList();
                 if (shallow.Count > 0)
@@ -187,13 +187,15 @@ public static class ElliottWaveAnalyzer
         int latestBar,
         int windowStart,
         int depth,
-        HashSet<int>? majorBars)
+        HashSet<int>? majorBars,
+        IReadOnlyList<Swing> major)
     {
         List<Pattern> found = NestedSearch.Complete(bars, kept, scanned, depth, anchor, majorBars);
         found = GuidelinePass.Apply(found, request.TickSize, lastAtr);
         List<Pattern> childPool = Flatten(found);
         childPool.AddRange(scanned);
-        List<Pattern> phases = PhaseBuilder.Build(bars, kept, anchor, latestBar, depth, childPool);
+        IReadOnlyList<Swing> phaseSwings = majorBars is null ? kept : major;
+        List<Pattern> phases = PhaseBuilder.Build(bars, phaseSwings, anchor, latestBar, depth, childPool);
         for (int i = 0; i < phases.Count; i++)
             phases[i] = PhaseScore.Apply(phases[i], bars);
         phases = GuidelinePass.Apply(phases, request.TickSize, lastAtr);
@@ -203,8 +205,7 @@ public static class ElliottWaveAnalyzer
         found.RemoveAll(pattern => pattern.End.BarIndex < windowStart);
         if (majorBars is not null)
         {
-            found.RemoveAll(pattern =>
-                !majorBars.Contains(pattern.Origin.BarIndex) || !majorBars.Contains(pattern.End.BarIndex));
+            found.RemoveAll(pattern => pattern.Pivots.Any(pivot => !majorBars.Contains(pivot.BarIndex)));
         }
 
         return StrictProfile.Apply(found, request);

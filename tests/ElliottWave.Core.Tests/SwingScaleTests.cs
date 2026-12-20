@@ -31,6 +31,24 @@ public class SwingScaleTests
     }
 
     [Fact]
+    public void Top_degree_pivots_are_major_swings()
+    {
+        double[] prices =
+        [
+            100, 108, 104, 112, 107, 118, 110, 114, 106, 111, 102, 109, 105, 116,
+            112, 124, 115, 119, 108, 113, 100, 107, 103, 114, 110, 122, 118, 130,
+        ];
+        Bar[] bars = prices.Select((price, index) => Bar.Point(index, price)).ToArray();
+        var request = new AnalysisRequest(3, 0.4, 400, 5, 2, Degree.Minute);
+        AnalysisRun run = ElliottWaveAnalyzer.Run(bars, request);
+        Assert.NotNull(run.Counts.Primary);
+        Assert.NotNull(run.MajorSwings);
+        var majorBars = run.MajorSwings.Select(swing => swing.BarIndex).ToHashSet();
+        Assert.All(run.Counts.Primary.Pivots, pivot => Assert.Contains(pivot.BarIndex, majorBars));
+        Assert.Contains(run.Swings, swing => !majorBars.Contains(swing.BarIndex));
+    }
+
+    [Fact]
     public void Nested_wave_three_keeps_minor_children()
     {
         double[] spliced = [400, 340, 370, 340, 350, 310, 325, 280, 310, 240, 280, 255, 300];

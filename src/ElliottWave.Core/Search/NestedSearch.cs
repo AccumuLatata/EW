@@ -48,6 +48,13 @@ public static class NestedSearch
         for (int level = 2; level <= depth; level++)
         {
             string degree = Degree.Lower(anchor, depth - level);
+            if (majorEndpointBars is not null && level == depth)
+            {
+                pool = pool
+                    .Where(pattern => majorEndpointBars.Contains(pattern.Origin.BarIndex) && majorEndpointBars.Contains(pattern.End.BarIndex))
+                    .ToList();
+            }
+
             var assembled = new List<Pattern>();
             assembled.AddRange(Impulses(bars, indexOf, pool, degree));
             assembled.AddRange(Correctives(indexOf, pool, degree, PatternFamily.Zigzag));
@@ -68,7 +75,7 @@ public static class NestedSearch
         if (majorEndpointBars is not null)
         {
             built = built
-                .Where(pattern => majorEndpointBars.Contains(pattern.Origin.BarIndex) && majorEndpointBars.Contains(pattern.End.BarIndex))
+                .Where(pattern => pattern.Pivots.All(pivot => majorEndpointBars.Contains(pivot.BarIndex)))
                 .ToList();
         }
 
