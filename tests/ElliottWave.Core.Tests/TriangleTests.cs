@@ -296,7 +296,7 @@ public class TriangleTests
         found.AddRange(CorrectiveScanner.Find(bars, swings, 5));
         found.AddRange(TriangleScanner.Find(swings, 5, found));
 
-        Assert.Equal(PatternFamily.Zigzag, PatternRank.Choose(found).Primary!.Family);
+        Assert.Equal(PatternFamily.Impulse, PatternRank.Choose(found).Primary!.Family);
     }
 
     private static Pattern Zigzag(int bar, double origin, double a, double b, double c) =>

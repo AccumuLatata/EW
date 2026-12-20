@@ -2,6 +2,8 @@ namespace ElliottWave;
 
 public static class PatternRank
 {
+    public const double CoverageScoreFloor = 40;
+
     public static int FamilyOrder(PatternFamily family) => family switch
     {
         PatternFamily.Impulse => 0,
@@ -148,19 +150,57 @@ public static class PatternRank
 
     private static Pattern Best(IReadOnlyList<Pattern> candidates, bool latestEndFirst)
     {
+        IReadOnlyList<Pattern> ranked = latestEndFirst ? candidates : PreferCoveringMotive(candidates);
         return latestEndFirst
-            ? candidates
+            ? ranked
                 .OrderByDescending(count => count.End.BarIndex)
                 .ThenByDescending(count => count.NormalizedScore)
                 .ThenBy(count => count.Origin.BarIndex)
                 .ThenBy(count => FamilyOrder(count.Family))
                 .First()
-            : candidates
+            : ranked
                 .OrderByDescending(count => count.NormalizedScore)
                 .ThenBy(count => count.Origin.BarIndex)
                 .ThenBy(count => FamilyOrder(count.Family))
                 .First();
     }
+
+    // COUNT-6. A corrective that is only the tail of a motive on the same latest swing drops out.
+    // COUNT-1 then decides among what remains. A motive below the floor does not suppress anything.
+    private static List<Pattern> PreferCoveringMotive(IReadOnlyList<Pattern> candidates)
+    {
+        List<Pattern> kept = candidates
+            .Where(corrective => !candidates.Any(motive => Covers(motive, corrective)))
+            .ToList();
+        return kept.Count == 0 ? candidates.ToList() : kept;
+    }
+
+    private static bool Covers(Pattern motive, Pattern corrective)
+    {
+        if (!IsMotive(motive.Family) || IsMotive(corrective.Family))
+            return false;
+        if (motive.NormalizedScore < CoverageScoreFloor)
+            return false;
+        if (motive.Origin.BarIndex >= corrective.Origin.BarIndex)
+            return false;
+        if (motive.End.BarIndex != corrective.End.BarIndex)
+            return false;
+
+        foreach (Swing pivot in corrective.Pivots)
+        {
+            if (!motive.Pivots.Any(item => SamePivot(item, pivot)))
+                return false;
+        }
+
+        return true;
+    }
+
+    private static bool IsMotive(PatternFamily family) =>
+        family is PatternFamily.Impulse or PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal;
+
+    private static bool SamePivot(Swing left, Swing right) =>
+        left.BarIndex == right.BarIndex
+        && Math.Abs(left.Price - right.Price) <= PriceMath.Epsilon(right.Price);
 
     private static bool FailedHard(Pattern pattern) =>
         pattern.Rules.Any(rule => rule.Required && !rule.Passed);

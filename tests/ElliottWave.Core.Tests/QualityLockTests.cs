@@ -8,32 +8,32 @@ namespace ElliottWave.Tests;
 /// </summary>
 public class QualityLockTests
 {
-    // Q-02 may change the primary family, origin, end, and the alternate family.
+    // Q-02 updated the primary family, origin, end, and the alternate family. Q-03 may change the notice only.
     [Fact]
     public void Nested_impulse_primary_is_locked()
     {
         CountSet counts = ElliottWaveAnalyzer.Analyze(Points(NestedImpulse), Depth3());
 
         Assert.NotNull(counts.Primary);
-        Assert.Equal(PatternFamily.Zigzag, counts.Primary.Family);
+        Assert.Equal(PatternFamily.DoubleZigzag, counts.Primary.Family);
         Assert.Equal("Minuette", counts.Primary.Degree);
-        Assert.Equal(8, counts.Primary.Origin.BarIndex);
+        Assert.Equal(0, counts.Primary.Origin.BarIndex);
         Assert.Equal(21, counts.Primary.End.BarIndex);
         Assert.NotEmpty(counts.Primary.Children);
         Assert.NotNull(counts.Alternate);
-        Assert.Equal(PatternFamily.DoubleZigzag, counts.Alternate.Family);
+        Assert.Equal(PatternFamily.Zigzag, counts.Alternate.Family);
     }
 
-    // Q-02 may change the primary family and the alternate family, and only when the covering impulse scores at least 40.
+    // Q-02 updated the primary family and the alternate family. The covering impulse scored at least 40.
     [Fact]
     public void Clean_impulse_depth_one_primary_is_locked()
     {
         CountSet counts = ElliottWaveAnalyzer.Analyze(Points(CleanImpulse), Depth1());
 
         Assert.NotNull(counts.Primary);
-        Assert.Equal(PatternFamily.Zigzag, counts.Primary.Family);
+        Assert.Equal(PatternFamily.Impulse, counts.Primary.Family);
         Assert.NotNull(counts.Alternate);
-        Assert.Equal(PatternFamily.Impulse, counts.Alternate.Family);
+        Assert.Equal(PatternFamily.Zigzag, counts.Alternate.Family);
     }
 
     // Q-02 may change the family only. The end bar stays the last bar.
@@ -48,7 +48,7 @@ public class QualityLockTests
         Assert.Equal(8, counts.Primary.End.BarIndex);
     }
 
-    // Q-02 may change the primary family, and only when the covering impulse scores at least 40.
+    // Q-02 updated the primary family. The covering impulse scored at least 40.
     [Fact]
     public void Suffix_zigzag_primary_is_locked()
     {
@@ -61,7 +61,7 @@ public class QualityLockTests
         Pattern? primary = PatternRank.Choose(found).Primary;
 
         Assert.NotNull(primary);
-        Assert.Equal(PatternFamily.Zigzag, primary.Family);
+        Assert.Equal(PatternFamily.Impulse, primary.Family);
     }
 
     // No later quality pull request changes this notice.

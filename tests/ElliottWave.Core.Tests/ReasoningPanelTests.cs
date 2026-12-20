@@ -51,9 +51,13 @@ public class ReasoningPanelTests
         Assert.Equal(calls, cache.AnalyzeCalls);
         Assert.Contains(scene.Lines, line => line.Emphasized && line.Kind == selection.Kind && line.Label.Contains(selection.Name, StringComparison.Ordinal));
 
-        ChannelEvidence channel = cache.Counts.Primary!.Channels[0];
+        Pattern channelCount = cache.Counts.Primary!.Channels.Count > 0
+            ? cache.Counts.Primary
+            : cache.Counts.Alternate!;
+        CountSlot channelSlot = cache.Counts.Primary!.Channels.Count > 0 ? CountSlot.Primary : CountSlot.Alternate;
+        ChannelEvidence channel = channelCount.Channels[0];
         var channelSelection = new EvidenceSelection(StrokeKind.Channel, channel.Name, 0);
-        ChartScene channels = cache.Scene(CountSlot.Primary, new SceneOptions(false, true, false), emphasis: channelSelection);
+        ChartScene channels = cache.Scene(channelSlot, new SceneOptions(false, true, false), emphasis: channelSelection);
         Assert.Equal(2, channels.Lines.Count(line => line.Emphasized && line.Kind == StrokeKind.Channel));
     }
 
