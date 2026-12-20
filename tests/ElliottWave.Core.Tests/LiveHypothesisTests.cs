@@ -155,6 +155,15 @@ public class LiveHypothesisTests
         };
         ChartScene none = SceneBuilder.Build(behind, new SceneOptions(false, false, false, ShowTargets: true));
         Assert.DoesNotContain(none.Lines, line => line.Kind == StrokeKind.Target);
+
+        Pattern projected = impulse with
+        {
+            Fibs = [new FibEvidence("Wave 5 versus wave 1", end, end, 170, 188, 1, 1, 0)],
+        };
+        ChartScene fallback = SceneBuilder.Build(projected, new SceneOptions(false, false, false, ShowTargets: true));
+        ChartLine level = Assert.Single(fallback.Lines, line => line.Kind == StrokeKind.Target);
+        Assert.Equal(188, level.Price1);
+        Assert.Equal("Wave 5 versus wave 1", level.Label);
     }
 
     [Fact]

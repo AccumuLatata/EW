@@ -200,6 +200,19 @@ public static class SceneBuilder
             if (Ahead(center, count.End.Price, next))
                 lines.Add(Zone(count, low, high, "Triangle thrust"));
         }
+
+        if (lines.Exists(line => line.Kind == StrokeKind.Target))
+            return;
+
+        FibEvidence[] ahead = count.Fibs
+            .Where(fib => GuidelinePass.IsPriceLevel(fib.Name) && Ahead(fib.LevelPrice, count.End.Price, next))
+            .OrderBy(fib => Math.Abs(fib.LevelPrice - count.End.Price))
+            .ToArray();
+        if (ahead.Length == 0)
+            return;
+
+        double level = ahead[0].LevelPrice;
+        lines.Add(Zone(count, level, level, ahead[0].Name));
     }
 
     private static ChartLine Zone(Pattern count, double low, double high, string label) =>
@@ -213,9 +226,9 @@ public static class SceneBuilder
         int sign = count.Direction == WaveDirection.Bullish ? 1 : -1;
         if (count.End.IsDeveloping || count.Status == PivotStatus.Developing)
             return count.End.Kind == SwingKind.High ? 1 : -1;
-        if (PatternPositions.IsTriangle(count))
+        if (PatternPositions.IsTriangle(count) && count.Phase == PatternPhase.Complete)
             return sign;
-        return -sign;
+        return count.End.Kind == SwingKind.High ? -1 : 1;
     }
 
     private static string DevelopingGlyph(Pattern count)

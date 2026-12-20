@@ -157,7 +157,7 @@ public static class GuidelinePass
         return new FibEvidence("Fib cluster", left.FromTime, right.ToTime, left.LevelPrice, mid, right.LevelPrice, mid, closest);
     }
 
-    private static bool IsPriceLevel(string name) =>
+    public static bool IsPriceLevel(string name) =>
         name is "Wave 2 of wave 1"
             or "Wave 4 of wave 3"
             or "Wave 3 extension of wave 1"

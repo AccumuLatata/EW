@@ -79,10 +79,10 @@ public class ReasoningPanelTests
         };
 
         IReadOnlyList<PanelRow> rows = PanelChecklist.Rows(count);
-        string volume = rows.Single(row => row.Text.StartsWith("Wave 3 volume", StringComparison.Ordinal)).Text;
-        string momentum = rows.Single(row => row.Text.StartsWith("Wave 5 momentum", StringComparison.Ordinal)).Text;
-        string net = rows.Single(row => row.Text.StartsWith("Wave 5 net travel", StringComparison.Ordinal)).Text;
-        string retrace = rows.Single(row => row.Text.StartsWith("Wave 2 retrace", StringComparison.Ordinal)).Text;
+        string volume = rows.Single(row => row.Kind == "Guideline" && row.Text.StartsWith("Wave 3 volume", StringComparison.Ordinal)).Text;
+        string momentum = rows.Single(row => row.Kind == "Guideline" && row.Text.StartsWith("Wave 5 momentum", StringComparison.Ordinal)).Text;
+        string net = rows.Single(row => row.Kind == "Guideline" && row.Text.StartsWith("Wave 5 net travel", StringComparison.Ordinal)).Text;
+        string retrace = rows.Single(row => row.Kind == "Guideline" && row.Text.StartsWith("Wave 2 retrace", StringComparison.Ordinal)).Text;
         Assert.Contains("wave 3 280", volume, StringComparison.Ordinal);
         Assert.Contains("wave 5 54", volume, StringComparison.Ordinal);
         Assert.DoesNotContain("ideal", volume, StringComparison.Ordinal);
@@ -92,7 +92,7 @@ public class ReasoningPanelTests
         Assert.Contains("ideal 0.618", net, StringComparison.Ordinal);
         Assert.DoesNotContain("measured", net, StringComparison.Ordinal);
         Assert.Contains("measured 0.5 ideal 0.618", retrace, StringComparison.Ordinal);
-        string retraceFifth = rows.Single(row => row.Text.StartsWith("Extended fifth retrace", StringComparison.Ordinal)).Text;
+        string retraceFifth = rows.Single(row => row.Kind == "Guideline" && row.Text.StartsWith("Extended fifth retrace", StringComparison.Ordinal)).Text;
         Assert.Contains("110", retraceFifth, StringComparison.Ordinal);
         Assert.Contains("120", retraceFifth, StringComparison.Ordinal);
         Assert.DoesNotContain("measured", retraceFifth, StringComparison.Ordinal);
