@@ -17,7 +17,7 @@ public class SwingScaleTests
     public void Major_swing_is_stable_when_bars_are_appended()
     {
         Bar[] bars = WaveBars(80);
-        var request = new AnalysisRequest(3, 0.4, 400, 5, 2, Degree.Minute);
+        var request = new AnalysisRequest(3, 0.4, 40, 5, 2, Degree.Minute);
         AnalysisRun before = ElliottWaveAnalyzer.Run(bars, request);
         Assert.NotNull(before.MajorSwings);
         Swing confirmed = before.MajorSwings.First(swing => !swing.IsDeveloping);
