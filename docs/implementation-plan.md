@@ -1,5 +1,7 @@
 # Implementation plan
 
+PR-01 through PR-14 in this file are complete. The next contract is [quality-plan.md](quality-plan.md). Do not reopen a finished section here to do that work.
+
 This file is the contract for the Quantower Elliott Wave plugin. Implement the pull requests in order. A pull request may do only what its section allows. If a section is wrong, edit this file in that pull request before changing code, and say why in the pull request body.
 
 The rule-by-rule catalog, weights, search limits, degree glyphs, and invalidation table are in [rules.md](rules.md). That catalog is the list of rules. The orthodox Elliott Wave rulebook is the professional standard: hard rules and position rules invalidate a count, and guidelines score it. The optional Strict profile promotes S-1, S-2, S-3, and S-5, and S-4 drops a truncation the orthodox rules allow. Each switch ships off. NEoWave is a different, copyrighted method and is not part of this plugin.
