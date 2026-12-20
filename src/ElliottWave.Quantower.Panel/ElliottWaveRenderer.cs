@@ -55,7 +55,7 @@ public sealed class ElliottWaveRenderer : Renderer
         SharedCount? shared = SharedCounts.Read(symbol, period);
         IReadOnlyList<PanelRow> next = missing is not null || shared is null
             ? [new PanelRow("Empty", missing ?? "No count published.", null)]
-            : PanelChecklist.Rows(shared);
+            : PanelChecklist.Rows(shared.Counts.Choose(shared.Slot), shared.LastAtr);
         lock (rows)
         {
             rows.Clear();

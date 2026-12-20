@@ -11,6 +11,7 @@ public class TargetRangeTests
         ChartScene scene = SceneBuilder.Build(count, new SceneOptions(false, false, false, ShowTargets: true), latestAtr: 5);
 
         Assert.DoesNotContain(scene.Lines, line => line.Kind == StrokeKind.Target);
+        Assert.DoesNotContain(PanelChecklist.Rows(count, 5), row => row.Kind == "Target");
     }
 
     [Fact]
