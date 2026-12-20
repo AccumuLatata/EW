@@ -28,6 +28,10 @@ public class ContextTests
         Assert.Contains(scene.Labels, label => label.Text == Degree.CorrectiveGlyph(counts.Primary.Degree, 1));
         Assert.Contains(scene.Labels, label => label.Text == Degree.CorrectiveGlyph(counts.Context.Degree, 1));
         Assert.Contains(scene.Labels, label => label.Text == Degree.CorrectiveGlyph(counts.Context.Degree, 3));
+        Assert.Contains(scene.Labels, label => label.Time == bars[1].TimeUtc);
+        Assert.Contains(scene.Labels, label => label.Time == bars[2].TimeUtc);
+        Assert.DoesNotContain(hidden.Labels, label => label.Time == bars[1].TimeUtc);
+        Assert.DoesNotContain(hidden.Labels, label => label.Time == bars[2].TimeUtc);
         Assert.True(scene.Lines.Count(line => line.Kind == StrokeKind.Impulse) > hidden.Lines.Count(line => line.Kind == StrokeKind.Impulse));
 
         ChartLine invalidation = Assert.Single(scene.Lines, line => line.Kind == StrokeKind.Invalidation);
@@ -47,6 +51,26 @@ public class ContextTests
             withContext.Lines.Count(line => line.Kind == StrokeKind.Target));
         ChartLine drawn = Assert.Single(withContext.Lines, line => line.Kind == StrokeKind.Invalidation);
         Assert.Equal(counts.Primary.InvalidationPrice, drawn.Price1);
+    }
+
+    [Fact]
+    public void Pinned_origin_keeps_the_context_wave()
+    {
+        Bar[] bars = Points([400, 340, 370, 280, 310, 240, 280, 255, 300]);
+        var request = new AnalysisRequest(3, 0.05, 400, 5, 1, Degree.Minute);
+        CountSet open = ElliottWaveAnalyzer.Analyze(bars, request);
+        Assert.NotNull(open.Primary);
+        CountSet pinned = ElliottWaveAnalyzer.Analyze(bars, request with { PinnedOriginUtc = open.Primary.Origin.TimeUtc });
+
+        Assert.NotNull(pinned.Primary);
+        Assert.Equal(open.Primary.Family, pinned.Primary.Family);
+        Assert.Equal(open.Primary.Origin.BarIndex, pinned.Primary.Origin.BarIndex);
+        Assert.Equal(open.Primary.End.BarIndex, pinned.Primary.End.BarIndex);
+        Assert.NotNull(pinned.Context);
+        Assert.Equal(PatternFamily.Zigzag, pinned.Context.Family);
+        Assert.Equal(0, pinned.Context.Origin.BarIndex);
+        Assert.Equal(pinned.Primary.Origin.BarIndex, pinned.Context.End.BarIndex);
+        Assert.Equal(34.07, pinned.Context.NormalizedScore, 2);
     }
 
     [Fact]
