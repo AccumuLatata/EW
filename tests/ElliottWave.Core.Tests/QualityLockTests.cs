@@ -126,8 +126,8 @@ public class QualityLockTests
         DateTime time = new(2026, 6, 1, 14, 0, 0, DateTimeKind.Utc);
         for (int i = 0; i < prices.Length; i++)
         {
-            if (i == gapAfter + 1)
-                time = time.AddDays(2);
+            if (gapAfter >= 0 && i == gapAfter + 1)
+                time = bars[gapAfter].TimeUtc.AddDays(2);
             bars[i] = new Bar(i, time, prices[i], prices[i], prices[i], prices[i], 1);
             time = time.AddMinutes(1);
         }
