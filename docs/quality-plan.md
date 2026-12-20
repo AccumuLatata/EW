@@ -207,14 +207,14 @@ In scope:
 - `SceneOptions` gains `ShowContext`, default false, so existing scene tests that count labels keep their counts. The indicator passes true when the setting is on.
 - Add the setting `Show context`, default On, to the indicator and to the settings table in this file and in the README, in this pull request.
 - DAY-10's test gains the context toggle: flipping it does not call `Analyze`.
-- `Context_draws_the_completed_impulse_before_the_correction` analyzes DeclineThenCorrection at depth 1 with `ShowContext` true. The primary ends on the last bar. The scene contains the primary labels and the motive glyphs of the impulse that ends at the primary origin. The drawn invalidation is the primary invalidation.
+- `Context_draws_the_completed_impulse_before_the_correction` analyzes DeclineThenCorrection at depth 1 with `ShowContext` true. The primary ends on the last bar. On this fixture the only completed pattern that ends at the primary origin is a Minute zigzag from bar 0 to bar 3, score 34.07. No impulse ends at that origin, so the context pattern is that zigzag. The scene contains the primary labels and the corrective glyphs of that zigzag. The drawn invalidation is the primary invalidation. The earlier sentence that named an impulse was wrong.
 - `Context_off_matches_the_primary_scene` asserts that `ShowContext` false produces the same labels as the scene before this pull request, for CleanImpulse at depth 1.
 - `Context_toggle_does_not_rescan` extends the DAY-10 cache test.
 - Q-01 and Q-02 primary locks stay. This pull request does not update those locks.
 
 Out of scope: ranking, swing scales, channel geometry, label stacking, panel narrative.
 
-Done when DAY-13 reads Implemented, the DeclineThenCorrection scene shows both the correction labels and the preceding impulse labels, and the primary locks still pass.
+Done when DAY-13 reads Implemented, the DeclineThenCorrection scene shows both the correction labels and the preceding zigzag labels, and the primary locks still pass.
 
 Drift lock: context is a drawing of a pattern the search already accepted. It is not a second ranking, and it does not replace the primary.
 

@@ -34,7 +34,8 @@ public sealed class AnalysisCache
         string? empty = slot == CountSlot.Alternate && count is null
             ? emptyReason ?? "No diverse alternate in this window."
             : null;
-        return SceneBuilder.Build(count, options, empty, Counts.Notice, emphasis);
+        Pattern? context = slot == CountSlot.Primary ? Counts.Context : null;
+        return SceneBuilder.Build(count, options, empty, Counts.Notice, emphasis, context);
     }
 
     public void OnTick(double price, string symbol, string period)

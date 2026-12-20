@@ -1,0 +1,99 @@
+using Xunit;
+
+namespace ElliottWave.Tests;
+
+public class ContextTests
+{
+    [Fact]
+    public void Context_draws_the_completed_impulse_before_the_correction()
+    {
+        Bar[] bars = Points([400, 340, 370, 280, 310, 240, 280, 255, 300]);
+        CountSet counts = ElliottWaveAnalyzer.Analyze(bars, new AnalysisRequest(3, 0.05, 400, 5, 1, Degree.Minute));
+
+        Assert.NotNull(counts.Primary);
+        Assert.Equal(bars[^1].Index, counts.Primary.End.BarIndex);
+        Assert.NotNull(counts.Context);
+        Assert.Equal(PatternFamily.Zigzag, counts.Context.Family);
+        Assert.Equal(Degree.Minute, counts.Context.Degree);
+        Assert.Equal(0, counts.Context.Origin.BarIndex);
+        Assert.Equal(3, counts.Context.End.BarIndex);
+        Assert.Equal(counts.Primary.Origin.BarIndex, counts.Context.End.BarIndex);
+        Assert.Equal(34.07, counts.Context.NormalizedScore, 2);
+
+        ChartScene hidden = SceneBuilder.Build(counts.Primary, new SceneOptions(false, false, false));
+        ChartScene scene = SceneBuilder.Build(
+            counts.Primary,
+            new SceneOptions(false, false, false, ShowContext: true),
+            context: counts.Context);
+        Assert.Contains(scene.Labels, label => label.Text == Degree.CorrectiveGlyph(counts.Primary.Degree, 1));
+        Assert.Contains(scene.Labels, label => label.Text == Degree.CorrectiveGlyph(counts.Context.Degree, 1));
+        Assert.Contains(scene.Labels, label => label.Text == Degree.CorrectiveGlyph(counts.Context.Degree, 3));
+        Assert.True(scene.Lines.Count(line => line.Kind == StrokeKind.Impulse) > hidden.Lines.Count(line => line.Kind == StrokeKind.Impulse));
+
+        ChartLine invalidation = Assert.Single(scene.Lines, line => line.Kind == StrokeKind.Invalidation);
+        Assert.Equal(counts.Primary.InvalidationPrice, invalidation.Price1);
+
+        var evidence = new SceneOptions(true, true, false, ShowInvalidation: true, ShowTargets: true, ShowContext: true);
+        ChartScene withContext = SceneBuilder.Build(counts.Primary, evidence, context: counts.Context);
+        ChartScene withoutContext = SceneBuilder.Build(counts.Primary, evidence with { ShowContext = false }, context: counts.Context);
+        Assert.Equal(
+            withoutContext.Lines.Count(line => line.Kind == StrokeKind.Fibonacci),
+            withContext.Lines.Count(line => line.Kind == StrokeKind.Fibonacci));
+        Assert.Equal(
+            withoutContext.Lines.Count(line => line.Kind == StrokeKind.Channel),
+            withContext.Lines.Count(line => line.Kind == StrokeKind.Channel));
+        Assert.Equal(
+            withoutContext.Lines.Count(line => line.Kind == StrokeKind.Target),
+            withContext.Lines.Count(line => line.Kind == StrokeKind.Target));
+        ChartLine drawn = Assert.Single(withContext.Lines, line => line.Kind == StrokeKind.Invalidation);
+        Assert.Equal(counts.Primary.InvalidationPrice, drawn.Price1);
+    }
+
+    [Fact]
+    public void Context_off_matches_the_primary_scene()
+    {
+        Bar[] bars = Points([100, 120, 110, 160, 145, 175]);
+        CountSet counts = ElliottWaveAnalyzer.Analyze(bars, new AnalysisRequest(3, 0.05, 400, 5, 1, Degree.Minute));
+        Assert.NotNull(counts.Primary);
+
+        ChartScene before = SceneBuilder.Build(counts.Primary, new SceneOptions(false, false, true));
+        ChartScene hidden = SceneBuilder.Build(
+            counts.Primary,
+            new SceneOptions(false, false, true, ShowContext: false),
+            context: counts.Context);
+
+        Assert.Equal(before.Labels.Select(label => label.Text), hidden.Labels.Select(label => label.Text));
+        Assert.Equal(before.Lines.Count, hidden.Lines.Count);
+    }
+
+    [Fact]
+    public void Context_toggle_does_not_rescan()
+    {
+        var cache = new AnalysisCache();
+        cache.OnBarClose(Points([400, 340, 370, 280, 310, 240, 280, 255, 300]), new AnalysisRequest(3, 0.05, 400, 5, 1, Degree.Minute), "TEST", "1m");
+        int calls = cache.AnalyzeCalls;
+        Pattern? primary = cache.Counts.Primary;
+        Pattern? alternate = cache.Counts.Alternate;
+
+        ChartScene shown = cache.Scene(CountSlot.Primary, new SceneOptions(false, false, false, ShowContext: true));
+        ChartScene hidden = cache.Scene(CountSlot.Primary, new SceneOptions(false, false, false, ShowContext: false));
+
+        Assert.Equal(calls, cache.AnalyzeCalls);
+        Assert.Same(primary, cache.Counts.Primary);
+        Assert.Same(alternate, cache.Counts.Alternate);
+        Assert.NotEqual(shown.Labels.Count, hidden.Labels.Count);
+    }
+
+    private static Bar[] Points(double[] prices)
+    {
+        var bars = new Bar[prices.Length];
+        DateTime time = new(2026, 6, 1, 14, 0, 0, DateTimeKind.Utc);
+        for (int i = 0; i < prices.Length; i++)
+        {
+            bars[i] = new Bar(i, time, prices[i], prices[i], prices[i], prices[i], 1);
+            time = time.AddMinutes(1);
+        }
+
+        return bars;
+    }
+}

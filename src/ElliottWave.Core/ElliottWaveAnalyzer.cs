@@ -174,6 +174,8 @@ public static class ElliottWaveAnalyzer
             notice = Join(notice, forcedNotice);
         if (notice is not null)
             chosen = chosen with { Notice = notice };
+        if (chosen.Primary is Pattern selected)
+            chosen = chosen with { Context = ContextFor(found, selected) };
         return new AnalysisRun(chosen, swings, major);
     }
 
@@ -256,6 +258,29 @@ public static class ElliottWaveAnalyzer
             return minor ?? Subdivide(child, minorChildren);
         }).ToArray();
         return pattern with { Children = children };
+    }
+
+    private static Pattern? ContextFor(IReadOnlyList<Pattern> found, Pattern primary)
+    {
+        string? higher = HigherDegree(primary.Degree);
+        return found
+            .Where(pattern => pattern.Phase == PatternPhase.Complete)
+            .Where(pattern => pattern.End.BarIndex == primary.Origin.BarIndex)
+            .Where(pattern => pattern.Degree == primary.Degree || pattern.Degree == higher)
+            .Where(pattern => !pattern.Rules.Any(rule => rule.Required && !rule.Passed))
+            .Where(pattern => PatternRank.StructurallyDifferent(pattern, primary))
+            .OrderByDescending(pattern => pattern.NormalizedScore)
+            .ThenBy(pattern => pattern.Origin.BarIndex)
+            .ThenBy(pattern => PatternRank.FamilyOrder(pattern.Family))
+            .FirstOrDefault();
+    }
+
+    private static string? HigherDegree(string degree)
+    {
+        int index = Array.IndexOf(Degree.SmallestToLargest, degree);
+        if (index < 0 || index + 1 >= Degree.SmallestToLargest.Length)
+            return null;
+        return Degree.SmallestToLargest[index + 1];
     }
 
     private static Swing? ResolvePin(
