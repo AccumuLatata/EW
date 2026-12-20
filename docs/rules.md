@@ -124,6 +124,7 @@ The anchor degree is the degree of the top-level pattern. Depth counts the top p
 | DEG-3 | The chart paints only the degrees the user enables. Hiding a degree does not remove it from the result. | Product | Orthodox | PR-09 | Implemented | `Hidden_degree_is_not_painted` |
 | DEG-4 | A subwave's time range lies inside its parent leg. The price range of waves 1, 3, 5, A, C, E, W, Y, and Z lies inside the parent leg. Waves B and X may trade beyond the parent's origin when the parent is an expanded flat, a running flat, a running triangle, or a zigzag or combination whose own rules allow that leg beyond the origin. | Hard | Orthodox | PR-06 | Implemented | `Subwave_is_contained_by_its_parent` |
 | DEG-5 | Default search depth is 3. The maximum is 4. A request above 4 is clamped to 4. | Product | Orthodox | PR-06 | Implemented | `Search_depth_is_capped_at_four` |
+| DEG-6 | The requested anchor is the degree of the top pattern when the nested search assembles that degree. When the search returns a count whose top degree is lower than the anchor, the chart keeps that lower degree and its glyphs. The notice says the anchor was not assembled and names the degree shown. The engine does not relabel the lower degree as the anchor. DAY-12 still applies only when the nested search returns no count. | Product | Orthodox | Q-03 | Implemented | `Anchor_miss_keeps_the_built_degree` |
 
 Chart glyphs. A pattern whose degree is still Unassigned keeps the Intermediate glyphs. PR-06 assigns the anchor degree and uses that row.
 
