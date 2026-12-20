@@ -132,8 +132,8 @@ public static class SceneBuilder
         {
             foreach (ChannelEvidence channel in count.Channels)
             {
-                lines.Add(ToChart(channel.Base, emphasis, channel.Name));
-                lines.Add(ToChart(channel.Parallel, emphasis, channel.Name));
+                AddChannel(lines, ToChart(channel.Base, emphasis, channel.Name));
+                AddChannel(lines, ToChart(channel.Parallel, emphasis, channel.Name));
             }
         }
 
@@ -150,6 +150,24 @@ public static class SceneBuilder
             return text;
 
         return string.IsNullOrEmpty(text) ? notice : text + "\n" + notice;
+    }
+
+    private static void AddChannel(List<ChartLine> lines, ChartLine line)
+    {
+        if (lines.Exists(existing =>
+            existing.Kind == StrokeKind.Channel
+            && existing.Label == line.Label
+            && existing.Bar1 == line.Bar1
+            && existing.Bar2 == line.Bar2
+            && existing.Price1 == line.Price1
+            && existing.Price2 == line.Price2
+            && existing.Time1 == line.Time1
+            && existing.Time2 == line.Time2))
+        {
+            return;
+        }
+
+        lines.Add(line);
     }
 
     private static ChartLine ToChart(ChannelLine line, EvidenceSelection? emphasis, string channelName) =>

@@ -68,13 +68,28 @@ public class ChannelGeometryTests
         CountSet counts = ElliottWaveAnalyzer.Analyze(bars, new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute));
         Assert.NotNull(counts.Primary);
 
-        int parentChannels = counts.Primary.Channels.Count * 2;
         ChartScene shown = SceneBuilder.Build(counts.Primary, new SceneOptions(false, true, false));
         ChartScene hidden = SceneBuilder.Build(counts.Primary, new SceneOptions(false, false, false));
+        ChartLine[] primaryChannels = shown.Lines.Where(line => line.Kind == StrokeKind.Channel).ToArray();
 
-        Assert.True(shown.Lines.Count(line => line.Kind == StrokeKind.Channel) > parentChannels);
+        Assert.NotEmpty(counts.Primary.Children);
+        foreach (Pattern child in counts.Primary.Children)
+        {
+            foreach (ChannelEvidence channel in child.Channels)
+            {
+                Assert.Contains(primaryChannels, line => line.Label == channel.Base.Name && line.Bar1 == channel.Base.Bar1 && line.Bar2 == channel.Base.Bar2);
+            }
+        }
+
+        Assert.Equal(primaryChannels.Length, primaryChannels.Select(line => (line.Label, line.Bar1, line.Bar2, line.Price1, line.Price2)).Distinct().Count());
         Assert.DoesNotContain(hidden.Lines, line => line.Kind == StrokeKind.Channel);
-        Assert.Contains(shown.Lines, line => line.Kind == StrokeKind.Channel && line.Bar1 is not null && line.Bar2 is not null);
+
+        Assert.NotNull(counts.Alternate);
+        int alternateParentChannels = counts.Alternate.Channels.Count * 2;
+        ChartScene alternateShown = SceneBuilder.Build(counts.Alternate, new SceneOptions(false, true, false));
+        ChartScene alternateHidden = SceneBuilder.Build(counts.Alternate, new SceneOptions(false, false, false));
+        Assert.True(alternateShown.Lines.Count(line => line.Kind == StrokeKind.Channel) > alternateParentChannels);
+        Assert.DoesNotContain(alternateHidden.Lines, line => line.Kind == StrokeKind.Channel);
     }
 
     private static Bar[] GapBars(double[] prices)
