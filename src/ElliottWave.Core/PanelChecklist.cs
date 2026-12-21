@@ -103,7 +103,16 @@ public static class PanelChecklist
         foreach (string sentence in CountNarrative.Sentences(shared.Counts, shared.Slot, shared.PriceFormat))
             rows.Add(new PanelRow("Narrative", sentence, null));
         rows.Add(new PanelRow("Series", shared.Symbol + " " + shared.Period, null));
-        rows.AddRange(Rows(shared.Counts.Choose(shared.Slot), shared.LastAtr));
+        Pattern? count = shared.Counts.Choose(shared.Slot);
+        if (count is not null)
+        {
+            IReadOnlyList<string> sentences = CountNarrative.Sentences(shared.Counts, shared.Slot, shared.PriceFormat);
+            rows.Add(new PanelRow("Phase", $"{count.Degree} {count.Family}, phase {count.Phase}.", null));
+            rows.Add(new PanelRow("LearnerInvalidation", sentences.Count == 4 ? sentences[2] : "Invalidation: none stored.", null));
+            rows.Add(new PanelRow("NextWave", sentences.Count == 4 ? sentences[3] : "", null));
+        }
+
+        rows.AddRange(Rows(count, shared.LastAtr));
         return rows;
     }
 
