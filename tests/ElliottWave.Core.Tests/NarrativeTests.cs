@@ -27,6 +27,33 @@ public class NarrativeTests
     }
 
     [Fact]
+    public void Chart_reasoning_stays_in_the_scene()
+    {
+        Bar[] bars = Points([400, 340, 370, 280, 310, 240, 280, 255, 300]);
+        var cache = new AnalysisCache();
+        cache.OnBarClose(bars, new AnalysisRequest(3, 0.05, 400, 5, 1, Degree.Minute), "TEST", "1m");
+        Assert.NotNull(cache.Counts.Primary);
+
+        ChartScene scene = cache.Scene(CountSlot.Primary, new SceneOptions(false, false, true));
+        string text = scene.Reasoning ?? "";
+        string describe = SceneBuilder.Describe(cache.Counts.Primary);
+        Assert.Contains("guideline score", describe, StringComparison.Ordinal);
+        Assert.Contains("Invalidation", describe, StringComparison.Ordinal);
+        Assert.Contains(describe, text, StringComparison.Ordinal);
+        foreach (string sentence in CountNarrative.Sentences(cache.Counts, CountSlot.Primary))
+            Assert.Contains(sentence, text, StringComparison.Ordinal);
+
+        string indicator = File.ReadAllText(Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory,
+            "..", "..", "..", "..", "..",
+            "src", "ElliottWave.Quantower", "ElliottWaveIndicator.cs")));
+        Assert.Contains("CountNarrative.Sentences", indicator, StringComparison.Ordinal);
+        Assert.DoesNotContain("scene.Reasoning", indicator, StringComparison.Ordinal);
+        Assert.Contains("labels capped", indicator, StringComparison.Ordinal);
+        Assert.Contains("labels hidden", indicator, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Alternate_slot_does_not_call_the_alternate_preferred()
     {
         Bar[] bars = Points([100, 120, 110, 160, 145, 175]);

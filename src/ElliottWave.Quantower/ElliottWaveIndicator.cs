@@ -446,6 +446,7 @@ public sealed class ElliottWaveIndicator : Indicator
             if (font is not null && labelBrush is not null)
             {
                 bool labelsCapped = false;
+                bool labelsHidden = false;
                 using Brush plate = new SolidBrush(Color.White);
                 foreach (IGrouping<(DateTime Time, double Price), ChartLabel> group in scene.Labels.GroupBy(label => (label.Time, label.Price)))
                 {
@@ -457,6 +458,8 @@ public sealed class ElliottWaveIndicator : Indicator
                         float pivotX = ChartX(converter, label.BarIndex >= 0 ? label.BarIndex : null, label.Time);
                         float pivotY = (float)converter.GetChartY(label.Price);
                         bool densityHidden = labelKeep is not null && !LabelKept(scene.Labels, labelKeep, label);
+                        if (densityHidden)
+                            labelsHidden = true;
                         if (label.Hollow && !densityHidden)
                         {
                             using Pen mark = new(Color.FromArgb(style.Alpha, style.Red, style.Green, style.Blue), 1.5f);
@@ -491,9 +494,16 @@ public sealed class ElliottWaveIndicator : Indicator
                 string status = ChartStatus();
                 if (labelsCapped)
                     status += "\nlabels capped";
-                textY = DrawRight(graphics, font, labelBrush, area, status, textY);
-                if (!string.IsNullOrEmpty(scene.Reasoning))
-                    DrawRight(graphics, font, labelBrush, area, scene.Reasoning, textY + 4);
+                if (labelsHidden)
+                    status += "\nlabels hidden";
+                textY = DrawPlate(graphics, font, area, status, textY);
+                textY = DrawLegend(graphics, font, area, scene, painted, textY + 4);
+                if (ShowReasoning)
+                {
+                    string sentences = string.Join("\n", CountNarrative.Sentences(cache.Counts, Shown, PriceFormat()));
+                    if (!string.IsNullOrEmpty(sentences))
+                        DrawPlate(graphics, font, area, sentences, textY + 4);
+                }
             }
         }
         finally
@@ -512,7 +522,7 @@ public sealed class ElliottWaveIndicator : Indicator
 
         string fibs = ShowFibs ? "fibs on" : "fibs off";
         string channels = ShowChannels ? "channels on" : "channels off";
-        string targets = "";
+        string targets = ", targets off";
         if (ShowTargets)
         {
             bool drawn = scene is not null && scene.Lines.Any(line => line.Kind == StrokeKind.Target);
@@ -564,13 +574,75 @@ public sealed class ElliottWaveIndicator : Indicator
         }
     }
 
-    private static float DrawRight(Graphics graphics, Font font, Brush brush, Rectangle area, string text, float y)
+    private static float DrawPlate(Graphics graphics, Font font, Rectangle area, string text, float y)
     {
-        foreach (string line in text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
+        string[] lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        float width = 0;
+        float height = 0;
+        foreach (string line in lines)
         {
             SizeF size = graphics.MeasureString(line, font);
-            float x = area.Right - size.Width - 12;
-            graphics.DrawString(line, font, brush, x, y);
+            width = Math.Max(width, size.Width);
+            height += size.Height;
+        }
+
+        float x = area.Right - width - 12;
+        graphics.FillRectangle(Brushes.Gold, x - 4, y - 2, width + 8, height + 4);
+        foreach (string line in lines)
+        {
+            SizeF size = graphics.MeasureString(line, font);
+            graphics.DrawString(line, font, Brushes.Black, area.Right - size.Width - 12, y);
+            y += size.Height;
+        }
+
+        return y;
+    }
+
+    private float DrawLegend(Graphics graphics, Font font, Rectangle area, ChartScene scene, IReadOnlyList<string> painted, float y)
+    {
+        var rows = new List<(Color Color, string Text)>();
+        foreach (string degree in painted.OrderByDescending(degree => Array.IndexOf(Degree.SmallestToLargest, degree)))
+        {
+            DegreePaint style = DegreeStyle.For(degree, painted, FontSize, context: false);
+            rows.Add((Color.FromArgb(style.Red, style.Green, style.Blue), degree));
+        }
+
+        if (ShowFibs)
+            rows.Add((Color.Goldenrod, "fibs"));
+        if (ShowChannels)
+        {
+            ChartLine? channelLine = scene.Lines.FirstOrDefault(line => line.Kind == StrokeKind.Channel);
+            string sample = channelLine?.Degree
+                ?? cache.Counts.Choose(Shown)?.Degree
+                ?? "Minute";
+            DegreePaint channel = DegreeStyle.For(sample, painted, FontSize, context: false);
+            rows.Add((Color.FromArgb(channel.Red, channel.Green, channel.Blue), "channels"));
+        }
+        if (ShowInvalidation)
+            rows.Add((Color.OrangeRed, "invalidation"));
+        if (ShowTargets)
+            rows.Add((Color.SeaGreen, "targets"));
+
+        if (rows.Count == 0)
+            return y;
+
+        float width = 0;
+        float height = 0;
+        foreach ((Color _, string text) in rows)
+        {
+            SizeF size = graphics.MeasureString(text, font);
+            width = Math.Max(width, size.Width + 16);
+            height += size.Height;
+        }
+
+        float x = area.Right - width - 12;
+        graphics.FillRectangle(Brushes.Gold, x - 4, y - 2, width + 8, height + 4);
+        foreach ((Color color, string text) in rows)
+        {
+            SizeF size = graphics.MeasureString(text, font);
+            using Brush swatch = new SolidBrush(color);
+            graphics.FillRectangle(swatch, x, y + 3, 10, 10);
+            graphics.DrawString(text, font, Brushes.Black, x + 14, y);
             y += size.Height;
         }
 
