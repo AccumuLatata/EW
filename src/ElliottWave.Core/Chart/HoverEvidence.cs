@@ -21,15 +21,49 @@ public static class HoverEvidence
         foreach (string name in MappedNames(owner, pivot))
             AddFiltered(owner, name, lines);
 
-        if (!hit.Value.Context
-            && string.Equals(hit.Value.Degree, shown.Degree, StringComparison.Ordinal)
-            && hit.Value.BarIndex == shown.End.BarIndex
-            && (shown.End.IsDeveloping || shown.Status == PivotStatus.Developing))
-        {
+        if (IsDevelopingEnd(shown, hit.Value))
             lines.AddRange(SceneBuilder.Targets(shown, latestAtr));
-        }
 
         return lines;
+    }
+
+    public static bool IsDevelopingEnd(Pattern shown, HoverHit hit) =>
+        !hit.Context
+        && string.Equals(hit.Degree, shown.Degree, StringComparison.Ordinal)
+        && hit.BarIndex == shown.End.BarIndex
+        && (shown.End.IsDeveloping || shown.Status == PivotStatus.Developing);
+
+    public static FibEvidence? SelectedFib(Pattern? shown, HoverHit? hit, bool channelHit)
+    {
+        if (shown is null || hit is null || hit.Value.Context || channelHit)
+            return null;
+
+        Pattern? owner = Owner(shown, hit.Value.Degree, hit.Value.BarIndex);
+        if (owner is null)
+            return null;
+
+        int pivot = PivotIndex(owner, hit.Value.BarIndex);
+        foreach (string name in MappedNames(owner, pivot))
+        {
+            FibEvidence? fib = FirstFiltered(owner, name);
+            if (fib is not null)
+                return fib;
+        }
+
+        return null;
+    }
+
+    private static FibEvidence? FirstFiltered(Pattern pattern, string name)
+    {
+        if (!GuidelinePass.IsPriceLevel(name))
+            return null;
+
+        FibEvidence[] group = pattern.Fibs.Where(fib => fib.Name == name).ToArray();
+        if (group.Length == 0)
+            return null;
+
+        FibEvidence nearest = group.MinBy(fib => fib.Deviation)!;
+        return group.First(fib => fib.Deviation <= 0.12 || ReferenceEquals(fib, nearest));
     }
 
     private static Pattern? Owner(Pattern shown, string degree, int barIndex)
