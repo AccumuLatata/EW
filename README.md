@@ -53,7 +53,18 @@ dotnet build src\ElliottWave.Quantower.Panel\ElliottWave.Quantower.Panel.csproj 
 | Bias | Off |
 | Pointer | Off |
 
-Finished defaults: Show channels On, Channel degree Top, Show wave lines On, Minimum wave pixels 28, Show context On, Show fibs Off, Show reasoning Off, Show targets Off, Hover evidence On. The live chart script in the drawing plan stays unmarked until a Quantower terminal is available.
+Finished defaults: Show channels On, Channel degree Top, Show wave lines On, Minimum wave pixels 28, Show context On, Show fibs Off, Show reasoning Off, Show targets Off, Hover evidence On. The chart always shows the selected reading, the invalidation, and the next wave. The live chart script in the learner plan stays unmarked until a Quantower terminal is available.
+
+## Reading the chart
+
+These are the reading steps the finished indicator supports. They do not change a setting default except Hover evidence, which defaults to On.
+
+- Leave the Intraday preset. Read the three sentences on the chart: the selected reading, the invalidation, and the next wave.
+- Treat the invalidation price as the end of the idea. When price trades through it, the count is finished.
+- Switch to Alternate only when the primary no longer fits the bars. The alternate sentence stays in the panel, and on the chart when Show reasoning is on.
+- Hover the wave being judged to see its stored ratio. Hover the developing end to see the target zone. Leave Show fibs and Show targets off until a ratio or a zone needs to stay on the chart after the pointer leaves.
+- Leave Pointer off unless the origin is known. A pin is a chart click, and hover does not pin.
+- Open the panel for the alternate sentence and the rule checklist. Match the panel symbol and period to the chart, or leave both blank when only one chart is published.
 
 Window mode is Chart, Last N bars, or Regular session. Chart is capped at 5,000 bars. Preset is Intraday, Swing, All, or Custom. Profile Orthodox ignores the Strict switches. Profile Strict drops a count that fails a switch that is on.
 
