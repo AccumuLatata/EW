@@ -35,10 +35,10 @@ The engine already stores the reading a learner needs. The default chart and the
 - Nested waves share pivots. A hover hit has to choose one painted label or one painted line. The shown count wins over the context wave. At a shared pivot the higher degree wins, then the lower stack.
 - Channels are already on by default. Hover is for the fib, the target, and the explanation. This plan does not hide channels until hover.
 - A completed impulse stores `Wave 2 of wave 1`, `Wave 4 of wave 3`, `Wave 3 extension of wave 1`, `Wave 5 versus wave 1`, and `Wave 5 net travel`. It stores `Equality of wave 1 and wave 5` or `Equality of wave 3 and wave 5` only when wave 1 or wave 3 is extended. A developing impulse stores the impulse fibs its printed pivots can measure. CleanImpulse stores `Wave 2 of wave 1` and `Wave 3 extension of wave 1` only.
-- A developing diagonal stores those impulse fib names through `PhaseScore`. A completed diagonal stores `Throw-over`, which is not a price-level fib.
-- A completed zigzag stores `C of A` and `Time of A and C`. It does not store `B of A`. A developing zigzag stores `B of A`, and `C of A` once wave C has printed. A completed regular flat or running flat stores `C of A`. A completed expanded flat also stores `B of A`.
-- A double zigzag or triple zigzag stores `Y of W`. A double three stores `Combination X`. A triple three stores its children's fibs.
-- A completed triangle stores `Triangle E`, and `GuidelinePass` adds `Triangle thrust`. A developing triangle stores `B of A` and `C of A`.
+- A diagonal with fewer than 6 pivots stores the impulse fib names its printed pivots can measure, through `PhaseScore`. A 6-pivot diagonal, including one whose last pivot is still developing, stores `Throw-over`, which is not a price-level fib.
+- A 2-pivot zigzag stores no fib. A 3-pivot zigzag stores `B of A`. A completed zigzag stores `C of A` and `Time of A and C`. It does not store `B of A`. A completed regular flat or running flat stores `C of A`. A completed expanded flat also stores `B of A`.
+- A completed double zigzag or triple zigzag stores `Y of W`, and also stores its children's fibs. A developing double zigzag or triple zigzag stores the fibs `PhaseScore` writes for its printed pivots, which can be `B of A` and `C of A` before `Y of W` exists. A double three stores `Combination X` and the `C of A` and `Time of A and C` fibs of a zigzag or flat child. A triple three stores those child fibs and does not store `Y of W`.
+- A completed triangle stores `Triangle E`, and `GuidelinePass` adds `Triangle thrust`. A developing triangle stores `B of A` and `C of A`, and `GuidelinePass` adds `Triangle thrust`.
 - `GuidelinePass.IsPriceLevel` is true for the impulse fib names, `B of A`, `C of A`, and `Y of W`. `Time of A and C`, `Throw-over`, `Triangle E`, `Triangle thrust`, and `Combination X` are not price-level fibs. Hover draws a mapped price-level fib only when the owning pattern stores that name.
 
 ## How a learner uses the finished chart
@@ -245,15 +245,16 @@ In scope:
 - The indicator converts painted labels and lines to pixels with the same bar-index path it uses to draw them, then calls the L-05 helper.
 - The hover fib lines come from the owning pattern's stored fibs. The hover target comes from `SceneBuilder.Targets` for the shown count. The published scene stays the scene built from the trader's settings.
 - The wave is the pivot index of the hit bar in the owning pattern. Mapped names, drawn only when that pattern stores a fib of that name:
-  - Impulse or diagonal, pivot 2: `Wave 2 of wave 1`
-  - Impulse or diagonal, pivot 3: `Wave 3 extension of wave 1`
-  - Impulse or diagonal, pivot 4: `Wave 4 of wave 3`
+  - Impulse, pivot 2: `Wave 2 of wave 1`
+  - Impulse, pivot 3: `Wave 3 extension of wave 1`
+  - Impulse, pivot 4: `Wave 4 of wave 3`
   - Impulse, pivot 5: `Wave 5 versus wave 1`, `Wave 5 net travel`, `Equality of wave 1 and wave 5`, `Equality of wave 3 and wave 5`
-  - Zigzag, flat, or triangle, pivot 2: `B of A`
-  - Zigzag, flat, or triangle, pivot 3: `C of A`
-  - Double zigzag or triple zigzag, the Y pivot: `Y of W`
-  - Any other pivot, including a completed diagonal pivot, a triangle pivot other than 2 or 3, a double three pivot, and a triple three pivot: no mapped fib
-  A mapped name is drawn only when the owning pattern stores that name and `GuidelinePass.IsPriceLevel` is true for it.
+  - Diagonal with fewer than 6 pivots, pivot 2, 3, or 4: the same impulse name as that pivot
+  - Zigzag, flat, triangle, or a developing combination scored by `PhaseScore.Partial`, pivot 2: `B of A`
+  - Zigzag, flat, triangle, or a developing combination scored by `PhaseScore.Partial`, pivot 3: `C of A`
+  - Completed double zigzag or triple zigzag, the Y pivot: `Y of W`
+  - Any other pivot, including every pivot of a 6-pivot diagonal, a triangle pivot other than 2 or 3, a double three pivot, and a triple three pivot: no mapped fib
+  A mapped name is drawn only when the owning pattern stores that name and `GuidelinePass.IsPriceLevel` is true for it. A completed zigzag pivot 2 maps to `B of A` and draws nothing, because that pattern does not store `B of A`.
 - `Hover_wave_two_selects_the_wave_two_fib` builds the CleanImpulse primary and asserts the hover selection for the `((ii))` label is the fib `Wave 2 of wave 1` with expected ratio 0.382.
 - `Hover_miss_selects_no_fib` asserts a miss selects no fib.
 - `Hover_child_wave_selects_the_child_fib` analyzes NestedImpulse at depth 3 and selects the hover fibs for the Subminuette `c` label on bar 5. That child is a completed zigzag and stores `C of A`. The test asserts the selection is the `C of A` fibs that pass the fib filter, and that the selection is not empty. The pull request body prints the child family and the selected fib names and ratios.
