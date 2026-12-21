@@ -36,8 +36,10 @@ public class NarrativeTests
 
         ChartScene scene = cache.Scene(CountSlot.Primary, new SceneOptions(false, false, true));
         string text = scene.Reasoning ?? "";
-        Assert.Contains("guideline score", text, StringComparison.Ordinal);
-        Assert.Contains("Invalidation", text, StringComparison.Ordinal);
+        string describe = SceneBuilder.Describe(cache.Counts.Primary);
+        Assert.Contains("guideline score", describe, StringComparison.Ordinal);
+        Assert.Contains("Invalidation", describe, StringComparison.Ordinal);
+        Assert.Contains(describe, text, StringComparison.Ordinal);
         foreach (string sentence in CountNarrative.Sentences(cache.Counts, CountSlot.Primary))
             Assert.Contains(sentence, text, StringComparison.Ordinal);
 

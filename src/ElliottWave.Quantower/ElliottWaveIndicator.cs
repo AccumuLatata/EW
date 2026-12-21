@@ -497,7 +497,7 @@ public sealed class ElliottWaveIndicator : Indicator
                 if (labelsHidden)
                     status += "\nlabels hidden";
                 textY = DrawPlate(graphics, font, area, status, textY);
-                textY = DrawLegend(graphics, font, area, painted, textY + 4);
+                textY = DrawLegend(graphics, font, area, scene, painted, textY + 4);
                 if (ShowReasoning)
                 {
                     string sentences = string.Join("\n", CountNarrative.Sentences(cache.Counts, Shown, PriceFormat()));
@@ -522,7 +522,7 @@ public sealed class ElliottWaveIndicator : Indicator
 
         string fibs = ShowFibs ? "fibs on" : "fibs off";
         string channels = ShowChannels ? "channels on" : "channels off";
-        string targets = "";
+        string targets = ", targets off";
         if (ShowTargets)
         {
             bool drawn = scene is not null && scene.Lines.Any(line => line.Kind == StrokeKind.Target);
@@ -598,7 +598,7 @@ public sealed class ElliottWaveIndicator : Indicator
         return y;
     }
 
-    private float DrawLegend(Graphics graphics, Font font, Rectangle area, IReadOnlyList<string> painted, float y)
+    private float DrawLegend(Graphics graphics, Font font, Rectangle area, ChartScene scene, IReadOnlyList<string> painted, float y)
     {
         var rows = new List<(Color Color, string Text)>();
         foreach (string degree in painted.OrderByDescending(degree => Array.IndexOf(Degree.SmallestToLargest, degree)))
@@ -611,8 +611,11 @@ public sealed class ElliottWaveIndicator : Indicator
             rows.Add((Color.Goldenrod, "fibs"));
         if (ShowChannels)
         {
-            string? sample = painted.OrderByDescending(degree => Array.IndexOf(Degree.SmallestToLargest, degree)).FirstOrDefault();
-            DegreePaint channel = DegreeStyle.For(sample ?? "Minute", painted, FontSize, context: false);
+            ChartLine? channelLine = scene.Lines.FirstOrDefault(line => line.Kind == StrokeKind.Channel);
+            string sample = channelLine?.Degree
+                ?? cache.Counts.Choose(Shown)?.Degree
+                ?? "Minute";
+            DegreePaint channel = DegreeStyle.For(sample, painted, FontSize, context: false);
             rows.Add((Color.FromArgb(channel.Red, channel.Green, channel.Blue), "channels"));
         }
         if (ShowInvalidation)
