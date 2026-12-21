@@ -96,18 +96,48 @@ public class ReadabilityLockTests
         Assert.DoesNotContain("style.Alpha", plated, StringComparison.Ordinal);
     }
 
-    // R-04 may change this assertion so those plates use Label plate and Label text.
+    // R-04 changed this assertion so those plates use Label plate and Label text.
     [Fact]
     public void Chart_chrome_uses_a_gold_plate()
     {
         string indicator = Indicator();
-        Assert.Contains("args.Graphics.FillRectangle(Brushes.Gold", indicator, StringComparison.Ordinal);
-        Assert.Contains("args.Graphics.DrawString(text, statusFont, Brushes.Black", indicator, StringComparison.Ordinal);
-        Assert.Contains("graphics.FillRectangle(Brushes.Gold, x - 4, y - 2, width + 8, height + 4)", indicator, StringComparison.Ordinal);
-        Assert.Contains("graphics.DrawString(line, font, Brushes.Black, area.Right - size.Width - 12, y)", indicator, StringComparison.Ordinal);
-        Assert.Contains("graphics.DrawString(text, font, Brushes.Black, x + 14, y)", indicator, StringComparison.Ordinal);
-        Assert.Contains("graphics.FillRectangle(Brushes.Gold, x - 4, y - 2, width + 8, height + 4)", Slice(indicator, "private static void DrawHoverPlate(", "private void OnChartMouseDown("), StringComparison.Ordinal);
-        Assert.Contains("graphics.DrawString(row, font, Brushes.Black, x, y)", indicator, StringComparison.Ordinal);
+        Assert.DoesNotContain("Brushes.Gold", indicator, StringComparison.Ordinal);
+        Assert.DoesNotContain("Brushes.Black", indicator, StringComparison.Ordinal);
+        AssertChromeUsesLabelColors(indicator);
+    }
+
+    [Fact]
+    public void Chart_chrome_uses_the_label_plate()
+    {
+        AssertChromeUsesLabelColors(Indicator());
+    }
+
+    private static void AssertChromeUsesLabelColors(string indicator)
+    {
+        string status = Slice(indicator, "private void DrawStatus(", "private float DrawPlate(");
+        Assert.Contains("new SolidBrush(LabelPlate)", status, StringComparison.Ordinal);
+        Assert.Contains("new SolidBrush(LabelText)", status, StringComparison.Ordinal);
+        Assert.Contains("args.Graphics.FillRectangle(plate, x - 4, y - 2, size.Width + 8, size.Height + 4)", status, StringComparison.Ordinal);
+        Assert.Contains("args.Graphics.DrawString(text, statusFont, brush, x, y)", status, StringComparison.Ordinal);
+
+        string plate = Slice(indicator, "private float DrawPlate(", "private float DrawLegend(");
+        Assert.Contains("new SolidBrush(LabelPlate)", plate, StringComparison.Ordinal);
+        Assert.Contains("new SolidBrush(LabelText)", plate, StringComparison.Ordinal);
+        Assert.Contains("graphics.FillRectangle(plate, x - 4, y - 2, width + 8, height + 4)", plate, StringComparison.Ordinal);
+        Assert.Contains("graphics.DrawString(line, font, brush, area.Right - size.Width - 12, y)", plate, StringComparison.Ordinal);
+
+        string legend = Slice(indicator, "private float DrawLegend(", "private static Graphics? GraphicsFromHdc(");
+        Assert.Contains("new SolidBrush(LabelPlate)", legend, StringComparison.Ordinal);
+        Assert.Contains("new SolidBrush(LabelText)", legend, StringComparison.Ordinal);
+        Assert.Contains("graphics.FillRectangle(plate, x - 4, y - 2, width + 8, height + 4)", legend, StringComparison.Ordinal);
+        Assert.Contains("graphics.DrawString(text, font, brush, x + 14, y)", legend, StringComparison.Ordinal);
+        Assert.Contains("new SolidBrush(color)", legend, StringComparison.Ordinal);
+
+        string hover = Slice(indicator, "private void DrawHoverPlate(", "private void OnChartMouseDown(");
+        Assert.Contains("new SolidBrush(LabelPlate)", hover, StringComparison.Ordinal);
+        Assert.Contains("new SolidBrush(LabelText)", hover, StringComparison.Ordinal);
+        Assert.Contains("graphics.FillRectangle(plate, x - 4, y - 2, width + 8, height + 4)", hover, StringComparison.Ordinal);
+        Assert.Contains("graphics.DrawString(row, font, brush, x, y)", hover, StringComparison.Ordinal);
     }
 
     // R-05 may change this assertion to the three panel settings and the new defaults.
