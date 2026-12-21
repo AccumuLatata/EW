@@ -25,6 +25,8 @@ dotnet build src\ElliottWave.Quantower.Panel\ElliottWave.Quantower.Panel.csproj 
 | Show fibs | Off |
 | Show channels | On |
 | Channel degree | Top |
+| Show wave lines | On |
+| Minimum wave pixels | 28 |
 | Show context | On |
 | Show reasoning | Off |
 | ATR length | 14 |
@@ -50,7 +52,7 @@ dotnet build src\ElliottWave.Quantower.Panel\ElliottWave.Quantower.Panel.csproj 
 | Bias | Off |
 | Pointer | Off |
 
-Finished defaults: Show channels On, Channel degree Top, Show context On, Show fibs Off, Show reasoning Off, Show targets Off.
+Finished defaults: Show channels On, Channel degree Top, Show wave lines On, Minimum wave pixels 28, Show context On, Show fibs Off, Show reasoning Off, Show targets Off.
 
 Window mode is Chart, Last N bars, or Regular session. Chart is capped at 5,000 bars. Preset is Intraday, Swing, All, or Custom. Profile Orthodox ignores the Strict switches. Profile Strict drops a count that fails a switch that is on.
 

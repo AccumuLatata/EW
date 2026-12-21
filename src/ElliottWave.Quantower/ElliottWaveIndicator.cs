@@ -54,6 +54,12 @@ public sealed class ElliottWaveIndicator : Indicator
     })]
     public ChannelDegree ChannelDegree { get; set; } = ChannelDegree.Top;
 
+    [InputParameter("Show wave lines", 32)]
+    public bool ShowWaveLines { get; set; } = true;
+
+    [InputParameter("Minimum wave pixels", 33, 0, 400, 1, 0)]
+    public int MinimumWavePixels { get; set; } = WaveDensity.MinimumWavePixels;
+
     [InputParameter("Show reasoning", 40)]
     public bool ShowReasoning { get; set; }
 
@@ -356,7 +362,7 @@ public sealed class ElliottWaveIndicator : Indicator
             StrictS4,
             StrictS5);
         EvidenceSelection? emphasis = SharedCounts.Read(SymbolName(), PeriodName())?.Selection;
-        string display = $"{Shown}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}";
+        string display = $"{Shown}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}";
         bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis);
         if (analyzed)
         {
@@ -392,12 +398,27 @@ public sealed class ElliottWaveIndicator : Indicator
         try
         {
             IReadOnlyList<string> painted = DegreeStyle.PaintedDegrees(scene);
+            string? highest = HighestPainted(painted);
+            var paintedSegments = new List<ChartLine>();
             foreach (ChartLine line in scene.Lines)
             {
                 if (line.Kind == StrokeKind.Target)
                 {
                     DrawTarget(graphics, window, line);
                     continue;
+                }
+
+                if (line.Kind == StrokeKind.Impulse)
+                {
+                    float x1 = ChartX(converter, line.Bar1, line.Time1);
+                    float y1 = (float)converter.GetChartY(line.Price1);
+                    float x2 = ChartX(converter, line.Bar2, line.Time2);
+                    float y2 = (float)converter.GetChartY(line.Price2);
+                    double length = Math.Sqrt(((x2 - x1) * (x2 - x1)) + ((y2 - y1) * (y2 - y1)));
+                    bool top = highest is not null && string.Equals(line.Degree, highest, StringComparison.Ordinal);
+                    if (!WaveDensity.PaintSegment(length, top, ShowWaveLines, MinimumWavePixels))
+                        continue;
+                    paintedSegments.Add(line);
                 }
 
                 Pen? pen = PenFor(line, painted);
@@ -420,6 +441,8 @@ public sealed class ElliottWaveIndicator : Indicator
 
             DrawEvidenceLabels(graphics, converter, scene, painted);
 
+            bool[]? labelKeep = ShowWaveLines ? WaveDensity.KeepLabels(scene.Labels, paintedSegments) : null;
+
             if (font is not null && labelBrush is not null)
             {
                 bool labelsCapped = false;
@@ -433,11 +456,15 @@ public sealed class ElliottWaveIndicator : Indicator
                         DegreePaint style = DegreeStyle.For(label.Degree, painted, FontSize, label.Context);
                         float pivotX = ChartX(converter, label.BarIndex >= 0 ? label.BarIndex : null, label.Time);
                         float pivotY = (float)converter.GetChartY(label.Price);
-                        if (label.Hollow)
+                        bool densityHidden = labelKeep is not null && !LabelKept(scene.Labels, labelKeep, label);
+                        if (label.Hollow && !densityHidden)
                         {
                             using Pen mark = new(Color.FromArgb(style.Alpha, style.Red, style.Green, style.Blue), 1.5f);
                             graphics.DrawEllipse(mark, pivotX - 3, pivotY - 3, 6, 6);
                         }
+
+                        if (densityHidden)
+                            continue;
 
                         if (label.Stack >= LabelLayout.MaxPaintedStack)
                         {
@@ -786,6 +813,34 @@ public sealed class ElliottWaveIndicator : Indicator
         if (HistoricalData is null || HistoricalData.Count == 0)
             return double.NaN;
         return HistoricalData[HistoricalData.Count - 1, SeekOriginHistory.Begin] is HistoryItemBar bar ? bar.Close : double.NaN;
+    }
+
+    private static string? HighestPainted(IReadOnlyList<string> painted)
+    {
+        string? highest = null;
+        int rank = -1;
+        foreach (string degree in painted)
+        {
+            int index = Array.IndexOf(Degree.SmallestToLargest, degree);
+            if (index > rank)
+            {
+                rank = index;
+                highest = degree;
+            }
+        }
+
+        return highest;
+    }
+
+    private static bool LabelKept(IReadOnlyList<ChartLabel> labels, bool[] keep, ChartLabel label)
+    {
+        for (int i = 0; i < labels.Count; i++)
+        {
+            if (ReferenceEquals(labels[i], label))
+                return keep[i];
+        }
+
+        return true;
     }
 
     private Pen? PenFor(ChartLine line, IReadOnlyList<string> painted)
