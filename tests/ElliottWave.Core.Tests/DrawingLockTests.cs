@@ -20,11 +20,32 @@ public class DrawingLockTests
         Assert.Equal(0, counts.Primary.Origin.BarIndex);
         Assert.Equal(21, counts.Primary.End.BarIndex);
 
-        ChartScene scene = SceneBuilder.Build(counts.Primary, Intraday(counts.Context), context: counts.Context);
+        ChartScene scene = SceneBuilder.Build(counts.Primary, Intraday(), context: counts.Context);
         Assert.Equal(13, scene.Lines.Count(line => line.Kind == StrokeKind.Impulse));
         Assert.Equal(4, scene.Lines.Count(line => line.Kind == StrokeKind.Channel));
         Assert.Equal(9, scene.Labels.Count);
         Assert.DoesNotContain(scene.Lines, line => line.Kind == StrokeKind.Invalidation);
+        Assert.Equal(
+            [
+                "Impulse 0-3 100-170",
+                "Impulse 3-4 170-140",
+                "Impulse 4-5 140-190",
+                "Impulse 5-8 190-150",
+                "Impulse 8-13 150-300",
+                "Impulse 13-16 300-240",
+                "Impulse 16-21 240-400",
+                "Channel 0-5 100-150",
+                "Channel 3-5 170-190",
+                "Channel 8-21 150-296.25",
+                "Channel 13-21 300-390",
+                "Impulse 0-3 100-170",
+                "Impulse 3-4 170-140",
+                "Impulse 4-5 140-190",
+                "Impulse 8-13 150-300",
+                "Impulse 13-16 300-240",
+                "Impulse 16-21 240-400",
+            ],
+            scene.Lines.Select(LineKey).ToArray());
     }
 
     // No later drawing pull request may change these stacks.
@@ -33,7 +54,20 @@ public class DrawingLockTests
     {
         CountSet counts = ElliottWaveAnalyzer.Analyze(Points(NestedImpulse), Depth3());
         Assert.NotNull(counts.Primary);
-        ChartScene scene = SceneBuilder.Build(counts.Primary, Intraday(counts.Context), context: counts.Context);
+        ChartScene scene = SceneBuilder.Build(counts.Primary, Intraday(), context: counts.Context);
+        Assert.Equal(
+            [
+                "190 (w) Minuette 0",
+                "150 (x) Minuette 0",
+                "400 (y) Minuette 0",
+                "170 a Subminuette 0",
+                "140 b Subminuette 0",
+                "190 c Subminuette 1",
+                "300 a Subminuette 0",
+                "240 b Subminuette 0",
+                "400 c Subminuette 1",
+            ],
+            scene.Labels.Select(label => $"{label.Price:0.##} {label.Text} {label.Degree} {label.Stack}").ToArray());
 
         IGrouping<(DateTime Time, double Price), ChartLabel>[] shared = scene.Labels
             .GroupBy(label => (label.Time, label.Price))
@@ -107,14 +141,17 @@ public class DrawingLockTests
         ChartScene without = SceneBuilder.Build(counts.Primary, hidden, context: counts.Context);
         ChartScene with = SceneBuilder.Build(counts.Primary, shown, context: counts.Context);
 
-        Assert.True(with.Lines.Count(line => line.Kind == StrokeKind.Impulse) > without.Lines.Count(line => line.Kind == StrokeKind.Impulse));
-        Assert.Equal(
-            without.Lines.Count(line => line.Kind == StrokeKind.Fibonacci),
-            with.Lines.Count(line => line.Kind == StrokeKind.Fibonacci));
-        Assert.Equal(
-            without.Lines.Count(line => line.Kind == StrokeKind.Channel),
-            with.Lines.Count(line => line.Kind == StrokeKind.Channel));
+        Assert.Equal(5, without.Lines.Count(line => line.Kind == StrokeKind.Impulse));
+        Assert.Equal(8, with.Lines.Count(line => line.Kind == StrokeKind.Impulse));
+        Assert.Equal(2, without.Lines.Count(line => line.Kind == StrokeKind.Fibonacci));
+        Assert.Equal(2, with.Lines.Count(line => line.Kind == StrokeKind.Fibonacci));
+        Assert.Equal(2, without.Lines.Count(line => line.Kind == StrokeKind.Channel));
+        Assert.Equal(2, with.Lines.Count(line => line.Kind == StrokeKind.Channel));
+        Assert.DoesNotContain(without.Lines, line => line.Kind == StrokeKind.Target);
+        Assert.DoesNotContain(with.Lines, line => line.Kind == StrokeKind.Target);
+        ChartLine hiddenInvalidation = Assert.Single(without.Lines, line => line.Kind == StrokeKind.Invalidation);
         ChartLine invalidation = Assert.Single(with.Lines, line => line.Kind == StrokeKind.Invalidation);
+        Assert.Equal(262.5, hiddenInvalidation.Price1);
         Assert.Equal(262.5, invalidation.Price1);
         Assert.Equal(counts.Primary.InvalidationPrice, invalidation.Price1);
     }
@@ -161,8 +198,11 @@ public class DrawingLockTests
 
     private static AnalysisRequest Depth3() => new(3, 0.05, 400, 5, 3, Degree.Minute);
 
-    private static SceneOptions Intraday(Pattern? context) =>
-        new(false, true, false, ShowInvalidation: true, ShowTargets: false, VisibleDegrees: new HashSet<string> { "Subminuette", "Minuette", "Minute" }, ShowContext: context is not null);
+    private static SceneOptions Intraday() =>
+        new(false, true, false, ShowInvalidation: true, ShowTargets: false, VisibleDegrees: new HashSet<string> { "Subminuette", "Minuette", "Minute" }, ShowContext: true);
+
+    private static string LineKey(ChartLine line) =>
+        $"{line.Kind} {line.Bar1}-{line.Bar2} {line.Price1:0.##}-{line.Price2:0.##}";
 
     private static Bar[] Points(double[] prices) => GapBars(prices, gapAfter: -1);
 
