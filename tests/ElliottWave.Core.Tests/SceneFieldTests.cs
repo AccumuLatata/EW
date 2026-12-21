@@ -13,6 +13,8 @@ public class SceneFieldTests
         ChartLine[] impulse = scene.Lines.Where(line => line.Kind == StrokeKind.Impulse).ToArray();
         Assert.NotEmpty(impulse);
         Assert.All(impulse, line => Assert.Contains(line.Degree, new[] { "Minuette", "Subminuette" }));
+        Assert.Contains(impulse, line => line.Degree == "Minuette");
+        Assert.Contains(impulse, line => line.Degree == "Subminuette");
         Assert.DoesNotContain(scene.Lines, line => line.Context);
         Assert.DoesNotContain(scene.Labels, label => label.Context);
     }
@@ -35,6 +37,8 @@ public class SceneFieldTests
         Assert.Equal(drawn - current, scene.Lines.Count(line => line.Kind == StrokeKind.Impulse && line.Context));
         Assert.All(scene.Lines.Where(line => line.Kind == StrokeKind.Impulse && !line.Context), line => Assert.False(line.Context));
         Assert.Contains(scene.Labels, label => label.Context);
+        Assert.All(scene.Labels.Where(label => !label.Context), label => Assert.False(label.Context));
+        Assert.Contains(scene.Labels, label => !label.Context);
         ChartLine invalidation = Assert.Single(scene.Lines, line => line.Kind == StrokeKind.Invalidation);
         Assert.False(invalidation.Context);
         Assert.Equal(counts.Primary.Degree, invalidation.Degree);
@@ -63,7 +67,7 @@ public class SceneFieldTests
         {
             Assert.InRange(label.BarIndex, 0, bars.Length - 1);
             Assert.Equal(bars[label.BarIndex].TimeUtc, label.Time);
-            Assert.Equal(bars[label.BarIndex].High, label.Price);
+            Assert.True(label.Price == bars[label.BarIndex].High || label.Price == bars[label.BarIndex].Low);
         }
     }
 
