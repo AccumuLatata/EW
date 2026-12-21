@@ -10,11 +10,11 @@ The rule catalog stays [rules.md](rules.md). A pull request that adds or amends 
 
 A trader adds **Elliott Wave** to a chart and can read the count without the drawings covering the candles:
 
-- Each visible degree has its own line weight, color, and label size. The context wave uses that degree's style at lower opacity.
+- Each painted degree has its own line weight, color, and label size. The context wave uses that degree's style at lower opacity.
 - Labels sit off the pivot, centered on the pivot bar, with a contrast plate. The developing mark sits on the pivot. Stack order stays the order DAY-15 already locks.
 - Channels of the shown count are on by default. Child-degree channels stay available and stay off until Channel degree is All visible.
 - A fib line shows its ratio. The invalidation line shows its price. The target zone keeps its current price label.
-- Zooming out hides a lower-degree wave that is too narrow to read. The top visible degree stays. The scene still contains the hidden lines.
+- Zooming out hides a lower painted-degree wave that is too narrow to read. The highest painted degree stays. The scene still contains the hidden lines.
 - The status line and a short legend stay readable on the candles. Show reasoning, when on, draws the four narrative sentences. The rule dump stays in the panel and in `ChartScene.Reasoning`.
 
 The count does not change. Primary, alternate, pivots, prices, scores, invalidation, channel measurements, and fib ratios stay the values `main` returns.
@@ -167,14 +167,14 @@ In scope:
 - Add the style constants section of this plan to `docs/rules.md`.
 - Add `DegreeStyle` in `ElliottWave.Core`. It returns the color components, alpha, line width, and label size for a degree, given the painted degrees, the Font size, and whether the mark is context. It does not reference `System.Drawing`.
 - The indicator paint uses `DegreeStyle` for impulse lines and labels. Evidence lines keep their current pens, except a channel pen takes the degree color of that channel line. Emphasized evidence stays width 3.
-- `Degree_style_separates_visible_degrees` asserts that Minute, Minuette, and Subminuette, when those three are the painted degrees and Font size is 14, receive three different colors, widths 2.5, 2.0, and 1.5, and label sizes 14, 12, and 10.
+- `Degree_style_separates_painted_degrees` asserts that Minute, Minuette, and Subminuette, when those three are the painted degrees and Font size is 14, receive three different colors, widths 2.5, 2.0, and 1.5, and label sizes 14, 12, and 10.
 - `Context_style_keeps_the_degree_and_lowers_alpha` asserts a context Minute mark keeps the Minute color and width and uses alpha 110.
 - `Font_size_eight_does_not_shrink_below_eight` asserts a lower degree stays size 8 when Font size is 8.
 - README names the degree colors only if it already describes chart colors. It does not gain a new settings row in this pull request.
 
 Out of scope: label position, contrast plates, channel filtering, fib text, zoom hiding, status layout.
 
-Done when DAY-17 reads Implemented and the three style tests pass. D-01 geometry locks still pass.
+Done when DAY-17 reads Implemented and the three style tests pass, including `Degree_style_separates_painted_degrees`. D-01 geometry locks still pass.
 
 Drift lock: style changes the pen and the font. It does not change which lines and labels the scene contains.
 
@@ -220,20 +220,21 @@ In scope:
 
 - Amend DAY-14 in `docs/rules.md` to this text:
 
-  DAY-14. A channel is measured on bar index. The scene stores the bar index of each channel endpoint with the time and the price. The chart draws the line from the chart position of those bar indexes, so the line passes through the measured pivot even when the clock gap between bars is uneven. `Show channels` defaults to On. `Channel degree` defaults to Top. When channels are shown and Channel degree is Top, the scene draws a channel only when that channel was measured on the shown pattern's own pivots. A channel the shown pattern stores because a child owns it is not drawn. A channel of a descendant is not drawn. When Channel degree is All visible, the scene draws every channel it draws on `main` before this rule: the shown pattern's stored channels, and a channel whose child degree is visible. Context channels are not drawn. Scoring still uses every measured channel. `SceneOptions` defaults Channel degree to All visible, so a caller that omits it keeps the `main` scene.
+  DAY-14. A channel is measured on bar index. The scene stores the bar index of each channel endpoint with the time and the price. The chart draws the line from the chart position of those bar indexes, so the line passes through the measured pivot even when the clock gap between bars is uneven. `Show channels` defaults to On. `Channel degree` defaults to Top. When channels are shown and Channel degree is Top, the scene draws a stored channel only when no child of the shown pattern owns that channel. Ownership means a child stores a channel with the same name and the same bar indexes. A channel of a descendant is not drawn. Pivot-bar membership is not the test: a combination's pivot list includes its children's pivots. The shown pattern's degree must be visible, as it is on `main`. When Channel degree is All visible, the scene draws every channel it draws on `main` before this rule: the shown pattern's stored channels, and a channel whose child degree is visible. Context channels are not drawn. Scoring still uses every measured channel. `SceneOptions` defaults Channel degree to All visible, so a caller that omits it keeps the `main` scene. The panel still lists the pattern's stored channels. Selecting a channel that Top does not draw does not add that line to the chart.
 
 - Add DAY-10's toggle list the Channel degree setting. Toggling it does not call `Analyze`.
 - Add `ChannelDegree` to the indicator, variants Top and All visible, default Top. Pass it through `SceneOptions`. The display signature includes it. `SceneOptions` defaults the omitted value to All visible.
 - `SceneBuilder` applies the filter. The pattern's stored channels do not change.
-- `Top_channel_degree_draws_the_shown_count_only` analyzes NestedImpulse at depth 3 and builds the alternate scene with Intraday visible degrees, channels on, and Channel degree Top. The alternate is the Minuette zigzag from bar 8 to bar 21. The scene draws 2 channel lines, the alternate's own corrective channel. It does not draw a child channel.
-- `All_visible_channel_degree_draws_child_channels` builds that same alternate scene with Channel degree All visible and asserts the channel-line count is greater than 2. It also builds the NestedImpulse primary Intraday scene with Channel degree omitted and asserts 4 channel lines, the count D-01 locked.
+- `Top_channel_degree_draws_the_shown_count_only` analyzes NestedImpulse at depth 3 and builds the primary Intraday scene with channels on and Channel degree Top. The primary stores two corrective channels, and each is owned by a Subminuette child. The scene draws no channel line. The same test builds the alternate scene with Channel degree Top. The alternate is the Minuette zigzag from bar 8 to bar 21 and stores one corrective channel of its own. That scene draws 2 channel lines and no child channel.
+- `All_visible_channel_degree_draws_child_channels` builds the alternate scene with Channel degree All visible and asserts the channel-line count is greater than 2. It also builds the NestedImpulse primary Intraday scene with Channel degree omitted and asserts 4 channel lines, the count D-01 locked.
+- `Hidden_shown_degree_draws_no_top_channel` builds the NestedImpulse alternate with Channel degree Top and Visible degrees that omit Minuette. The scene draws no channel line.
 - `Gap_channel_passes_through_wave_two` keeps its assertions. That test omits Channel degree, so it still sees the parent channel. `Child_channels_are_drawn_when_channels_are_shown` keeps its assertions for the same reason.
 - `Evidence_toggle_does_not_rescan` adds a scene build that changes only Channel degree and asserts `AnalyzeCalls` stays put. Existing toggle assertions stay.
 - README sets Channel degree to Top and says Show channels stays On.
 
 Out of scope: channel measurement, channel prices, scoring, label placement, fib text.
 
-Done when DAY-14 reads with the amended text, the two channel-degree tests pass, and the gap channel test and `Child_channels_are_drawn_when_channels_are_shown` pass.
+Done when DAY-14 reads with the amended text, the three channel-degree tests pass, and the gap channel test and `Child_channels_are_drawn_when_channels_are_shown` pass.
 
 Drift lock: hiding a child channel does not remove that channel from the pattern and does not change its score.
 
