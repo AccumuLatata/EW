@@ -8,10 +8,13 @@ namespace ElliottWave.Quantower.Panel;
 public sealed class ElliottWaveRenderer : Renderer
 {
     private readonly BufferedGraphic bufferedGraphic;
-    private readonly Font font = new("Segoe UI", 9f, FontStyle.Regular, GraphicsUnit.Pixel);
+    private Font font = new("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel);
     private readonly List<PanelRow> rows = [];
     private readonly List<int> rowTops = [];
     private int boundsWidth = 320;
+    private int fontSize = 12;
+    private Color background = Color.FromArgb(28, 28, 30);
+    private Color text = Color.FromArgb(245, 245, 245);
     private string symbol = "";
     private string period = "";
 
@@ -26,6 +29,20 @@ public sealed class ElliottWaveRenderer : Renderer
     {
         symbol = symbolName ?? "";
         period = periodName ?? "";
+    }
+
+    public void SetAppearance(int size, Color backgroundColor, Color textColor)
+    {
+        int next = Math.Clamp(size, 8, 32);
+        if (fontSize != next)
+        {
+            font.Dispose();
+            font = new Font("Segoe UI", next, FontStyle.Regular, GraphicsUnit.Pixel);
+            fontSize = next;
+        }
+
+        background = backgroundColor;
+        text = textColor;
     }
 
     public void RedrawBufferedGraphic() => bufferedGraphic.IsDirty = true;
@@ -53,7 +70,7 @@ public sealed class ElliottWaveRenderer : Renderer
 
     private void Draw(Graphics graphics)
     {
-        graphics.Clear(Color.White);
+        graphics.Clear(background);
         string? missing = SharedCounts.Missing(symbol, period);
         SharedCount? shared = SharedCounts.Read(symbol, period);
         string empty = missing ?? "No count published.";
@@ -62,7 +79,7 @@ public sealed class ElliottWaveRenderer : Renderer
         IReadOnlyList<PanelRow> next = missing is not null || shared is null
             ? [new PanelRow("Empty", empty, null)]
             : PanelChecklist.Rows(shared);
-        using var brush = new SolidBrush(Color.Black);
+        using var brush = new SolidBrush(text);
         int y = 8;
         int width = Math.Max(40, boundsWidth - 16);
         var tops = new List<int>();

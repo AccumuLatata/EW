@@ -54,6 +54,9 @@ dotnet build src\ElliottWave.Quantower.Panel\ElliottWave.Quantower.Panel.csproj 
 | Higher-timeframe multiple | 15 |
 | Bias | Off |
 | Pointer | Off |
+| Panel Font size | 12 |
+| Panel Background | (28, 28, 30) |
+| Panel Text | (245, 245, 245) |
 
 Finished defaults: Show channels On, Channel degree Top, Show wave lines On, Minimum wave pixels 28, Show context On, Show fibs Off, Show reasoning Off, Show targets Off, Hover evidence On. The chart always shows the selected reading, the invalidation, and the next wave. The status, the legend, the reading, and the hover explanation use the label plate and the label text color. The live chart script in the learner plan stays unmarked until a Quantower terminal is available.
 
