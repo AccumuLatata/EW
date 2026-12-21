@@ -413,26 +413,49 @@ public sealed class ElliottWaveIndicator : Indicator
 
             if (font is not null && labelBrush is not null)
             {
-                foreach (ChartLabel label in scene.Labels)
+                bool labelsCapped = false;
+                using Brush plate = new SolidBrush(Color.White);
+                foreach (IGrouping<(DateTime Time, double Price), ChartLabel> group in scene.Labels.GroupBy(label => (label.Time, label.Price)))
                 {
-                    DegreePaint style = DegreeStyle.For(label.Degree, painted, FontSize, label.Context);
-                    using Font labelFont = new("Segoe UI", style.LabelSize, FontStyle.Regular, GraphicsUnit.Pixel);
-                    using Brush brush = new SolidBrush(Color.FromArgb(style.Alpha, style.Red, style.Green, style.Blue));
-                    float x = (float)converter.GetChartX(label.Time);
-                    float y = (float)converter.GetChartY(label.Price) + (label.Above ? -(drawnFontSize + 8) : 4);
-                    y += label.Above ? -(label.Stack * drawnFontSize) : label.Stack * drawnFontSize;
-                    if (label.Hollow)
+                    float? previousAbove = null;
+                    float? previousBelow = null;
+                    foreach (ChartLabel label in group.OrderBy(label => label.Stack))
                     {
-                        using Pen mark = new(Color.FromArgb(style.Alpha, style.Red, style.Green, style.Blue), 1.5f);
-                        graphics.DrawEllipse(mark, x - 3, y - 3, 6, 6);
-                    }
+                        DegreePaint style = DegreeStyle.For(label.Degree, painted, FontSize, label.Context);
+                        float pivotX = ChartX(converter, label.BarIndex >= 0 ? label.BarIndex : null, label.Time);
+                        float pivotY = (float)converter.GetChartY(label.Price);
+                        if (label.Hollow)
+                        {
+                            using Pen mark = new(Color.FromArgb(style.Alpha, style.Red, style.Green, style.Blue), 1.5f);
+                            graphics.DrawEllipse(mark, pivotX - 3, pivotY - 3, 6, 6);
+                        }
 
-                    graphics.DrawString(label.Text, labelFont, brush, x, y);
+                        if (label.Stack >= LabelLayout.MaxPaintedStack)
+                        {
+                            labelsCapped = true;
+                            continue;
+                        }
+
+                        using Font labelFont = new("Segoe UI", style.LabelSize, FontStyle.Regular, GraphicsUnit.Pixel);
+                        using Brush brush = new SolidBrush(Color.FromArgb(style.Alpha, style.Red, style.Green, style.Blue));
+                        SizeF size = graphics.MeasureString(label.Text, labelFont);
+                        float previous = label.Above ? previousAbove ?? pivotY : previousBelow ?? pivotY;
+                        (LabelBox text, LabelBox box) = LabelLayout.Place(pivotX, pivotY, label.Above, size.Width, size.Height, previous);
+                        graphics.FillRectangle(plate, box.X, box.Y, box.Width, box.Height);
+                        graphics.DrawString(label.Text, labelFont, brush, text.X, text.Y);
+                        if (label.Above)
+                            previousAbove = LabelLayout.OuterEdge(box, above: true);
+                        else
+                            previousBelow = LabelLayout.OuterEdge(box, above: false);
+                    }
                 }
 
                 Rectangle area = window.ClientRectangle;
                 float textY = area.Top + 8;
-                textY = DrawRight(graphics, font, labelBrush, area, ChartStatus(), textY);
+                string status = ChartStatus();
+                if (labelsCapped)
+                    status += "\nlabels capped";
+                textY = DrawRight(graphics, font, labelBrush, area, status, textY);
                 if (!string.IsNullOrEmpty(scene.Reasoning))
                     DrawRight(graphics, font, labelBrush, area, scene.Reasoning, textY + 4);
             }
