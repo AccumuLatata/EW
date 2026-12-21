@@ -27,6 +27,20 @@ public class NarrativeTests
     }
 
     [Fact]
+    public void Chart_always_shows_reading_invalidation_and_next()
+    {
+        string indicator = File.ReadAllText(Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory,
+            "..", "..", "..", "..", "..",
+            "src", "ElliottWave.Quantower", "ElliottWaveIndicator.cs")));
+        Assert.Contains("CountNarrative.Sentences", indicator, StringComparison.Ordinal);
+        Assert.DoesNotContain("scene.Reasoning", indicator, StringComparison.Ordinal);
+        Assert.Contains("sentences[0], sentences[2], sentences[3]", indicator, StringComparison.Ordinal);
+        Assert.Contains("ShowReasoning", indicator, StringComparison.Ordinal);
+        Assert.Contains("string.Join(\"\\n\", sentences)", indicator, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Chart_reasoning_stays_in_the_scene()
     {
         Bar[] bars = Points([400, 340, 370, 280, 310, 240, 280, 255, 300]);
