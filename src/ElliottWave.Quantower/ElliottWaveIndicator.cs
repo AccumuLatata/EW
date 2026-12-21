@@ -1077,14 +1077,14 @@ public sealed class ElliottWaveIndicator : Indicator
         }
 
         string waveLabel = WaveLabel(found, labels);
-        FibEvidence? fib = HoverEvidence.SelectedFib(shown, found, channelHit: false);
+        FibEvidence? fib = ElliottWave.HoverEvidence.SelectedFib(shown, found, channelHit: false);
         string fibName = fib?.Name ?? "";
         double measured = fib?.ActualRatio ?? 0;
         double ideal = fib?.ExpectedRatio ?? 0;
         IReadOnlyList<string> sentences = CountNarrative.Sentences(cache.Counts, Shown, PriceFormat());
         string invalidation = sentences.Count == 4 ? sentences[2] : "";
         string next = sentences.Count == 4 ? sentences[3] : "";
-        HoverExplanationKind kind = shown is not null && HoverEvidence.IsDevelopingEnd(shown, found)
+        HoverExplanationKind kind = shown is not null && ElliottWave.HoverEvidence.IsDevelopingEnd(shown, found)
             ? HoverExplanationKind.DevelopingEnd
             : HoverExplanationKind.Wave;
         return HoverExplanation.Text(kind, waveLabel, fibName, measured, ideal, "", invalidation, next);
