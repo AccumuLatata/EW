@@ -1,5 +1,7 @@
 # Learner plan
 
+L-01 through L-08 in this file are complete. The next contract is [readability-plan.md](readability-plan.md). Do not reopen a finished section here to do that work.
+
 This file is the contract for making the Elliott Wave indicator usable by a trader who is not an Elliott Wave analyst, and for teaching the count while that trader uses the chart. Implement the pull requests in order. A pull request may do only what its section allows. If a section is wrong, edit this file in that pull request before changing code, and say why in the pull request body.
 
 PR-01 through PR-14 in [implementation-plan.md](implementation-plan.md) are complete. Q-01 through Q-10 in [quality-plan.md](quality-plan.md) are complete. D-01 through D-09 in [drawing-plan.md](drawing-plan.md) are complete. This plan starts from `main` at `20aa54a`, where `dotnet test ElliottWave.sln` passes 221 tests. `Session_sized_window_meets_the_time_budget` is a time budget. A single failure under load is re-run once. A second failure is a defect.

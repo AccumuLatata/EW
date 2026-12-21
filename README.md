@@ -1,6 +1,6 @@
 # EW
 
-Elliott Wave indicator for Quantower (.NET 10, Quantower 1.146.1 or later). The finished build contract is [docs/implementation-plan.md](docs/implementation-plan.md). Count quality is [docs/quality-plan.md](docs/quality-plan.md). Chart drawing is [docs/drawing-plan.md](docs/drawing-plan.md). Learner use is [docs/learner-plan.md](docs/learner-plan.md). The rule catalog is [docs/rules.md](docs/rules.md).
+Elliott Wave indicator for Quantower (.NET 10, Quantower 1.146.1 or later). The finished build contract is [docs/implementation-plan.md](docs/implementation-plan.md). Count quality is [docs/quality-plan.md](docs/quality-plan.md). Chart drawing is [docs/drawing-plan.md](docs/drawing-plan.md). Learner use is [docs/learner-plan.md](docs/learner-plan.md). Label and panel readability is [docs/readability-plan.md](docs/readability-plan.md). The rule catalog is [docs/rules.md](docs/rules.md).
 
 The counting engine is in `src/ElliottWave.Core`. It has no Quantower reference, so the rules can be tested on their own. `src/ElliottWave.Quantower` is the chart indicator. `src/ElliottWave.Quantower.Panel` is the reasoning panel. Both read the same cached count. The panel reads the chart whose symbol and period match its settings. One published chart needs no typing.
 
