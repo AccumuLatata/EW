@@ -34,7 +34,12 @@ The engine already stores the reading a learner needs. The default chart and the
 - Wave lines and labels already carry degree, bar index, and context. Fib lines already store the ratio text. Targets are already built from the chosen count by the DAY-4 rules.
 - Nested waves share pivots. A hover hit has to choose one painted label or one painted line. The shown count wins over the context wave. At a shared pivot the higher degree wins, then the lower stack.
 - Channels are already on by default. Hover is for the fib, the target, and the explanation. This plan does not hide channels until hover.
-- An impulse stores `Wave 2 of wave 1`, `Wave 4 of wave 3`, `Wave 3 extension of wave 1`, `Wave 5 versus wave 1`, `Wave 5 net travel`, and one of the two equality names. A zigzag or flat stores `B of A` and `C of A`. A combination stores `Y of W`. A diagonal stores `Throw-over` and does not store those impulse fib names. A triangle stores `Triangle E` and `Triangle thrust`. Hover draws a mapped fib only when the owning pattern stores that name.
+- A completed impulse stores `Wave 2 of wave 1`, `Wave 4 of wave 3`, `Wave 3 extension of wave 1`, `Wave 5 versus wave 1`, and `Wave 5 net travel`. It stores `Equality of wave 1 and wave 5` or `Equality of wave 3 and wave 5` only when wave 1 or wave 3 is extended. A developing impulse stores the impulse fibs its printed pivots can measure. CleanImpulse stores `Wave 2 of wave 1` and `Wave 3 extension of wave 1` only.
+- A developing diagonal stores those impulse fib names through `PhaseScore`. A completed diagonal stores `Throw-over`, which is not a price-level fib.
+- A completed zigzag stores `C of A` and `Time of A and C`. It does not store `B of A`. A developing zigzag stores `B of A`, and `C of A` once wave C has printed. A completed regular flat or running flat stores `C of A`. A completed expanded flat also stores `B of A`.
+- A double zigzag or triple zigzag stores `Y of W`. A double three stores `Combination X`. A triple three stores its children's fibs.
+- A completed triangle stores `Triangle E`, and `GuidelinePass` adds `Triangle thrust`. A developing triangle stores `B of A` and `C of A`.
+- `GuidelinePass.IsPriceLevel` is true for the impulse fib names, `B of A`, `C of A`, and `Y of W`. `Time of A and C`, `Throw-over`, `Triangle E`, `Triangle thrust`, and `Combination X` are not price-level fibs. Hover draws a mapped price-level fib only when the owning pattern stores that name.
 
 ## How a learner uses the finished chart
 
@@ -96,8 +101,8 @@ In scope:
 
 - Add `tests/ElliottWave.Core.Tests/LearnerLockTests.cs`.
 - `Default_scene_omits_fibs_and_targets` analyzes CleanImpulse at depth 1 and builds the analyzer primary with Show fibs off and Show targets off. It asserts the scene has no fib line and no target line. The same test builds that primary with Show fibs on and asserts the two fib labels `Fib_lines_carry_ratio_text` already locks.
-- `Narrative_sentences_are_locked` analyzes DeclineThenCorrection at depth 1 and asserts `CountNarrative.Sentences` returns four sentences. The pull request body prints those four sentences. The test asserts the first sentence starts with `Preferred reading:`, the third contains the invalidation price 262.5, and the fourth starts with `Next:`.
-- `Panel_rows_keep_the_checklist` publishes that DeclineThenCorrection primary and builds `PanelChecklist.Rows(SharedCount)`. It asserts the first four rows are the four narrative sentences, the fifth row is the Series row, the Hard rows still equal the required rule ids plus ` pass` or ` fail`, and the checklist Invalidation row still contains 262.5.
+- `Narrative_sentences_are_locked` analyzes DeclineThenCorrection at depth 1 and asserts `CountNarrative.Sentences` returns these four sentences, in order: `Preferred reading: Minute barrier triangle, bullish, phase Complete.` `Alternate reading: Minute barrier triangle, bullish, phase Complete.` `Invalidation 262.5: B-D boundary.` `Next: the pattern is complete, and the next structure is a bearish motive wave in the direction of the larger trend.` The pull request body prints those four sentences.
+- `Panel_rows_keep_the_checklist` publishes that DeclineThenCorrection primary and builds `PanelChecklist.Rows(SharedCount)`. It asserts the first four rows are the four narrative sentences, the fifth row is the Series row, each Hard row equals the required `RuleCheck.Rule` plus ` pass` or ` fail`, and the checklist Invalidation row still contains 262.5. On this fixture the Hard row is `BarrierTriangle pass`.
 - `Blank_panel_reads_the_only_published_chart` publishes one count and asserts `SharedCounts.Read("", "")` returns that count. It then publishes a second symbol and asserts `SharedCounts.Missing("", "")` is `Set the symbol and period. More than one chart is published.`
 - `Nested_impulse_default_scene_stays_locked` repeats the NestedImpulse Intraday counts already locked by `Nested_impulse_scene_is_locked`: 13 impulse lines, 4 channel lines, 9 labels, no invalidation line.
 - Each lock test's name and the assertion a later pull request is allowed to change are listed in a comment on that test.
@@ -240,17 +245,18 @@ In scope:
 - The indicator converts painted labels and lines to pixels with the same bar-index path it uses to draw them, then calls the L-05 helper.
 - The hover fib lines come from the owning pattern's stored fibs. The hover target comes from `SceneBuilder.Targets` for the shown count. The published scene stays the scene built from the trader's settings.
 - The wave is the pivot index of the hit bar in the owning pattern. Mapped names, drawn only when that pattern stores a fib of that name:
-  - Impulse, pivot 2: `Wave 2 of wave 1`
-  - Impulse, pivot 3: `Wave 3 extension of wave 1`
-  - Impulse, pivot 4: `Wave 4 of wave 3`
+  - Impulse or diagonal, pivot 2: `Wave 2 of wave 1`
+  - Impulse or diagonal, pivot 3: `Wave 3 extension of wave 1`
+  - Impulse or diagonal, pivot 4: `Wave 4 of wave 3`
   - Impulse, pivot 5: `Wave 5 versus wave 1`, `Wave 5 net travel`, `Equality of wave 1 and wave 5`, `Equality of wave 3 and wave 5`
-  - Zigzag or flat, pivot 2: `B of A`
-  - Zigzag or flat, pivot 3: `C of A`
-  - Double zigzag, triple zigzag, double three, or triple three, the Y pivot: `Y of W`
-  - Any other pivot, including a diagonal pivot and a triangle pivot: no mapped fib
+  - Zigzag, flat, or triangle, pivot 2: `B of A`
+  - Zigzag, flat, or triangle, pivot 3: `C of A`
+  - Double zigzag or triple zigzag, the Y pivot: `Y of W`
+  - Any other pivot, including a completed diagonal pivot, a triangle pivot other than 2 or 3, a double three pivot, and a triple three pivot: no mapped fib
+  A mapped name is drawn only when the owning pattern stores that name and `GuidelinePass.IsPriceLevel` is true for it.
 - `Hover_wave_two_selects_the_wave_two_fib` builds the CleanImpulse primary and asserts the hover selection for the `((ii))` label is the fib `Wave 2 of wave 1` with expected ratio 0.382.
 - `Hover_miss_selects_no_fib` asserts a miss selects no fib.
-- `Hover_child_wave_selects_the_child_fib` analyzes NestedImpulse at depth 3 and selects the hover fibs for one Subminuette `b` label. The pull request body prints the child family and the selected fib names. The test asserts each selected name is a mapped name that child stores, after the fib filter. If that child stores no mapped fib, the test asserts the selection is empty and the body says so.
+- `Hover_child_wave_selects_the_child_fib` analyzes NestedImpulse at depth 3 and selects the hover fibs for the Subminuette `c` label on bar 5. That child is a completed zigzag and stores `C of A`. The test asserts the selection is the `C of A` fibs that pass the fib filter, and that the selection is not empty. The pull request body prints the child family and the selected fib names and ratios.
 - `Default_scene_omits_fibs_and_targets` keeps its assertions. The default scene still has no fib line and no target line.
 - `Evidence_toggle_does_not_rescan` may add an assertion that changing Hover evidence does not call `Analyze`. Its current assertions stay.
 - README adds Hover evidence On.
@@ -357,4 +363,4 @@ Every other test keeps its current assertions. L-01 locks may change only where 
 - A Quantower chart-link API that this repository has not verified.
 - Changing swing detection, ranking, guideline weights, or narrative wording.
 - Treating a hover measurement as a new rule or a new target.
-- Inventing an impulse fib for a diagonal, or a corrective fib for a triangle, when the pattern does not store that name.
+- Inventing a fib the owning pattern does not store. A completed zigzag does not store `B of A`. A completed diagonal does not store the impulse fib names. Hover draws the mapped name only when that pattern stores it.
