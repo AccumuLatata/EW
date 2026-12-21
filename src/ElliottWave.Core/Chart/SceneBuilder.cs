@@ -35,8 +35,8 @@ public static class SceneBuilder
         var lines = new List<ChartLine>();
         var labels = new List<ChartLabel>();
         if (options.ShowContext && context is not null)
-            AddPattern(context, options, lines, labels, emphasis: null, evidence: false, channels: false, latestAtr);
-        AddPattern(count, options, lines, labels, emphasis, evidence: true, channels: true, latestAtr);
+            AddPattern(context, options, lines, labels, emphasis: null, evidence: false, channels: false, latestAtr, context: true);
+        AddPattern(count, options, lines, labels, emphasis, evidence: true, channels: true, latestAtr, context: false);
         StackLabels(labels);
         string text = Describe(count, options.PriceFormat);
         if (counts is not null)
@@ -56,7 +56,8 @@ public static class SceneBuilder
         EvidenceSelection? emphasis,
         bool evidence,
         bool channels,
-        double latestAtr)
+        double latestAtr,
+        bool context)
     {
         if (DegreeVisible(options, count.Degree))
         {
@@ -74,7 +75,9 @@ public static class SceneBuilder
                         ? (i + 1).ToString(CultureInfo.InvariantCulture)
                         : "",
                     Bar1: from.BarIndex,
-                    Bar2: to.BarIndex));
+                    Bar2: to.BarIndex,
+                    Degree: count.Degree,
+                    Context: context));
             }
 
             foreach ((int index, string text) in Marks(count))
@@ -83,7 +86,7 @@ public static class SceneBuilder
                     continue;
 
                 Swing pivot = count.Pivots[index];
-                labels.Add(new ChartLabel(pivot.TimeUtc, pivot.Price, text, pivot.Kind == SwingKind.High, pivot.IsDeveloping, count.Degree));
+                labels.Add(new ChartLabel(pivot.TimeUtc, pivot.Price, text, pivot.Kind == SwingKind.High, pivot.IsDeveloping, count.Degree, BarIndex: pivot.BarIndex, Context: context));
             }
 
             if ((count.End.IsDeveloping || count.Status == PivotStatus.Developing) && labels.TrueForAll(label => !label.Hollow || label.Degree != count.Degree))
@@ -94,7 +97,9 @@ public static class SceneBuilder
                     DevelopingGlyph(count),
                     count.End.Kind == SwingKind.High,
                     true,
-                    count.Degree));
+                    count.Degree,
+                    BarIndex: count.End.BarIndex,
+                    Context: context));
             }
         }
 
@@ -110,11 +115,13 @@ public static class SceneBuilder
                     count.InvalidationPrice,
                     count.End.TimeUtc,
                     count.InvalidationPrice,
-                    "invalidation"));
+                    "invalidation",
+                    Degree: count.Degree,
+                    Context: context));
             }
 
             if (options.ShowTargets)
-                AddTargets(count, lines, latestAtr);
+                AddTargets(count, lines, latestAtr, context);
 
             if (options.ShowFibs)
             {
@@ -130,7 +137,9 @@ public static class SceneBuilder
                             fib.ToTime,
                             fib.LevelPrice,
                             $"{fib.Name} {fib.ExpectedRatio.ToString("0.###", CultureInfo.InvariantCulture)}",
-                            Emphasized(emphasis, StrokeKind.Fibonacci, fib.Name, fib.ExpectedRatio)));
+                            Emphasized(emphasis, StrokeKind.Fibonacci, fib.Name, fib.ExpectedRatio),
+                            Degree: count.Degree,
+                            Context: context));
                     }
                 }
             }
@@ -141,13 +150,14 @@ public static class SceneBuilder
         {
             foreach (ChannelEvidence channel in count.Channels)
             {
-                AddChannel(lines, ToChart(channel.Base, emphasis, channel.Name));
-                AddChannel(lines, ToChart(channel.Parallel, emphasis, channel.Name));
+                string degree = ChannelDegree(count, channel);
+                AddChannel(lines, ToChart(channel.Base, emphasis, channel.Name, degree, context));
+                AddChannel(lines, ToChart(channel.Parallel, emphasis, channel.Name, degree, context));
             }
         }
 
         foreach (Pattern child in count.Children)
-            AddPattern(child, options, lines, labels, emphasis, evidence: false, channels, latestAtr);
+            AddPattern(child, options, lines, labels, emphasis, evidence: false, channels, latestAtr, context);
     }
 
     private static void StackLabels(List<ChartLabel> labels)
@@ -202,7 +212,25 @@ public static class SceneBuilder
         lines.Add(line);
     }
 
-    private static ChartLine ToChart(ChannelLine line, EvidenceSelection? emphasis, string channelName) =>
+    private static string ChannelDegree(Pattern count, ChannelEvidence channel)
+    {
+        foreach (Pattern child in count.Children)
+        {
+            if (child.Channels.Any(owned => Owns(owned, channel)))
+                return child.Degree;
+        }
+
+        return count.Degree;
+    }
+
+    private static bool Owns(ChannelEvidence owned, ChannelEvidence channel) =>
+        owned.Name == channel.Name
+        && owned.Base.Bar1 == channel.Base.Bar1
+        && owned.Base.Bar2 == channel.Base.Bar2
+        && owned.Parallel.Bar1 == channel.Parallel.Bar1
+        && owned.Parallel.Bar2 == channel.Parallel.Bar2;
+
+    private static ChartLine ToChart(ChannelLine line, EvidenceSelection? emphasis, string channelName, string degree, bool context) =>
         new(
             StrokeKind.Channel,
             line.Time1,
@@ -212,7 +240,9 @@ public static class SceneBuilder
             line.Name,
             Emphasized(emphasis, StrokeKind.Channel, channelName, 0),
             line.Bar1 >= 0 ? line.Bar1 : null,
-            line.Bar2 >= 0 ? line.Bar2 : null);
+            line.Bar2 >= 0 ? line.Bar2 : null,
+            degree,
+            context);
 
     private static bool Emphasized(EvidenceSelection? emphasis, StrokeKind kind, string name, double ratio) =>
         emphasis is not null
@@ -243,7 +273,7 @@ public static class SceneBuilder
         return text.ToString();
     }
 
-    private static void AddTargets(Pattern count, List<ChartLine> lines, double latestAtr)
+    private static void AddTargets(Pattern count, List<ChartLine> lines, double latestAtr, bool context = false)
     {
         int next = ExpectedSign(count);
         FibEvidence? cluster = count.Fibs.FirstOrDefault(fib =>
@@ -252,7 +282,7 @@ public static class SceneBuilder
         {
             double low = Math.Min(cluster.FromPrice, cluster.ExpectedRatio);
             double high = Math.Max(cluster.FromPrice, cluster.ExpectedRatio);
-            lines.Add(Zone(count, low, high, "Fib cluster"));
+            lines.Add(Zone(count, low, high, "Fib cluster", context));
         }
 
         bool triangleOpen = PatternPositions.IsTriangle(count)
@@ -264,7 +294,7 @@ public static class SceneBuilder
             double high = thrust.Max(fib => fib.LevelPrice);
             double center = (low + high) / 2;
             if (Ahead(center, count.End.Price, next))
-                lines.Add(Zone(count, low, high, "Triangle thrust"));
+                lines.Add(Zone(count, low, high, "Triangle thrust", context));
         }
 
         if (lines.Exists(line => line.Kind == StrokeKind.Target))
@@ -279,11 +309,11 @@ public static class SceneBuilder
             return;
 
         double level = ahead[0].LevelPrice;
-        lines.Add(Zone(count, level, level, ahead[0].Name));
+        lines.Add(Zone(count, level, level, ahead[0].Name, context));
     }
 
-    private static ChartLine Zone(Pattern count, double low, double high, string label) =>
-        new(StrokeKind.Target, count.End.TimeUtc, low, count.End.TimeUtc, high, label);
+    private static ChartLine Zone(Pattern count, double low, double high, string label, bool context) =>
+        new(StrokeKind.Target, count.End.TimeUtc, low, count.End.TimeUtc, high, label, Degree: count.Degree, Context: context);
 
     private static bool Ahead(double level, double end, int sign) =>
         (level - end) * sign > PriceMath.Epsilon(end);
