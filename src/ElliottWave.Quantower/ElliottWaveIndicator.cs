@@ -78,6 +78,12 @@ public sealed class ElliottWaveIndicator : Indicator
     [InputParameter("Font size", 43, 8, 32, 1, 0)]
     public int FontSize { get; set; } = 14;
 
+    [InputParameter("Label plate", 46)]
+    public Color LabelPlate { get; set; } = Color.FromArgb(230, 28, 28, 30);
+
+    [InputParameter("Label text", 47)]
+    public Color LabelText { get; set; } = Color.FromArgb(245, 245, 245);
+
     [InputParameter("ATR length", 50, 1, 200, 1, 0)]
     public int AtrLength { get; set; } = 14;
 
@@ -375,7 +381,7 @@ public sealed class ElliottWaveIndicator : Indicator
             StrictS4,
             StrictS5);
         EvidenceSelection? emphasis = SharedCounts.Read(SymbolName(), PeriodName())?.Selection;
-        string display = $"{Shown}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}";
+        string display = $"{Shown}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}|{LabelPlate.ToArgb()}|{LabelText.ToArgb()}";
         bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis);
         if (analyzed)
         {
@@ -476,7 +482,7 @@ public sealed class ElliottWaveIndicator : Indicator
             {
                 bool labelsCapped = false;
                 bool labelsHidden = false;
-                using Brush plate = new SolidBrush(Color.White);
+                using Brush plate = new SolidBrush(LabelPlate);
                 foreach (IGrouping<(DateTime Time, double Price), ChartLabel> group in scene.Labels.GroupBy(label => (label.Time, label.Price)))
                 {
                     float? previousAbove = null;
@@ -505,7 +511,7 @@ public sealed class ElliottWaveIndicator : Indicator
                         }
 
                         using Font labelFont = new("Segoe UI", style.LabelSize, FontStyle.Regular, GraphicsUnit.Pixel);
-                        using Brush brush = new SolidBrush(Color.FromArgb(style.Alpha, style.Red, style.Green, style.Blue));
+                        using Brush brush = new SolidBrush(LabelText);
                         SizeF size = graphics.MeasureString(label.Text, labelFont);
                         float previous = label.Above ? previousAbove ?? pivotY : previousBelow ?? pivotY;
                         (LabelBox text, LabelBox box) = LabelLayout.Place(pivotX, pivotY, label.Above, size.Width, size.Height, previous);
