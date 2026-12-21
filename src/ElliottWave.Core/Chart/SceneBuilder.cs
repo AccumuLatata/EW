@@ -11,9 +11,16 @@ public sealed record SceneOptions(
     bool ShowTargets = false,
     IReadOnlySet<string>? VisibleDegrees = null,
     string PriceFormat = "0.########",
-    bool ShowContext = false)
+    bool ShowContext = false,
+    ChannelDegree ChannelDegree = ChannelDegree.AllVisible)
 {
     public static SceneOptions LabelsOnly { get; } = new(false, false, false);
+}
+
+public enum ChannelDegree
+{
+    Top,
+    AllVisible,
 }
 
 public static class SceneBuilder
@@ -35,8 +42,8 @@ public static class SceneBuilder
         var lines = new List<ChartLine>();
         var labels = new List<ChartLabel>();
         if (options.ShowContext && context is not null)
-            AddPattern(context, options, lines, labels, emphasis: null, evidence: false, channels: false, latestAtr, context: true);
-        AddPattern(count, options, lines, labels, emphasis, evidence: true, channels: true, latestAtr, context: false);
+            AddPattern(context, options, lines, labels, emphasis: null, evidence: false, channels: false, latestAtr, context: true, shownRoot: false);
+        AddPattern(count, options, lines, labels, emphasis, evidence: true, channels: true, latestAtr, context: false, shownRoot: true);
         StackLabels(labels);
         string text = Describe(count, options.PriceFormat);
         if (counts is not null)
@@ -57,7 +64,8 @@ public static class SceneBuilder
         bool evidence,
         bool channels,
         double latestAtr,
-        bool context)
+        bool context,
+        bool shownRoot)
     {
         if (DegreeVisible(options, count.Degree))
         {
@@ -146,10 +154,14 @@ public static class SceneBuilder
 
         }
 
-        if (channels && options.ShowChannels && DegreeVisible(options, count.Degree))
+        bool topOnly = options.ChannelDegree == ElliottWave.ChannelDegree.Top;
+        if (channels && options.ShowChannels && DegreeVisible(options, count.Degree) && (!topOnly || shownRoot))
         {
             foreach (ChannelEvidence channel in count.Channels)
             {
+                if (topOnly && count.Children.Any(child => child.Channels.Any(owned => Owns(owned, channel))))
+                    continue;
+
                 string degree = ChannelDegree(count, channel);
                 AddChannel(lines, ToChart(channel.Base, emphasis, channel.Name, degree, context));
                 AddChannel(lines, ToChart(channel.Parallel, emphasis, channel.Name, degree, context));
@@ -157,7 +169,7 @@ public static class SceneBuilder
         }
 
         foreach (Pattern child in count.Children)
-            AddPattern(child, options, lines, labels, emphasis, evidence: false, channels, latestAtr, context);
+            AddPattern(child, options, lines, labels, emphasis, evidence: false, channels, latestAtr, context, shownRoot: false);
     }
 
     private static void StackLabels(List<ChartLabel> labels)

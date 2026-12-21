@@ -107,6 +107,11 @@ public class SessionChartTests
         Assert.Equal(calls, cache.AnalyzeCalls);
         Assert.Equal(cache.Counts.Primary, cache.Counts.Choose(CountSlot.Primary));
         Assert.True(context.Labels.Count >= plain.Labels.Count);
+        ChartScene topChannels = cache.Scene(CountSlot.Primary, new SceneOptions(false, true, false, ShowInvalidation: false, ShowTargets: false, ChannelDegree: ChannelDegree.Top));
+        ChartScene allChannels = cache.Scene(CountSlot.Primary, new SceneOptions(false, true, false, ShowInvalidation: false, ShowTargets: false, ChannelDegree: ChannelDegree.AllVisible));
+        Assert.Equal(calls, cache.AnalyzeCalls);
+        Assert.Equal(cache.Counts.Primary, cache.Counts.Choose(CountSlot.Primary));
+        Assert.True(topChannels.Lines.Count(line => line.Kind == StrokeKind.Channel) <= allChannels.Lines.Count(line => line.Kind == StrokeKind.Channel));
 
         string analysis = AnalysisSignature.Build(14, 1.5, 400, 5, Degree.Minute, 3, ChartPreset.Intraday, WindowMode.LastNBars, "09:30", "16:00", "America/New_York", 0.01, 100);
         Assert.False(AnalysisSignature.Changed(analysis, AnalysisSignature.Build(14, 1.5, 400, 5, Degree.Minute, 3, ChartPreset.Intraday, WindowMode.LastNBars, "09:30", "16:00", "America/New_York", 0.01, 100)));
