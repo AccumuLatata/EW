@@ -498,11 +498,13 @@ public sealed class ElliottWaveIndicator : Indicator
                     status += "\nlabels hidden";
                 textY = DrawPlate(graphics, font, area, status, textY);
                 textY = DrawLegend(graphics, font, area, scene, painted, textY + 4);
-                if (ShowReasoning)
+                IReadOnlyList<string> sentences = CountNarrative.Sentences(cache.Counts, Shown, PriceFormat());
+                if (sentences.Count == 4)
                 {
-                    string sentences = string.Join("\n", CountNarrative.Sentences(cache.Counts, Shown, PriceFormat()));
-                    if (!string.IsNullOrEmpty(sentences))
-                        DrawPlate(graphics, font, area, sentences, textY + 4);
+                    string reading = ShowReasoning
+                        ? string.Join("\n", sentences)
+                        : string.Join("\n", sentences[0], sentences[2], sentences[3]);
+                    DrawPlate(graphics, font, area, reading, textY + 4);
                 }
             }
         }
