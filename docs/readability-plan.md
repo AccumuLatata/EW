@@ -79,7 +79,7 @@ In scope:
 - Add `tests/ElliottWave.Core.Tests/ReadabilityLockTests.cs`.
 - `Label_plate_is_white_and_label_text_uses_the_degree_color` reads `src/ElliottWave.Quantower/ElliottWaveIndicator.cs` and asserts the label paint fills the plate with `Color.White` and draws the label with the degree color from `DegreeStyle`.
 - `Context_label_uses_degree_alpha` asserts that same label paint uses `style.Alpha`.
-- `Evidence_text_has_no_plate` asserts the fib label, the invalidation price, and the target text are drawn with no `FillRectangle` in those paint paths.
+- `Evidence_text_has_no_plate` asserts the fib label and the invalidation price are drawn with no plate behind that text. The target price text is drawn with no plate behind that text. The target zone fill is not a text plate.
 - `Chart_chrome_uses_a_gold_plate` asserts the status, the legend, the reading sentences, and the hover explanation fill with `Brushes.Gold` and draw with `Brushes.Black`.
 - `Panel_paint_is_white_black_and_nine_pixels` reads `src/ElliottWave.Quantower.Panel/ElliottWaveRenderer.cs` and asserts the font size is 9, the background is `Color.White`, and the text is `Color.Black`.
 - `Degree_colors_stay_locked` asserts Minute is `(40, 90, 200)`, Minuette is `(30, 144, 180)`, and Subminuette is `(70, 130, 140)`.
@@ -105,6 +105,7 @@ In scope:
 
 - Amend DAY-15 in `docs/rules.md` so the contrast plate uses `Label plate`, and the label text uses `Label text`. The plate stays. Placement, stack order, and `MaxPaintedStack` stay.
 - Amend DAY-17 in `docs/rules.md` so the degree color stays on the wave line and the legend swatch. The label text uses `Label text`. A context wave line stays at alpha 110. A context label uses `Label text` at full opacity.
+- Amend the style-constant sentences in `docs/rules.md` that currently say the degree color is used for the label, and that a context label uses alpha 110. After this pull request those sentences say the degree color is used for the wave line, and a context wave line stays at alpha 110. The label uses `Label text` at full opacity.
 - Amend DAY-10 in `docs/rules.md` so `Label plate` and `Label text` change the chart only and do not call `Analyze`.
 - Add DAY-25:
 
