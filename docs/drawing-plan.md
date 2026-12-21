@@ -1,6 +1,6 @@
 # Drawing plan
 
-D-01 through D-09 in this file are complete. The next contract is [learner-plan.md](learner-plan.md). Do not reopen a finished section here to do that work.
+D-01 through D-09 in this file are complete. Learner use is [learner-plan.md](learner-plan.md). The next contract is [readability-plan.md](readability-plan.md). Do not reopen a finished section here to do that work.
 
 This file is the contract for the chart drawing of the Elliott Wave indicator. Implement the pull requests in order. A pull request may do only what its section allows. If a section is wrong, edit this file in that pull request before changing code, and say why in the pull request body.
 
