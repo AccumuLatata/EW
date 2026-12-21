@@ -72,6 +72,9 @@ public sealed class ElliottWaveIndicator : Indicator
     [InputParameter("Show context", 44)]
     public bool ShowContext { get; set; } = true;
 
+    [InputParameter("Hover evidence", 45)]
+    public bool HoverEvidence { get; set; } = true;
+
     [InputParameter("Font size", 43, 8, 32, 1, 0)]
     public int FontSize { get; set; } = 14;
 
@@ -191,6 +194,9 @@ public sealed class ElliottWaveIndicator : Indicator
     public bool StrictS5 { get; set; }
 
     private bool mouseHooked;
+    private bool hoverActive;
+    private float hoverX;
+    private float hoverY;
 
     public ElliottWaveIndicator()
     {
@@ -255,6 +261,8 @@ public sealed class ElliottWaveIndicator : Indicator
         if (!mouseHooked && CurrentChart != null)
         {
             CurrentChart.MouseDown += OnChartMouseDown;
+            CurrentChart.MouseMove += OnChartMouseMove;
+            CurrentChart.MouseLeave += OnChartMouseLeave;
             mouseHooked = true;
         }
     }
@@ -263,6 +271,8 @@ public sealed class ElliottWaveIndicator : Indicator
     {
         if (mouseHooked && CurrentChart != null)
             CurrentChart.MouseDown -= OnChartMouseDown;
+            CurrentChart.MouseMove -= OnChartMouseMove;
+            CurrentChart.MouseLeave -= OnChartMouseLeave;
         mouseHooked = false;
         base.Dispose();
     }
@@ -362,7 +372,7 @@ public sealed class ElliottWaveIndicator : Indicator
             StrictS4,
             StrictS5);
         EvidenceSelection? emphasis = SharedCounts.Read(SymbolName(), PeriodName())?.Selection;
-        string display = $"{Shown}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}";
+        string display = $"{Shown}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}";
         bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis);
         if (analyzed)
         {
@@ -400,6 +410,8 @@ public sealed class ElliottWaveIndicator : Indicator
             IReadOnlyList<string> painted = DegreeStyle.PaintedDegrees(scene);
             string? highest = HighestPainted(painted);
             var paintedSegments = new List<ChartLine>();
+            var hoverLines = new List<HoverLine>();
+            var hoverLabels = new List<HoverLabel>();
             foreach (ChartLine line in scene.Lines)
             {
                 if (line.Kind == StrokeKind.Target)
@@ -424,6 +436,19 @@ public sealed class ElliottWaveIndicator : Indicator
                 Pen? pen = PenFor(line, painted);
                 if (pen is null)
                     continue;
+
+                if (line.Kind is StrokeKind.Impulse or StrokeKind.Channel)
+                {
+                    hoverLines.Add(new HoverLine(
+                        ChartX(converter, line.Bar1, line.Time1),
+                        (float)converter.GetChartY(line.Price1),
+                        ChartX(converter, line.Bar2, line.Time2),
+                        (float)converter.GetChartY(line.Price2),
+                        line.Degree,
+                        line.Context,
+                        line.Bar2 ?? -1,
+                        line.Kind));
+                }
 
                 float width = pen.Width;
                 if (line.Emphasized)
@@ -482,12 +507,15 @@ public sealed class ElliottWaveIndicator : Indicator
                         (LabelBox text, LabelBox box) = LabelLayout.Place(pivotX, pivotY, label.Above, size.Width, size.Height, previous);
                         graphics.FillRectangle(plate, box.X, box.Y, box.Width, box.Height);
                         graphics.DrawString(label.Text, labelFont, brush, text.X, text.Y);
+                        hoverLabels.Add(new HoverLabel(box.X, box.Y, box.Width, box.Height, label.Degree, label.Context, label.Stack, label.BarIndex));
                         if (label.Above)
                             previousAbove = LabelLayout.OuterEdge(box, above: true);
                         else
                             previousBelow = LabelLayout.OuterEdge(box, above: false);
                     }
                 }
+
+                DrawHover(graphics, converter, window, hoverLabels, hoverLines);
 
                 Rectangle area = window.ClientRectangle;
                 float textY = area.Top + 8;
@@ -961,6 +989,62 @@ public sealed class ElliottWaveIndicator : Indicator
         {
             PinnedOriginUtc = "";
             Pointer = PointerMode.Off;
+        }
+    }
+
+    private void OnChartMouseMove(object? sender, ChartMouseNativeEventArgs args)
+    {
+        hoverActive = true;
+        hoverX = args.Location.X;
+        hoverY = args.Location.Y;
+        CurrentChart?.RedrawBuffer();
+    }
+
+    private void OnChartMouseLeave(object? sender, ChartMouseNativeEventArgs args)
+    {
+        hoverActive = false;
+        CurrentChart?.RedrawBuffer();
+    }
+
+    private void DrawHover(
+        Graphics graphics,
+        IChartWindowCoordinatesConverter converter,
+        IChartWindow window,
+        IReadOnlyList<HoverLabel> labels,
+        IReadOnlyList<HoverLine> lines)
+    {
+        if (!HoverEvidence || !hoverActive || scene is null)
+            return;
+
+        HoverHit? hit = HoverHitTest.Find(hoverX, hoverY, labels, lines);
+        bool channelHit = hit is HoverHit found && !found.Label && found.Index >= 0 && found.Index < lines.Count && lines[found.Index].Kind == StrokeKind.Channel;
+        IReadOnlyList<ChartLine> hover = ElliottWave.HoverEvidence.Select(cache.Counts.Choose(Shown), hit, channelHit, cache.LastAtr);
+        foreach (ChartLine line in hover)
+        {
+            if (line.Kind == StrokeKind.Target)
+            {
+                if (!ShowTargets)
+                    DrawTarget(graphics, window, line);
+                continue;
+            }
+
+            if (fibPen is null || scene.Lines.Any(existing => existing.Kind == StrokeKind.Fibonacci && existing.Label == line.Label && existing.Degree == line.Degree))
+                continue;
+
+            graphics.DrawLine(
+                fibPen,
+                ChartX(converter, line.Bar1, line.Time1),
+                (float)converter.GetChartY(line.Price1),
+                ChartX(converter, line.Bar2, line.Time2),
+                (float)converter.GetChartY(line.Price2));
+            if (font is not null)
+            {
+                using Font labelFont = new("Segoe UI", Math.Max(8, FontSize - 2), FontStyle.Regular, GraphicsUnit.Pixel);
+                using Brush brush = new SolidBrush(Color.FromArgb(170, Color.Goldenrod));
+                float x = Math.Max(ChartX(converter, line.Bar1, line.Time1), ChartX(converter, line.Bar2, line.Time2));
+                float y = (float)converter.GetChartY(line.Price1) - labelFont.Height;
+                graphics.DrawString(line.Label, labelFont, brush, x, y);
+            }
         }
     }
 
