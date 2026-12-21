@@ -418,6 +418,8 @@ public sealed class ElliottWaveIndicator : Indicator
                     pen.Dispose();
             }
 
+            DrawEvidenceLabels(graphics, converter, scene, painted);
+
             if (font is not null && labelBrush is not null)
             {
                 bool labelsCapped = false;
@@ -719,6 +721,71 @@ public sealed class ElliottWaveIndicator : Indicator
             : $"{line.Label} {low.ToString(format, CultureInfo.InvariantCulture)} to {high.ToString(format, CultureInfo.InvariantCulture)}";
         Brush brush = targetPen.Brush;
         graphics.DrawString(text, font, brush, left + 4, top - drawnFontSize - 2);
+    }
+
+    private void DrawEvidenceLabels(Graphics graphics, IChartWindowCoordinatesConverter converter, ChartScene scene, IReadOnlyList<string> painted)
+    {
+        int lowest = painted.Count == 0
+            ? Math.Clamp(FontSize, 8, 32)
+            : painted.Min(degree => DegreeStyle.For(degree, painted, FontSize, context: false).LabelSize);
+        int size = Math.Max(8, lowest - 2);
+        using Font labelFont = new("Segoe UI", size, FontStyle.Regular, GraphicsUnit.Pixel);
+        double close = LatestClose();
+
+        var fibs = scene.Lines.Where(line => line.Kind == StrokeKind.Fibonacci).ToArray();
+        if (fibs.Length > 0)
+        {
+            var boxes = new LabelBox[fibs.Length];
+            var emphasized = new bool[fibs.Length];
+            var distance = new double[fibs.Length];
+            var order = new int[fibs.Length];
+            for (int i = 0; i < fibs.Length; i++)
+            {
+                ChartLine line = fibs[i];
+                SizeF text = graphics.MeasureString(line.Label, labelFont);
+                float x = Math.Max(ChartX(converter, line.Bar1, line.Time1), ChartX(converter, line.Bar2, line.Time2));
+                float y = (float)converter.GetChartY(line.Price1) - text.Height;
+                boxes[i] = new LabelBox(x, y, text.Width, text.Height);
+                emphasized[i] = line.Emphasized;
+                distance[i] = double.IsFinite(close) ? Math.Abs(line.Price1 - close) : double.PositiveInfinity;
+                order[i] = IndexOf(scene.Lines, line);
+            }
+
+            bool[] keep = FibLabelPick.Keep(boxes, emphasized, distance, order);
+            using Brush brush = new SolidBrush(Color.FromArgb(170, Color.Goldenrod));
+            for (int i = 0; i < fibs.Length; i++)
+            {
+                if (keep[i])
+                    graphics.DrawString(fibs[i].Label, labelFont, brush, boxes[i].X, boxes[i].Y);
+            }
+        }
+
+        ChartLine? invalidation = scene.Lines.FirstOrDefault(line => line.Kind == StrokeKind.Invalidation);
+        if (invalidation is not null && invalidationPen is not null)
+        {
+            string text = invalidation.Price1.ToString(PriceFormat(), CultureInfo.InvariantCulture);
+            float x = Math.Max(ChartX(converter, invalidation.Bar1, invalidation.Time1), ChartX(converter, invalidation.Bar2, invalidation.Time2));
+            float y = (float)converter.GetChartY(invalidation.Price1) - size;
+            graphics.DrawString(text, labelFont, invalidationPen.Brush, x, y);
+        }
+    }
+
+    private static int IndexOf(IReadOnlyList<ChartLine> lines, ChartLine line)
+    {
+        for (int i = 0; i < lines.Count; i++)
+        {
+            if (ReferenceEquals(lines[i], line))
+                return i;
+        }
+
+        return int.MaxValue;
+    }
+
+    private double LatestClose()
+    {
+        if (HistoricalData is null || HistoricalData.Count == 0)
+            return double.NaN;
+        return HistoricalData[HistoricalData.Count - 1, SeekOriginHistory.Begin] is HistoryItemBar bar ? bar.Close : double.NaN;
     }
 
     private Pen? PenFor(ChartLine line, IReadOnlyList<string> painted)
