@@ -145,6 +145,26 @@ Chart glyphs. A pattern whose degree is still Unassigned keeps the Intermediate 
 | Subminuette | i ii iii iv v | a b c d e |
 | Micro, Submicro | Subminuette glyphs plus the degree name, for example `i Micro` | `a Micro` |
 
+Degree colors, used for the wave line and the label of that degree:
+
+| Degree | Red | Green | Blue |
+| --- | --- | --- | --- |
+| Submicro | 120 | 120 | 120 |
+| Micro | 150 | 150 | 150 |
+| Subminuette | 70 | 130 | 140 |
+| Minuette | 30 | 144 | 180 |
+| Minute | 40 | 90 | 200 |
+| Minor | 120 | 80 | 180 |
+| Intermediate | 200 | 120 | 40 |
+| Primary | 190 | 70 | 50 |
+| Cycle | 160 | 50 | 50 |
+| Supercycle | 130 | 45 | 40 |
+| Grand Supercycle | 100 | 30 | 40 |
+
+Wave-line alpha is 255. Context wave-line and context label alpha is 110. Channel lines use the degree color, dashed, alpha 180, width 1. Fib lines stay goldenrod, alpha 170, width 1. Invalidation stays orange red, alpha 160, dotted, width 1. Targets stay sea green.
+
+The highest painted degree uses line width 2.5. Each lower painted degree is 0.5 narrower, with a floor of 1.0. An emphasized evidence line stays width 3. The highest painted degree uses the Font size setting. Each lower painted degree is 2 pixels smaller, with a floor of 10, or with a floor equal to Font size when Font size is below 10.
+
 ## Guidelines
 
 These score a count. In the Orthodox profile none of them invalidate it.
@@ -223,6 +243,7 @@ A hypothesis is a completed pattern or a phase that has printed its pivots so fa
 | DAY-14 | A channel is measured on bar index. The scene stores the bar index of each channel endpoint with the time and the price. The chart draws the line from the chart position of those bar indexes, so the line passes through the measured pivot even when the clock gap between bars is uneven. A channel whose child degree is visible is drawn when channels are shown. `Show channels` defaults to On. | Product | Orthodox | Q-06 | Implemented | `Gap_channel_passes_through_wave_two` |
 | DAY-15 | Each chart label carries a stack index. The top visible degree at a pivot has stack 0. Each lower degree at that same pivot and price has the next stack index. The chart offsets the label away from the pivot by the stack index times the font size. A label with stack 0 keeps the current offset. Hidden degrees do not take a stack index. | Product | Orthodox | Q-07 | Implemented | `Nested_labels_at_one_pivot_have_different_stacks` |
 | DAY-16 | The reasoning for the selected count contains four sentences, in this order: the preferred reading, the alternate reading or the statement that no diverse alternate exists, the invalidation price and rule, and the next expected wave. The preferred reading names degree, family, direction, and phase. The next expected wave is the wave after the current phase, or the statement that the pattern is complete and the next structure is a correction in the opposite direction for a motive count, or a motive wave in the direction of the larger trend for a completed corrective count. The panel shows these sentences and the existing rule rows. The panel does not recompute a score or a rule. | Product | Orthodox | Q-09 | Implemented | `Narrative_names_primary_alternate_invalidation_and_next_wave` |
+| DAY-17 | Each degree has one color, used for its wave lines and its labels. The highest painted degree is the highest degree that has an impulse line or a label in the scene. That degree uses line width 2.5 and the Font size setting. Each lower painted degree is 0.5 narrower, with a floor of 1.0, and 2 pixels smaller, with a floor of 10, or with a floor equal to Font size when Font size is below 10. A context line and a context label use that degree's color at alpha 110. Channel lines use the degree color, dashed, width 1. Fib, invalidation, and target colors stay the evidence colors. The color table and these widths live in `docs/rules.md`. | Product | Orthodox | D-03 | Implemented | `Degree_style_separates_painted_degrees` |
 | DAY-11 | A synthetic 2,000-bar window at depth 3 finishes in under 250 ms in the unit test. PR-06 must already pass this test. PR-14 runs it again. | Product | Orthodox | PR-06 | Implemented | `Session_sized_window_meets_the_time_budget` |
 | DAY-12 | When the requested depth is above 1 and that nested search returns no count, the chart may show the depth 1 count. The notice says nested waves were not found and that the shown count is depth 1. A nested count that the search did return stays ahead of this fallback. Among the counts that are shown, COUNT-6 is applied first when it applies, and COUNT-1 decides otherwise. | Product | Orthodox | count fallback | Implemented | `Depth_three_falls_back_to_a_labeled_depth_one_count` |
 | COUNT-1 | COUNT-6 is applied first when both hypotheses end on the latest swing. Among valid hypotheses whose last pivot is the latest swing, the highest normalized score is primary. The last pivot may be Developing. Ties break toward the earlier origin, then toward this family order: impulse, diagonal, zigzag, double zigzag, triple zigzag, regular flat, expanded flat, running flat, triangle, double three, triple three. If none use the latest swing, the primary is the valid hypothesis with the latest end that the latest price has not invalidated, then the same tie breaks. | Product | Orthodox | PR-08 | Implemented | `Primary_is_the_best_current_hypothesis` |

@@ -384,6 +384,7 @@ public sealed class ElliottWaveIndicator : Indicator
         graphics.SetClip(window.ClientRectangle);
         try
         {
+            IReadOnlyList<string> painted = DegreeStyle.PaintedDegrees(scene);
             foreach (ChartLine line in scene.Lines)
             {
                 if (line.Kind == StrokeKind.Target)
@@ -392,7 +393,7 @@ public sealed class ElliottWaveIndicator : Indicator
                     continue;
                 }
 
-                Pen? pen = PenFor(line.Kind);
+                Pen? pen = PenFor(line, painted);
                 if (pen is null)
                     continue;
 
@@ -406,21 +407,27 @@ public sealed class ElliottWaveIndicator : Indicator
                     ChartX(converter, line.Bar2, line.Time2),
                     (float)converter.GetChartY(line.Price2));
                 pen.Width = width;
+                if (line.Kind is StrokeKind.Impulse or StrokeKind.Channel)
+                    pen.Dispose();
             }
 
             if (font is not null && labelBrush is not null)
             {
                 foreach (ChartLabel label in scene.Labels)
                 {
+                    DegreePaint style = DegreeStyle.For(label.Degree, painted, FontSize, label.Context);
+                    using Font labelFont = new("Segoe UI", style.LabelSize, FontStyle.Regular, GraphicsUnit.Pixel);
+                    using Brush brush = new SolidBrush(Color.FromArgb(style.Alpha, style.Red, style.Green, style.Blue));
                     float x = (float)converter.GetChartX(label.Time);
                     float y = (float)converter.GetChartY(label.Price) + (label.Above ? -(drawnFontSize + 8) : 4);
                     y += label.Above ? -(label.Stack * drawnFontSize) : label.Stack * drawnFontSize;
-                    if (label.Hollow && hollowPen is not null)
-                        graphics.DrawEllipse(hollowPen, x - 3, y - 3, 6, 6);
-                    Brush brush = degreeBrushes.TryGetValue(label.Degree, out Brush? degreeBrush) && degreeBrush is not null
-                        ? degreeBrush
-                        : labelBrush;
-                    graphics.DrawString(label.Text, font, brush, x, y);
+                    if (label.Hollow)
+                    {
+                        using Pen mark = new(Color.FromArgb(style.Alpha, style.Red, style.Green, style.Blue), 1.5f);
+                        graphics.DrawEllipse(mark, x - 3, y - 3, 6, 6);
+                    }
+
+                    graphics.DrawString(label.Text, labelFont, brush, x, y);
                 }
 
                 Rectangle area = window.ClientRectangle;
@@ -684,15 +691,28 @@ public sealed class ElliottWaveIndicator : Indicator
         graphics.DrawString(text, font, brush, left + 4, top - drawnFontSize - 2);
     }
 
-    private Pen? PenFor(StrokeKind kind) => kind switch
+    private Pen? PenFor(ChartLine line, IReadOnlyList<string> painted)
     {
-        StrokeKind.Impulse => impulsePen,
-        StrokeKind.Fibonacci => fibPen,
-        StrokeKind.Channel => channelPen,
-        StrokeKind.Invalidation => invalidationPen,
-        StrokeKind.Target => targetPen,
-        _ => impulsePen,
-    };
+        if (line.Kind == StrokeKind.Impulse)
+        {
+            DegreePaint style = DegreeStyle.For(line.Degree, painted, FontSize, line.Context);
+            return new Pen(Color.FromArgb(style.Alpha, style.Red, style.Green, style.Blue), style.Width);
+        }
+
+        if (line.Kind == StrokeKind.Channel)
+        {
+            DegreePaint style = DegreeStyle.For(line.Degree, painted, FontSize, context: false);
+            return new Pen(Color.FromArgb(180, style.Red, style.Green, style.Blue), 1f) { DashStyle = DashStyle.Dash };
+        }
+
+        return line.Kind switch
+        {
+            StrokeKind.Fibonacci => fibPen,
+            StrokeKind.Invalidation => invalidationPen,
+            StrokeKind.Target => targetPen,
+            _ => impulsePen,
+        };
+    }
 
     private void Publish(IReadOnlyList<AlertFlag> alerts)
     {
