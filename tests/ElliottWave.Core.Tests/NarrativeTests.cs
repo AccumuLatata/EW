@@ -128,6 +128,29 @@ public class NarrativeTests
     }
 
     [Fact]
+    public void Panel_learner_rows_follow_the_narrative()
+    {
+        SharedCounts.Clear();
+        Bar[] bars = Points([400, 340, 370, 280, 310, 240, 280, 255, 300]);
+        CountSet counts = ElliottWaveAnalyzer.Analyze(bars, new AnalysisRequest(3, 0.05, 400, 5, 1, Degree.Minute));
+        Assert.NotNull(counts.Primary);
+        SharedCounts.Publish("TEST", "1m", counts, CountSlot.Primary);
+        IReadOnlyList<PanelRow> rows = PanelChecklist.Rows(SharedCounts.Read("TEST", "1m")!);
+        IReadOnlyList<string> sentences = CountNarrative.Sentences(counts, CountSlot.Primary);
+
+        Assert.Equal("Series", rows[4].Kind);
+        Assert.Equal("Phase", rows[5].Kind);
+        Assert.Contains(counts.Primary.Family.ToString(), rows[5].Text, StringComparison.Ordinal);
+        Assert.Contains(counts.Primary.Degree, rows[5].Text, StringComparison.Ordinal);
+        Assert.Contains(counts.Primary.Phase.ToString(), rows[5].Text, StringComparison.Ordinal);
+        Assert.Equal("LearnerInvalidation", rows[6].Kind);
+        Assert.Contains("262.5", rows[6].Text, StringComparison.Ordinal);
+        Assert.Equal("NextWave", rows[7].Kind);
+        Assert.Equal(sentences[3], rows[7].Text);
+        Assert.Equal("Summary", rows[8].Kind);
+    }
+
+    [Fact]
     public void Panel_matches_the_chart_narrative()
     {
         SharedCounts.Clear();
