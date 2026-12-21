@@ -122,6 +122,12 @@ public class SessionChartTests
             "src", "ElliottWave.Quantower", "ElliottWaveIndicator.cs")));
         Assert.Contains("AnalysisSignature.Changed", indicator, StringComparison.Ordinal);
         Assert.DoesNotContain("dirty", indicator, StringComparison.Ordinal);
+        Assert.Contains("HoverEvidence", indicator, StringComparison.Ordinal);
+        Assert.DoesNotContain("HoverEvidence", analysis, StringComparison.Ordinal);
+        int signature = indicator.IndexOf("AnalysisSignature.Build", StringComparison.Ordinal);
+        int display = indicator.IndexOf("string display =", StringComparison.Ordinal);
+        Assert.True(signature >= 0 && display > signature);
+        Assert.DoesNotContain("HoverEvidence", indicator[signature..display], StringComparison.Ordinal);
     }
 
     [Fact]
