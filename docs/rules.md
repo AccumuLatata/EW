@@ -328,4 +328,4 @@ The live search keeps the last 64 swings. `Search_keeps_the_last_64_swings` cove
 | CoverageScoreFloor | 40 |
 | Major swing ATR multiple | 2.5 times the request ATR multiple |
 
-Max swing step is clamped to the inclusive range 1..11 inside the analyzer from PR-02. The scanner still walks odd index steps, as PR-01 does.
+Max swing step is clamped to the inclusive range 1..11 inside the analyzer from PR-02. The chart control accepts every integer in that range, including 5. The scanner still walks odd index steps, as PR-01 does.
