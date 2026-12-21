@@ -413,15 +413,14 @@ public sealed class ElliottWaveIndicator : Indicator
 
             if (font is not null && labelBrush is not null)
             {
-                IReadOnlyList<string> painted = DegreeStyle.PaintedDegrees(scene);
                 foreach (ChartLabel label in scene.Labels)
                 {
                     DegreePaint style = DegreeStyle.For(label.Degree, painted, FontSize, label.Context);
                     using Font labelFont = new("Segoe UI", style.LabelSize, FontStyle.Regular, GraphicsUnit.Pixel);
                     using Brush brush = new SolidBrush(Color.FromArgb(style.Alpha, style.Red, style.Green, style.Blue));
                     float x = (float)converter.GetChartX(label.Time);
-                    float y = (float)converter.GetChartY(label.Price) + (label.Above ? -(style.LabelSize + 8) : 4);
-                    y += label.Above ? -(label.Stack * style.LabelSize) : label.Stack * style.LabelSize;
+                    float y = (float)converter.GetChartY(label.Price) + (label.Above ? -(drawnFontSize + 8) : 4);
+                    y += label.Above ? -(label.Stack * drawnFontSize) : label.Stack * drawnFontSize;
                     if (label.Hollow)
                     {
                         using Pen mark = new(Color.FromArgb(style.Alpha, style.Red, style.Green, style.Blue), 1.5f);
