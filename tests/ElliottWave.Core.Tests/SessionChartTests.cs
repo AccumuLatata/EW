@@ -130,8 +130,10 @@ public class SessionChartTests
         Assert.DoesNotContain("HoverEvidence", indicator[signature..display], StringComparison.Ordinal);
         Assert.DoesNotContain("LabelPlate", indicator[signature..display], StringComparison.Ordinal);
         Assert.DoesNotContain("LabelText", indicator[signature..display], StringComparison.Ordinal);
+        Assert.DoesNotContain("ShowReading", indicator[signature..display], StringComparison.Ordinal);
         Assert.Contains("LabelPlate", indicator[display..], StringComparison.Ordinal);
         Assert.Contains("LabelText", indicator[display..], StringComparison.Ordinal);
+        Assert.Contains("ShowReading", indicator[display..], StringComparison.Ordinal);
     }
 
     [Fact]

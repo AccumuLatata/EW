@@ -38,6 +38,31 @@ public class NarrativeTests
         Assert.Contains("sentences[0], sentences[2], sentences[3]", indicator, StringComparison.Ordinal);
         Assert.Contains("ShowReasoning", indicator, StringComparison.Ordinal);
         Assert.Contains("string.Join(\"\\n\", sentences)", indicator, StringComparison.Ordinal);
+        Assert.Contains("if (ShowReading)", indicator, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Show_reading_defaults_on_and_hides_the_right_hand_block()
+    {
+        string indicator = File.ReadAllText(Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory,
+            "..", "..", "..", "..", "..",
+            "src", "ElliottWave.Quantower", "ElliottWaveIndicator.cs")));
+        Assert.Contains("[InputParameter(\"Show reading\", 39)]", indicator, StringComparison.Ordinal);
+        Assert.Contains("public bool ShowReading { get; set; } = true;", indicator, StringComparison.Ordinal);
+        Assert.Contains("if (ShowReading)", indicator, StringComparison.Ordinal);
+        Assert.Contains("{ShowReading}|{ShowReasoning}", indicator, StringComparison.Ordinal);
+        int signature = indicator.IndexOf("AnalysisSignature.Build", StringComparison.Ordinal);
+        int display = indicator.IndexOf("string display =", StringComparison.Ordinal);
+        Assert.True(signature >= 0 && display > signature);
+        Assert.DoesNotContain("ShowReading", indicator[signature..display], StringComparison.Ordinal);
+        Assert.Contains("DrawPlate(graphics, font, area, status, textY)", indicator, StringComparison.Ordinal);
+        Assert.Contains("DrawLegend(graphics, font, area, scene, painted, textY + 4)", indicator, StringComparison.Ordinal);
+        Assert.Contains("DrawPlate(graphics, font, area, reading, textY + 4)", indicator, StringComparison.Ordinal);
+        int hover = indicator.IndexOf("DrawHover(graphics, converter, window, hoverLabels, hoverLines);", StringComparison.Ordinal);
+        int gate = indicator.IndexOf("if (ShowReading)", hover, StringComparison.Ordinal);
+        int status = indicator.IndexOf("DrawPlate(graphics, font, area, status, textY)", hover, StringComparison.Ordinal);
+        Assert.True(hover >= 0 && gate > hover && status > gate);
     }
 
     [Fact]

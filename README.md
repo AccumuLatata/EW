@@ -29,6 +29,7 @@ dotnet build src\ElliottWave.Quantower.Panel\ElliottWave.Quantower.Panel.csproj 
 | Minimum wave pixels | 28 |
 | Show context | On |
 | Hover evidence | On |
+| Show reading | On |
 | Show reasoning | Off |
 | ATR length | 14 |
 | ATR multiple | 1.5 |
@@ -58,13 +59,13 @@ dotnet build src\ElliottWave.Quantower.Panel\ElliottWave.Quantower.Panel.csproj 
 | Panel Background | (28, 28, 30) |
 | Panel Text | (245, 245, 245) |
 
-Finished defaults: Show channels On, Channel degree Top, Show wave lines On, Minimum wave pixels 28, Show context On, Show fibs Off, Show reasoning Off, Show targets Off, Hover evidence On, Label plate charcoal at alpha 230, Label text `(245, 245, 245)`, panel Font size 12, panel Background `(28, 28, 30)`, panel Text `(245, 245, 245)`. The wave-label plate stays. The chart always shows the selected reading, the invalidation, and the next wave. The status, the legend, the reading, and the hover explanation use the label plate and the label text color. The live chart script in the learner plan stays unmarked until a Quantower terminal is available. The readability check script stays unmarked for the same reason.
+Finished defaults: Show channels On, Channel degree Top, Show wave lines On, Minimum wave pixels 28, Show context On, Show fibs Off, Show reading On, Show reasoning Off, Show targets Off, Hover evidence On, Label plate charcoal at alpha 230, Label text `(245, 245, 245)`, panel Font size 12, panel Background `(28, 28, 30)`, panel Text `(245, 245, 245)`. The wave-label plate stays. When Show reading is on, the chart shows the selected reading, the invalidation, and the next wave. Turn Show reading off to hide the status, the legend, and those sentences. The status, the legend, the reading, and the hover explanation use the label plate and the label text color. The live chart script in the learner plan stays unmarked until a Quantower terminal is available. The readability check script stays unmarked for the same reason.
 
 ## Reading the chart
 
 These are the reading steps the finished indicator supports. They do not change a setting default except Hover evidence, which defaults to On.
 
-- Leave the Intraday preset. Read the three sentences on the chart: the selected reading, the invalidation, and the next wave.
+- Leave the Intraday preset. With Show reading on, read the three sentences on the chart: the selected reading, the invalidation, and the next wave. Turn Show reading off to clear that right-hand block.
 - Treat the invalidation price as the end of the idea. When price trades through it, the count is finished.
 - Switch to Alternate only when the primary no longer fits the bars. The alternate sentence stays in the panel, and on the chart when Show reasoning is on.
 - Hover the wave being judged to see its stored ratio. Hover the developing end to see the target zone. Leave Show fibs and Show targets off until a ratio or a zone needs to stay on the chart after the pointer leaves.
@@ -73,4 +74,4 @@ These are the reading steps the finished indicator supports. They do not change 
 
 Window mode is Chart, Last N bars, or Regular session. Chart is capped at 5,000 bars. Preset is Intraday, Swing, All, or Custom. Profile Orthodox ignores the Strict switches. Profile Strict drops a count that fails a switch that is on.
 
-On the chart, switch **Count** between Primary and Alternate. **Show fibs** and **Show channels** draw the guideline evidence for the selected count. The chart always shows the selected reading, the invalidation, and the next wave. **Show reasoning** stays Off. When it is on, the chart also shows the alternate reading, so the chart then shows the four narrative sentences. **Show context** draws the completed wave that ends at the primary origin. **Show targets** draws the target zone to the right of the latest bar. Fibs, reasoning, and targets stay off until those settings are turned on. Channels start on. Counts update when a bar closes. A tick can fire the invalidation alert without a new scan. The chart always shows an Elliott Wave status line at the top right. **Font size** sets the label and status text. When the window has no count, that line says so. Depth 3 still prefers a nested count. If nested waves cannot be assembled, the chart shows the depth 1 count and the status says that nested waves were not found. **Pin origin** snaps to the nearest swing and says so. The search still keeps the last 64 swings. A pin older than that window is reported as outside the cap. The status also says when the selected count ends before the latest swing.
+On the chart, switch **Count** between Primary and Alternate. **Show fibs** and **Show channels** draw the guideline evidence for the selected count. **Show reading** stays On. When it is on, the chart shows the selected reading, the invalidation, and the next wave at the top right. Turn it off to hide that block. **Show reasoning** stays Off. When it is on, the chart also shows the alternate reading, so the chart then shows the four narrative sentences. **Show context** draws the completed wave that ends at the primary origin. **Show targets** draws the target zone to the right of the latest bar. Fibs, reasoning, and targets stay off until those settings are turned on. Channels start on. Counts update when a bar closes. A tick can fire the invalidation alert without a new scan. When Show reading is on, the chart shows an Elliott Wave status line at the top right. **Font size** sets the label and status text. When the window has no count, that line says so. Depth 3 still prefers a nested count. If nested waves cannot be assembled, the chart shows the depth 1 count and the status says that nested waves were not found. **Pin origin** snaps to the nearest swing and says so. The search still keeps the last 64 swings. A pin older than that window is reported as outside the cap. The status also says when the selected count ends before the latest swing.
