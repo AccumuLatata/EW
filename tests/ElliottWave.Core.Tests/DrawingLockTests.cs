@@ -57,17 +57,17 @@ public class DrawingLockTests
         ChartScene scene = SceneBuilder.Build(counts.Primary, Intraday(), context: counts.Context);
         Assert.Equal(
             [
-                "190 (w) Minuette 0",
-                "150 (x) Minuette 0",
-                "400 (y) Minuette 0",
-                "170 a Subminuette 0",
-                "140 b Subminuette 0",
-                "190 c Subminuette 1",
-                "300 a Subminuette 0",
-                "240 b Subminuette 0",
-                "400 c Subminuette 1",
+                "14:05 190 (w) Minuette 0",
+                "14:08 150 (x) Minuette 0",
+                "14:21 400 (y) Minuette 0",
+                "14:03 170 a Subminuette 0",
+                "14:04 140 b Subminuette 0",
+                "14:05 190 c Subminuette 1",
+                "14:13 300 a Subminuette 0",
+                "14:16 240 b Subminuette 0",
+                "14:21 400 c Subminuette 1",
             ],
-            scene.Labels.Select(label => $"{label.Price:0.##} {label.Text} {label.Degree} {label.Stack}").ToArray());
+            scene.Labels.Select(label => $"{label.Time:HH:mm} {label.Price:0.##} {label.Text} {label.Degree} {label.Stack}").ToArray());
 
         IGrouping<(DateTime Time, double Price), ChartLabel>[] shared = scene.Labels
             .GroupBy(label => (label.Time, label.Price))
