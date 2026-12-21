@@ -858,8 +858,16 @@ public sealed class ElliottWaveIndicator : Indicator
         string text = low == high
             ? $"{line.Label} {low.ToString(format, CultureInfo.InvariantCulture)}"
             : $"{line.Label} {low.ToString(format, CultureInfo.InvariantCulture)} to {high.ToString(format, CultureInfo.InvariantCulture)}";
-        Brush brush = targetPen.Brush;
-        graphics.DrawString(text, font, brush, left + 4, top - drawnFontSize - 2);
+        DrawPlatedText(graphics, text, font, left + 4, top - drawnFontSize - 2);
+    }
+
+    private void DrawPlatedText(Graphics graphics, string text, Font textFont, float x, float y)
+    {
+        SizeF size = graphics.MeasureString(text, textFont);
+        using Brush plate = new SolidBrush(LabelPlate);
+        using Brush brush = new SolidBrush(LabelText);
+        graphics.FillRectangle(plate, x - 2, y - 2, size.Width + 4, size.Height + 4);
+        graphics.DrawString(text, textFont, brush, x, y);
     }
 
     private void DrawEvidenceLabels(Graphics graphics, IChartWindowCoordinatesConverter converter, ChartScene scene, IReadOnlyList<string> painted)
@@ -891,11 +899,10 @@ public sealed class ElliottWaveIndicator : Indicator
             }
 
             bool[] keep = FibLabelPick.Keep(boxes, emphasized, distance, order);
-            using Brush brush = new SolidBrush(Color.FromArgb(170, Color.Goldenrod));
             for (int i = 0; i < fibs.Length; i++)
             {
                 if (keep[i])
-                    graphics.DrawString(fibs[i].Label, labelFont, brush, boxes[i].X, boxes[i].Y);
+                    DrawPlatedText(graphics, fibs[i].Label, labelFont, boxes[i].X, boxes[i].Y);
             }
         }
 
@@ -905,7 +912,7 @@ public sealed class ElliottWaveIndicator : Indicator
             string text = invalidation.Price1.ToString(PriceFormat(), CultureInfo.InvariantCulture);
             float x = Math.Max(ChartX(converter, invalidation.Bar1, invalidation.Time1), ChartX(converter, invalidation.Bar2, invalidation.Time2));
             float y = (float)converter.GetChartY(invalidation.Price1) - size;
-            graphics.DrawString(text, labelFont, invalidationPen.Brush, x, y);
+            DrawPlatedText(graphics, text, labelFont, x, y);
         }
     }
 
@@ -1051,10 +1058,9 @@ public sealed class ElliottWaveIndicator : Indicator
             if (font is not null)
             {
                 using Font labelFont = new("Segoe UI", Math.Max(8, FontSize - 2), FontStyle.Regular, GraphicsUnit.Pixel);
-                using Brush brush = new SolidBrush(Color.FromArgb(170, Color.Goldenrod));
                 float x = Math.Max(ChartX(converter, line.Bar1, line.Time1), ChartX(converter, line.Bar2, line.Time2));
                 float y = (float)converter.GetChartY(line.Price1) - labelFont.Height;
-                graphics.DrawString(line.Label, labelFont, brush, x, y);
+                DrawPlatedText(graphics, line.Label, labelFont, x, y);
             }
         }
 
