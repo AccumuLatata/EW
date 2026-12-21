@@ -1,6 +1,8 @@
 # Quality plan
 
-This file is the contract for the next change to the Elliott Wave indicator. Implement the pull requests in order. A pull request may do only what its section allows. If a section is wrong, edit this file in that pull request before changing code, and say why in the pull request body.
+Q-01 through Q-10 in this file are complete. The next contract is [drawing-plan.md](drawing-plan.md). Do not reopen a finished section here to do that work.
+
+This file is the contract for the count-quality change to the Elliott Wave indicator. Implement the pull requests in order. A pull request may do only what its section allows. If a section is wrong, edit this file in that pull request before changing code, and say why in the pull request body.
 
 PR-01 through PR-14 in [implementation-plan.md](implementation-plan.md) are complete. The count-fallback change on `main` is complete: DAY-12, pin snapping, and the notices for a swing cap and a count that ends before the latest swing. Do not reopen those designs. This plan starts from `main` at `fb2b824`, where `dotnet test ElliottWave.sln` passes 160 tests.
 
