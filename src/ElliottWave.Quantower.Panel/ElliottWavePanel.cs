@@ -13,6 +13,9 @@ public sealed class ElliottWavePanel : Plugin
     private System.Threading.Timer? timer;
     private string symbol = "";
     private string period = "";
+    private int fontSize = 12;
+    private Color background = Color.FromArgb(28, 28, 30);
+    private Color text = Color.FromArgb(245, 245, 245);
 
     public static PluginInfo GetInfo()
     {
@@ -48,6 +51,7 @@ public sealed class ElliottWavePanel : Plugin
     {
         base.Populate(args);
         renderer?.SetSeries(symbol, period);
+        renderer?.SetAppearance(fontSize, background, text);
         renderer?.RedrawBufferedGraphic();
     }
 
@@ -67,6 +71,9 @@ public sealed class ElliottWavePanel : Plugin
             IList<SettingItem> result = base.Settings;
             result.Add(new SettingItemString("Symbol", symbol));
             result.Add(new SettingItemString("Period", period));
+            result.Add(new SettingItemInteger("Font size", fontSize));
+            result.Add(new SettingItemColor("Background", background));
+            result.Add(new SettingItemColor("Text", text));
             return result;
         }
         set
@@ -76,7 +83,14 @@ public sealed class ElliottWavePanel : Plugin
                 symbol = symbolItem.Value?.ToString() ?? "";
             if (value.GetItemByPath("Period") is SettingItemString periodItem)
                 period = periodItem.Value?.ToString() ?? "";
+            if (value.GetItemByPath("Font size") is SettingItemInteger fontItem)
+                fontSize = Math.Clamp(Convert.ToInt32(fontItem.Value), 8, 32);
+            if (value.GetItemByPath("Background") is SettingItemColor backgroundItem && backgroundItem.Value is Color backgroundColor)
+                background = backgroundColor;
+            if (value.GetItemByPath("Text") is SettingItemColor textItem && textItem.Value is Color textColor)
+                text = textColor;
             renderer?.SetSeries(symbol, period);
+            renderer?.SetAppearance(fontSize, background, text);
             renderer?.RedrawBufferedGraphic();
         }
     }

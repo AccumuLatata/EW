@@ -140,14 +140,39 @@ public class ReadabilityLockTests
         Assert.Contains("graphics.DrawString(row, font, brush, x, y)", hover, StringComparison.Ordinal);
     }
 
-    // R-05 may change this assertion to the three panel settings and the new defaults.
+    // R-05 changed this assertion to the three panel settings and the new defaults.
     [Fact]
     public void Panel_paint_is_white_black_and_nine_pixels()
     {
-        string panel = File.ReadAllText(RepoFile("src", "ElliottWave.Quantower.Panel", "ElliottWaveRenderer.cs"));
-        Assert.Contains("new(\"Segoe UI\", 9f, FontStyle.Regular, GraphicsUnit.Pixel)", panel, StringComparison.Ordinal);
-        Assert.Contains("graphics.Clear(Color.White)", panel, StringComparison.Ordinal);
-        Assert.Contains("new SolidBrush(Color.Black)", panel, StringComparison.Ordinal);
+        AssertPanelUsesSettings();
+    }
+
+    [Fact]
+    public void Panel_settings_default_to_twelve_charcoal_and_light_text()
+    {
+        string panel = File.ReadAllText(RepoFile("src", "ElliottWave.Quantower.Panel", "ElliottWavePanel.cs"));
+        Assert.Contains("private int fontSize = 12;", panel, StringComparison.Ordinal);
+        Assert.Contains("private Color background = Color.FromArgb(28, 28, 30);", panel, StringComparison.Ordinal);
+        Assert.Contains("private Color text = Color.FromArgb(245, 245, 245);", panel, StringComparison.Ordinal);
+        Assert.Contains("new SettingItemInteger(\"Font size\", fontSize)", panel, StringComparison.Ordinal);
+        Assert.Contains("new SettingItemColor(\"Background\", background)", panel, StringComparison.Ordinal);
+        Assert.Contains("new SettingItemColor(\"Text\", text)", panel, StringComparison.Ordinal);
+        Assert.Contains("renderer?.SetAppearance(fontSize, background, text);", panel, StringComparison.Ordinal);
+        Assert.DoesNotContain("ElliottWaveAnalyzer", panel, StringComparison.Ordinal);
+        Assert.Contains("renderer?.RedrawBufferedGraphic();", panel, StringComparison.Ordinal);
+        AssertPanelUsesSettings();
+    }
+
+    private static void AssertPanelUsesSettings()
+    {
+        string renderer = File.ReadAllText(RepoFile("src", "ElliottWave.Quantower.Panel", "ElliottWaveRenderer.cs"));
+        Assert.Contains("new(\"Segoe UI\", 12f, FontStyle.Regular, GraphicsUnit.Pixel)", renderer, StringComparison.Ordinal);
+        Assert.Contains("new Font(\"Segoe UI\", next, FontStyle.Regular, GraphicsUnit.Pixel)", renderer, StringComparison.Ordinal);
+        Assert.Contains("graphics.Clear(background)", renderer, StringComparison.Ordinal);
+        Assert.Contains("new SolidBrush(text)", renderer, StringComparison.Ordinal);
+        Assert.Contains("Math.Max(18, (int)Math.Ceiling(size.Height) + 2)", renderer, StringComparison.Ordinal);
+        Assert.DoesNotContain("graphics.Clear(Color.White)", renderer, StringComparison.Ordinal);
+        Assert.DoesNotContain("new SolidBrush(Color.Black)", renderer, StringComparison.Ordinal);
     }
 
     [Fact]
