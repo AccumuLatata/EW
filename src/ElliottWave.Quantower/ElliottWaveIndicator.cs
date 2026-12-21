@@ -270,9 +270,12 @@ public sealed class ElliottWaveIndicator : Indicator
     public override void Dispose()
     {
         if (mouseHooked && CurrentChart != null)
+        {
             CurrentChart.MouseDown -= OnChartMouseDown;
             CurrentChart.MouseMove -= OnChartMouseMove;
             CurrentChart.MouseLeave -= OnChartMouseLeave;
+        }
+
         mouseHooked = false;
         base.Dispose();
     }
@@ -997,7 +1000,8 @@ public sealed class ElliottWaveIndicator : Indicator
         hoverActive = true;
         hoverX = args.Location.X;
         hoverY = args.Location.Y;
-        CurrentChart?.RedrawBuffer();
+        if (HoverEvidence)
+            CurrentChart?.RedrawBuffer();
     }
 
     private void OnChartMouseLeave(object? sender, ChartMouseNativeEventArgs args)
