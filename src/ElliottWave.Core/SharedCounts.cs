@@ -48,6 +48,17 @@ public static class SharedCounts
             return Find(symbol, period);
     }
 
+    public static IReadOnlyList<string> Published()
+    {
+        lock (Gate)
+        {
+            return slots.Values
+                .Select(slot => slot.Symbol + " " + slot.Period)
+                .OrderBy(key => key, StringComparer.Ordinal)
+                .ToArray();
+        }
+    }
+
     public static string? Missing(string symbol, string period)
     {
         lock (Gate)

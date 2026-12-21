@@ -56,8 +56,11 @@ public sealed class ElliottWaveRenderer : Renderer
         graphics.Clear(Color.White);
         string? missing = SharedCounts.Missing(symbol, period);
         SharedCount? shared = SharedCounts.Read(symbol, period);
+        string empty = missing ?? "No count published.";
+        if (missing == "Set the symbol and period. More than one chart is published.")
+            empty += " " + string.Join(", ", SharedCounts.Published());
         IReadOnlyList<PanelRow> next = missing is not null || shared is null
-            ? [new PanelRow("Empty", missing ?? "No count published.", null)]
+            ? [new PanelRow("Empty", empty, null)]
             : PanelChecklist.Rows(shared);
         using var brush = new SolidBrush(Color.Black);
         int y = 8;
