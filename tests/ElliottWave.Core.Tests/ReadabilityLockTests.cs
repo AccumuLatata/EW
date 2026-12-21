@@ -54,20 +54,46 @@ public class ReadabilityLockTests
         Assert.DoesNotContain("style.Alpha", paint[glyph..], StringComparison.Ordinal);
     }
 
-    // R-03 may change this assertion so those texts gain the label plate and Label text.
+    // R-03 changed this assertion so those texts use the label plate and Label text.
     [Fact]
     public void Evidence_text_has_no_plate()
     {
         string indicator = Indicator();
         string evidence = Slice(indicator, "private void DrawEvidenceLabels(", "private static int IndexOf(");
-        Assert.Contains("graphics.DrawString(fibs[i].Label, labelFont, brush, boxes[i].X, boxes[i].Y)", evidence, StringComparison.Ordinal);
-        Assert.Contains("graphics.DrawString(text, labelFont, invalidationPen.Brush, x, y)", evidence, StringComparison.Ordinal);
-        Assert.DoesNotContain("FillRectangle", evidence, StringComparison.Ordinal);
+        Assert.Contains("DrawPlatedText(graphics, fibs[i].Label, labelFont, boxes[i].X, boxes[i].Y)", evidence, StringComparison.Ordinal);
+        Assert.Contains("DrawPlatedText(graphics, text, labelFont, x, y)", evidence, StringComparison.Ordinal);
 
-        string target = Slice(indicator, "private void DrawTarget(", "private void DrawEvidenceLabels(");
+        string target = Slice(indicator, "private void DrawTarget(", "private void DrawPlatedText(");
         Assert.Contains("graphics.FillRectangle(targetBrush, left, top, right - left, height)", target, StringComparison.Ordinal);
-        Assert.Contains("graphics.DrawString(text, font, brush, left + 4, top - drawnFontSize - 2)", target, StringComparison.Ordinal);
-        Assert.DoesNotContain("plate", target, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("DrawPlatedText(graphics, text, font, left + 4, top - drawnFontSize - 2)", target, StringComparison.Ordinal);
+
+        string plated = Slice(indicator, "private void DrawPlatedText(", "private void DrawEvidenceLabels(");
+        Assert.Contains("new SolidBrush(LabelPlate)", plated, StringComparison.Ordinal);
+        Assert.Contains("new SolidBrush(LabelText)", plated, StringComparison.Ordinal);
+        Assert.Contains("graphics.FillRectangle(plate, x - 2, y - 2, size.Width + 4, size.Height + 4)", plated, StringComparison.Ordinal);
+        Assert.Contains("graphics.DrawString(text, textFont, brush, x, y)", plated, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Evidence_text_uses_the_label_plate()
+    {
+        string indicator = Indicator();
+        string evidence = Slice(indicator, "private void DrawEvidenceLabels(", "private static int IndexOf(");
+        Assert.Contains("DrawPlatedText(graphics, fibs[i].Label, labelFont, boxes[i].X, boxes[i].Y)", evidence, StringComparison.Ordinal);
+        Assert.Contains("DrawPlatedText(graphics, text, labelFont, x, y)", evidence, StringComparison.Ordinal);
+
+        string target = Slice(indicator, "private void DrawTarget(", "private void DrawPlatedText(");
+        Assert.Contains("DrawPlatedText(graphics, text, font, left + 4, top - drawnFontSize - 2)", target, StringComparison.Ordinal);
+
+        string hover = Slice(indicator, "private void DrawHover(", "private string HoverExplanationText(");
+        Assert.Contains("DrawPlatedText(graphics, line.Label, labelFont, x, y)", hover, StringComparison.Ordinal);
+
+        string plated = Slice(indicator, "private void DrawPlatedText(", "private void DrawEvidenceLabels(");
+        Assert.Contains("new SolidBrush(LabelPlate)", plated, StringComparison.Ordinal);
+        Assert.Contains("new SolidBrush(LabelText)", plated, StringComparison.Ordinal);
+        Assert.Contains("graphics.FillRectangle(plate", plated, StringComparison.Ordinal);
+        Assert.DoesNotContain("Goldenrod", plated, StringComparison.Ordinal);
+        Assert.DoesNotContain("style.Alpha", plated, StringComparison.Ordinal);
     }
 
     // R-04 may change this assertion so those plates use Label plate and Label text.
