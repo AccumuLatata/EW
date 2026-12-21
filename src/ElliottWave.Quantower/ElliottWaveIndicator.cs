@@ -93,7 +93,7 @@ public sealed class ElliottWaveIndicator : Indicator
     [InputParameter("Window bars", 70, 50, 5000, 10, 0)]
     public int WindowBars { get; set; } = 400;
 
-    [InputParameter("Max swing step", 80, 1, 11, 2, 0)]
+    [InputParameter("Max swing step", 80, 1, 11, 1, 0)]
     public int MaxSwingStep { get; set; } = 5;
 
     [InputParameter("Anchor degree", 90, variants: new object[]

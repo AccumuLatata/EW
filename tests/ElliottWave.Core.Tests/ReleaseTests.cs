@@ -55,6 +55,8 @@ public class ReleaseTests
         Assert.Contains("graphics.SetClip(previousClip)", indicator, StringComparison.Ordinal);
         Assert.Contains("PriceText.Format", indicator, StringComparison.Ordinal);
         Assert.Contains("OnChartMouseDown(object? sender, ChartMouseNativeEventArgs args)", indicator, StringComparison.Ordinal);
+        Assert.Contains("[InputParameter(\"Max swing step\", 80, 1, 11, 1, 0)]", indicator, StringComparison.Ordinal);
+        Assert.Contains("public int MaxSwingStep { get; set; } = 5;", indicator, StringComparison.Ordinal);
 
         string root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
         string indicatorProject = File.ReadAllText(Path.Combine(root, "src", "ElliottWave.Quantower", "ElliottWave.Quantower.csproj"));
