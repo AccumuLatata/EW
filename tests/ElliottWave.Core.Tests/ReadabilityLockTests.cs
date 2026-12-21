@@ -8,24 +8,50 @@ namespace ElliottWave.Tests;
 /// </summary>
 public class ReadabilityLockTests
 {
-    // R-02 may change this assertion to Label plate and Label text. The plate stays.
+    // R-02 changed this assertion to Label plate and Label text. The plate stays.
     [Fact]
     public void Label_plate_is_white_and_label_text_uses_the_degree_color()
     {
         string paint = LabelPaint();
-        Assert.Contains("new SolidBrush(Color.White)", paint, StringComparison.Ordinal);
+        Assert.Contains("new SolidBrush(LabelPlate)", paint, StringComparison.Ordinal);
         Assert.Contains("graphics.FillRectangle(plate, box.X, box.Y, box.Width, box.Height)", paint, StringComparison.Ordinal);
-        Assert.Contains("Color.FromArgb(style.Alpha, style.Red, style.Green, style.Blue)", paint, StringComparison.Ordinal);
+        Assert.Contains("new SolidBrush(LabelText)", paint, StringComparison.Ordinal);
         Assert.Contains("graphics.DrawString(label.Text, labelFont, brush, text.X, text.Y)", paint, StringComparison.Ordinal);
+        Assert.DoesNotContain("new SolidBrush(Color.FromArgb(style.Alpha, style.Red, style.Green, style.Blue))", paint, StringComparison.Ordinal);
     }
 
-    // R-02 may change this assertion so the context label uses Label text at full opacity.
+    // R-02 changed this assertion so the context label uses Label text at full opacity.
     [Fact]
     public void Context_label_uses_degree_alpha()
     {
         string paint = LabelPaint();
         Assert.Contains("DegreeStyle.For(label.Degree, painted, FontSize, label.Context)", paint, StringComparison.Ordinal);
-        Assert.Contains("style.Alpha", paint, StringComparison.Ordinal);
+        Assert.Contains("new SolidBrush(LabelText)", paint, StringComparison.Ordinal);
+        Assert.DoesNotContain("new SolidBrush(Color.FromArgb(style.Alpha, style.Red, style.Green, style.Blue))", paint, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Label_text_defaults_to_light_on_a_charcoal_plate()
+    {
+        string indicator = Indicator();
+        Assert.Contains("public Color LabelPlate { get; set; } = Color.FromArgb(230, 28, 28, 30);", indicator, StringComparison.Ordinal);
+        Assert.Contains("public Color LabelText { get; set; } = Color.FromArgb(245, 245, 245);", indicator, StringComparison.Ordinal);
+        string paint = LabelPaint();
+        Assert.Contains("new SolidBrush(LabelPlate)", paint, StringComparison.Ordinal);
+        Assert.Contains("new SolidBrush(LabelText)", paint, StringComparison.Ordinal);
+        Assert.Contains("graphics.FillRectangle(plate, box.X, box.Y, box.Width, box.Height)", paint, StringComparison.Ordinal);
+        Assert.Contains("graphics.DrawString(label.Text, labelFont, brush, text.X, text.Y)", paint, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Context_label_uses_the_label_text_color()
+    {
+        string paint = LabelPaint();
+        Assert.Contains("new SolidBrush(LabelText)", paint, StringComparison.Ordinal);
+        Assert.DoesNotContain("new SolidBrush(Color.FromArgb(style.Alpha, style.Red, style.Green, style.Blue))", paint, StringComparison.Ordinal);
+        int glyph = paint.IndexOf("using Brush brush = new SolidBrush(LabelText);", StringComparison.Ordinal);
+        Assert.True(glyph >= 0);
+        Assert.DoesNotContain("style.Alpha", paint[glyph..], StringComparison.Ordinal);
     }
 
     // R-03 may change this assertion so those texts gain the label plate and Label text.
@@ -95,7 +121,7 @@ public class ReadabilityLockTests
     private static string LabelPaint()
     {
         string indicator = Indicator();
-        return Slice(indicator, "using Brush plate = new SolidBrush(Color.White);", "DrawHover(graphics, converter, window, hoverLabels, hoverLines);");
+        return Slice(indicator, "using Brush plate = new SolidBrush(LabelPlate);", "DrawHover(graphics, converter, window, hoverLabels, hoverLines);");
     }
 
     private static string Indicator() =>

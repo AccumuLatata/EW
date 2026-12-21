@@ -39,6 +39,8 @@ dotnet build src\ElliottWave.Quantower.Panel\ElliottWave.Quantower.Panel.csproj 
 | Show invalidation | On |
 | Show targets | Off |
 | Font size | 14 |
+| Label plate | (28, 28, 30) alpha 230 |
+| Label text | (245, 245, 245) |
 | Alert on invalidation | Off |
 | Alert on wave complete | Off |
 | Preset | Intraday |

@@ -128,6 +128,10 @@ public class SessionChartTests
         int display = indicator.IndexOf("string display =", StringComparison.Ordinal);
         Assert.True(signature >= 0 && display > signature);
         Assert.DoesNotContain("HoverEvidence", indicator[signature..display], StringComparison.Ordinal);
+        Assert.DoesNotContain("LabelPlate", indicator[signature..display], StringComparison.Ordinal);
+        Assert.DoesNotContain("LabelText", indicator[signature..display], StringComparison.Ordinal);
+        Assert.Contains("LabelPlate", indicator[display..], StringComparison.Ordinal);
+        Assert.Contains("LabelText", indicator[display..], StringComparison.Ordinal);
     }
 
     [Fact]
