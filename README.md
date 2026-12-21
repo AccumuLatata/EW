@@ -1,6 +1,6 @@
 # EW
 
-Elliott Wave indicator for Quantower (.NET 10, Quantower 1.146.1 or later). The finished build contract is [docs/implementation-plan.md](docs/implementation-plan.md). Count quality is [docs/quality-plan.md](docs/quality-plan.md). The next contract, for chart drawing, is [docs/drawing-plan.md](docs/drawing-plan.md). The rule catalog is [docs/rules.md](docs/rules.md).
+Elliott Wave indicator for Quantower (.NET 10, Quantower 1.146.1 or later). The finished build contract is [docs/implementation-plan.md](docs/implementation-plan.md). Count quality is [docs/quality-plan.md](docs/quality-plan.md). Chart drawing is [docs/drawing-plan.md](docs/drawing-plan.md). The rule catalog is [docs/rules.md](docs/rules.md).
 
 The counting engine is in `src/ElliottWave.Core`. It has no Quantower reference, so the rules can be tested on their own. `src/ElliottWave.Quantower` is the chart indicator. `src/ElliottWave.Quantower.Panel` is the reasoning panel. Both read the same cached count.
 
@@ -52,7 +52,7 @@ dotnet build src\ElliottWave.Quantower.Panel\ElliottWave.Quantower.Panel.csproj 
 | Bias | Off |
 | Pointer | Off |
 
-Finished defaults: Show channels On, Channel degree Top, Show wave lines On, Minimum wave pixels 28, Show context On, Show fibs Off, Show reasoning Off, Show targets Off.
+Finished defaults: Show channels On, Channel degree Top, Show wave lines On, Minimum wave pixels 28, Show context On, Show fibs Off, Show reasoning Off, Show targets Off. The live chart script in the drawing plan stays unmarked until a Quantower terminal is available.
 
 Window mode is Chart, Last N bars, or Regular session. Chart is capped at 5,000 bars. Preset is Intraday, Swing, All, or Custom. Profile Orthodox ignores the Strict switches. Profile Strict drops a count that fails a switch that is on.
 
