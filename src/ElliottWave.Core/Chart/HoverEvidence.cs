@@ -23,7 +23,8 @@ public static class HoverEvidence
 
         if (!hit.Value.Context
             && string.Equals(hit.Value.Degree, shown.Degree, StringComparison.Ordinal)
-            && hit.Value.BarIndex == shown.End.BarIndex)
+            && hit.Value.BarIndex == shown.End.BarIndex
+            && (shown.End.IsDeveloping || shown.Status == PivotStatus.Developing))
         {
             lines.AddRange(SceneBuilder.Targets(shown, latestAtr));
         }
@@ -110,12 +111,9 @@ public static class HoverEvidence
             yield break;
         }
 
-        if (pattern.Family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag && pivot == YPivot(pattern))
+        if (pattern.Family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag && pivot == 7)
             yield return "Y of W";
     }
-
-    private static int YPivot(Pattern pattern) =>
-        pattern.Family == PatternFamily.TripleZigzag ? 11 : 7;
 
     private static void AddFiltered(Pattern pattern, string name, List<ChartLine> lines)
     {

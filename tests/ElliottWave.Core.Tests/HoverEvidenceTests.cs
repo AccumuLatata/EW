@@ -45,6 +45,71 @@ public class HoverEvidenceTests
         Assert.Equal(expected, selected.Select(line => line.Label).ToArray());
     }
 
+    [Fact]
+    public void Hover_triple_zigzag_y_selects_y_of_w()
+    {
+        (int Bar, double Price, SwingKind Kind)[] raw =
+        [
+            (0, 100, SwingKind.Low),
+            (1, 130, SwingKind.High),
+            (2, 110, SwingKind.Low),
+            (3, 140, SwingKind.High),
+            (4, 115, SwingKind.Low),
+            (5, 150, SwingKind.High),
+            (6, 130, SwingKind.Low),
+            (7, 160, SwingKind.High),
+            (8, 145, SwingKind.Low),
+            (9, 170, SwingKind.High),
+            (10, 155, SwingKind.Low),
+            (11, 180, SwingKind.High),
+        ];
+        Pattern count = CorrectiveScanner.Find(Bars(raw), Swings(raw), 5)
+            .First(pattern => pattern.Family == PatternFamily.TripleZigzag && pattern.End.Price == 180);
+        Assert.Contains(count.Fibs, fib => fib.Name == "Y of W");
+
+        var yHit = new HoverHit(true, 0, count.Degree, false, count.Pivots[7].BarIndex);
+        IReadOnlyList<ChartLine> ySelected = HoverEvidence.Select(count, yHit, channelHit: false);
+        Assert.NotEmpty(ySelected);
+        Assert.All(ySelected, line => Assert.StartsWith("Y of W ", line.Label, StringComparison.Ordinal));
+
+        var zHit = new HoverHit(true, 0, count.Degree, false, count.Pivots[11].BarIndex);
+        Assert.DoesNotContain(HoverEvidence.Select(count, zHit, channelHit: false), line => line.Label.StartsWith("Y of W ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Hover_completed_end_selects_no_target()
+    {
+        (int Bar, double Price, SwingKind Kind)[] raw =
+        [
+            (0, 100, SwingKind.Low),
+            (1, 140, SwingKind.High),
+            (2, 120, SwingKind.Low),
+            (3, 180, SwingKind.High),
+            (4, 150, SwingKind.Low),
+            (5, 200, SwingKind.High),
+        ];
+        Pattern count = ImpulseScanner.Find(Bars(raw), Swings(raw), 5)
+            .First(pattern => pattern.Family == PatternFamily.Impulse && pattern.Pivots.Count == 6);
+        Assert.False(count.End.IsDeveloping);
+        Assert.Equal(PivotStatus.Confirmed, count.Status);
+
+        var hit = new HoverHit(true, 0, count.Degree, false, count.End.BarIndex);
+        IReadOnlyList<ChartLine> selected = HoverEvidence.Select(count, hit, channelHit: false, latestAtr: 10);
+        Assert.DoesNotContain(selected, line => line.Kind == StrokeKind.Target);
+        Assert.Contains(selected, line => line.Kind == StrokeKind.Fibonacci);
+    }
+
+    [Fact]
+    public void Hover_developing_end_selects_the_target()
+    {
+        CountSet counts = ElliottWaveAnalyzer.Analyze(Points(CleanImpulse), Depth1());
+        Assert.NotNull(counts.Primary);
+        Assert.True(counts.Primary.End.IsDeveloping || counts.Primary.Status == PivotStatus.Developing);
+        var hit = new HoverHit(true, 0, counts.Primary.Degree, false, counts.Primary.End.BarIndex);
+        IReadOnlyList<ChartLine> selected = HoverEvidence.Select(counts.Primary, hit, channelHit: false);
+        Assert.Contains(selected, line => line.Kind == StrokeKind.Target);
+    }
+
     private static readonly double[] NestedImpulse =
     [
         100, 130, 110, 170, 140, 190,
@@ -72,4 +137,10 @@ public class HoverEvidenceTests
 
         return bars;
     }
+
+    private static Swing[] Swings(IReadOnlyList<(int Bar, double Price, SwingKind Kind)> raw) =>
+        raw.Select((pivot, index) => new Swing(index, pivot.Bar, DateTime.UnixEpoch.AddMinutes(pivot.Bar), pivot.Price, pivot.Kind, false)).ToArray();
+
+    private static Bar[] Bars(IReadOnlyList<(int Bar, double Price, SwingKind Kind)> raw) =>
+        raw.Select(pivot => Bar.Point(pivot.Bar, pivot.Price)).ToArray();
 }
