@@ -605,8 +605,10 @@ public sealed class ElliottWaveIndicator : Indicator
             SizeF size = args.Graphics.MeasureString(text, statusFont);
             float x = area.Right - size.Width - 12;
             float y = area.Top + 8;
-            args.Graphics.FillRectangle(Brushes.Gold, x - 4, y - 2, size.Width + 8, size.Height + 4);
-            args.Graphics.DrawString(text, statusFont, Brushes.Black, x, y);
+            using Brush plate = new SolidBrush(LabelPlate);
+            using Brush brush = new SolidBrush(LabelText);
+            args.Graphics.FillRectangle(plate, x - 4, y - 2, size.Width + 8, size.Height + 4);
+            args.Graphics.DrawString(text, statusFont, brush, x, y);
         }
         catch (Exception ex)
         {
@@ -614,7 +616,7 @@ public sealed class ElliottWaveIndicator : Indicator
         }
     }
 
-    private static float DrawPlate(Graphics graphics, Font font, Rectangle area, string text, float y)
+    private float DrawPlate(Graphics graphics, Font font, Rectangle area, string text, float y)
     {
         string[] lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
         float width = 0;
@@ -627,11 +629,13 @@ public sealed class ElliottWaveIndicator : Indicator
         }
 
         float x = area.Right - width - 12;
-        graphics.FillRectangle(Brushes.Gold, x - 4, y - 2, width + 8, height + 4);
+        using Brush plate = new SolidBrush(LabelPlate);
+        using Brush brush = new SolidBrush(LabelText);
+        graphics.FillRectangle(plate, x - 4, y - 2, width + 8, height + 4);
         foreach (string line in lines)
         {
             SizeF size = graphics.MeasureString(line, font);
-            graphics.DrawString(line, font, Brushes.Black, area.Right - size.Width - 12, y);
+            graphics.DrawString(line, font, brush, area.Right - size.Width - 12, y);
             y += size.Height;
         }
 
@@ -676,13 +680,15 @@ public sealed class ElliottWaveIndicator : Indicator
         }
 
         float x = area.Right - width - 12;
-        graphics.FillRectangle(Brushes.Gold, x - 4, y - 2, width + 8, height + 4);
+        using Brush plate = new SolidBrush(LabelPlate);
+        using Brush brush = new SolidBrush(LabelText);
+        graphics.FillRectangle(plate, x - 4, y - 2, width + 8, height + 4);
         foreach ((Color color, string text) in rows)
         {
             SizeF size = graphics.MeasureString(text, font);
             using Brush swatch = new SolidBrush(color);
             graphics.FillRectangle(swatch, x, y + 3, 10, 10);
-            graphics.DrawString(text, font, Brushes.Black, x + 14, y);
+            graphics.DrawString(text, font, brush, x + 14, y);
             y += size.Height;
         }
 
@@ -1117,7 +1123,7 @@ public sealed class ElliottWaveIndicator : Indicator
         return label?.Text ?? "";
     }
 
-    private static void DrawHoverPlate(Graphics graphics, Font font, Rectangle area, string text, float pointerX, float pointerY)
+    private void DrawHoverPlate(Graphics graphics, Font font, Rectangle area, string text, float pointerX, float pointerY)
     {
         string[] rows = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
         float width = 0;
@@ -1138,10 +1144,12 @@ public sealed class ElliottWaveIndicator : Indicator
         x = Math.Clamp(x, area.Left + 4, Math.Max(area.Left + 4, area.Right - width - 8));
         y = Math.Clamp(y, area.Top + 2, Math.Max(area.Top + 2, area.Bottom - height - 4));
 
-        graphics.FillRectangle(Brushes.Gold, x - 4, y - 2, width + 8, height + 4);
+        using Brush plate = new SolidBrush(LabelPlate);
+        using Brush brush = new SolidBrush(LabelText);
+        graphics.FillRectangle(plate, x - 4, y - 2, width + 8, height + 4);
         foreach (string row in rows)
         {
-            graphics.DrawString(row, font, Brushes.Black, x, y);
+            graphics.DrawString(row, font, brush, x, y);
             y += graphics.MeasureString(row, font).Height;
         }
     }
