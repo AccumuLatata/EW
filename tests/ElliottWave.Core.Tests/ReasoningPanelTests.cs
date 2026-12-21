@@ -121,6 +121,26 @@ public class ReasoningPanelTests
     }
 
     [Fact]
+    public void Blank_panel_lists_published_charts()
+    {
+        SharedCounts.Clear();
+        var counts = new CountSet(null, null);
+        SharedCounts.Publish("ES", "1m", counts, CountSlot.Primary);
+        SharedCounts.Publish("NQ", "5m", counts, CountSlot.Primary);
+        IReadOnlyList<string> keys = SharedCounts.Published();
+        Assert.Contains("ES 1m", keys);
+        Assert.Contains("NQ 5m", keys);
+        Assert.Equal("Set the symbol and period. More than one chart is published.", SharedCounts.Missing("", ""));
+
+        string panel = File.ReadAllText(Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory,
+            "..", "..", "..", "..", "..",
+            "src", "ElliottWave.Quantower.Panel", "ElliottWaveRenderer.cs")));
+        Assert.Contains("SharedCounts.Published()", panel, StringComparison.Ordinal);
+        Assert.Contains("Set the symbol and period. More than one chart is published.", panel, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Blank_panel_does_not_guess_among_charts()
     {
         SharedCounts.Clear();
