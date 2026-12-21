@@ -450,7 +450,8 @@ public sealed class ElliottWaveIndicator : Indicator
                         line.Degree,
                         line.Context,
                         line.Bar2 ?? -1,
-                        line.Kind));
+                        line.Kind,
+                        line.Kind == StrokeKind.Channel ? HoverExplanation.StoredChannel(cache.Counts.Choose(Shown), line) : line.Label));
                 }
 
                 float width = pen.Width;
@@ -510,7 +511,7 @@ public sealed class ElliottWaveIndicator : Indicator
                         (LabelBox text, LabelBox box) = LabelLayout.Place(pivotX, pivotY, label.Above, size.Width, size.Height, previous);
                         graphics.FillRectangle(plate, box.X, box.Y, box.Width, box.Height);
                         graphics.DrawString(label.Text, labelFont, brush, text.X, text.Y);
-                        hoverLabels.Add(new HoverLabel(box.X, box.Y, box.Width, box.Height, label.Degree, label.Context, label.Stack, label.BarIndex));
+                        hoverLabels.Add(new HoverLabel(box.X, box.Y, box.Width, box.Height, label.Degree, label.Context, label.Stack, label.BarIndex, label.Text));
                         if (label.Above)
                             previousAbove = LabelLayout.OuterEdge(box, above: true);
                         else
@@ -1049,6 +1050,87 @@ public sealed class ElliottWaveIndicator : Indicator
                 float y = (float)converter.GetChartY(line.Price1) - labelFont.Height;
                 graphics.DrawString(line.Label, labelFont, brush, x, y);
             }
+        }
+
+        string explanation = HoverExplanationText(hit, channelHit, labels, lines);
+        if (font is not null && explanation.Length > 0)
+            DrawHoverPlate(graphics, font, window.ClientRectangle, explanation, hoverX, hoverY);
+    }
+
+    private string HoverExplanationText(
+        HoverHit? hit,
+        bool channelHit,
+        IReadOnlyList<HoverLabel> labels,
+        IReadOnlyList<HoverLine> lines)
+    {
+        if (hit is not HoverHit found)
+            return "";
+
+        Pattern? shown = cache.Counts.Choose(Shown);
+        if (found.Context)
+            return HoverExplanation.Text(HoverExplanationKind.Context, "", "", 0, 0, "", "", "");
+
+        if (channelHit)
+        {
+            string channel = found.Index >= 0 && found.Index < lines.Count ? lines[found.Index].Name : "";
+            return HoverExplanation.Text(HoverExplanationKind.Channel, "", "", 0, 0, channel, "", "");
+        }
+
+        string waveLabel = WaveLabel(found, labels);
+        FibEvidence? fib = ElliottWave.HoverEvidence.SelectedFib(shown, found, channelHit: false);
+        string fibName = fib?.Name ?? "";
+        double measured = fib?.ActualRatio ?? 0;
+        double ideal = fib?.ExpectedRatio ?? 0;
+        IReadOnlyList<string> sentences = CountNarrative.Sentences(cache.Counts, Shown, PriceFormat());
+        string invalidation = sentences.Count == 4 ? sentences[2] : "";
+        string next = sentences.Count == 4 ? sentences[3] : "";
+        HoverExplanationKind kind = shown is not null && ElliottWave.HoverEvidence.IsDevelopingEnd(shown, found)
+            ? HoverExplanationKind.DevelopingEnd
+            : HoverExplanationKind.Wave;
+        return HoverExplanation.Text(kind, waveLabel, fibName, measured, ideal, "", invalidation, next);
+    }
+
+    private string WaveLabel(HoverHit hit, IReadOnlyList<HoverLabel> labels)
+    {
+        if (hit.Label && hit.Index >= 0 && hit.Index < labels.Count && labels[hit.Index].Text.Length > 0)
+            return labels[hit.Index].Text;
+
+        if (scene is null)
+            return "";
+
+        ChartLabel? label = scene.Labels.FirstOrDefault(item =>
+            item.BarIndex == hit.BarIndex
+            && string.Equals(item.Degree, hit.Degree, StringComparison.Ordinal)
+            && item.Context == hit.Context);
+        return label?.Text ?? "";
+    }
+
+    private static void DrawHoverPlate(Graphics graphics, Font font, Rectangle area, string text, float pointerX, float pointerY)
+    {
+        string[] rows = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        float width = 0;
+        float height = 0;
+        foreach (string row in rows)
+        {
+            SizeF size = graphics.MeasureString(row, font);
+            width = Math.Max(width, size.Width);
+            height += size.Height;
+        }
+
+        float x = pointerX + 12;
+        float y = pointerY + 12;
+        if (x + width + 8 > area.Right)
+            x = pointerX - width - 16;
+        if (y + height + 4 > area.Bottom)
+            y = pointerY - height - 16;
+        x = Math.Clamp(x, area.Left + 4, Math.Max(area.Left + 4, area.Right - width - 8));
+        y = Math.Clamp(y, area.Top + 2, Math.Max(area.Top + 2, area.Bottom - height - 4));
+
+        graphics.FillRectangle(Brushes.Gold, x - 4, y - 2, width + 8, height + 4);
+        foreach (string row in rows)
+        {
+            graphics.DrawString(row, font, Brushes.Black, x, y);
+            y += graphics.MeasureString(row, font).Height;
         }
     }
 

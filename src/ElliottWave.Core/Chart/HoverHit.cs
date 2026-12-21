@@ -8,7 +8,8 @@ public readonly record struct HoverLabel(
     string Degree,
     bool Context,
     int Stack,
-    int BarIndex);
+    int BarIndex,
+    string Text = "");
 
 public readonly record struct HoverLine(
     float X1,
@@ -18,7 +19,8 @@ public readonly record struct HoverLine(
     string Degree,
     bool Context,
     int Bar2,
-    StrokeKind Kind = StrokeKind.Impulse);
+    StrokeKind Kind = StrokeKind.Impulse,
+    string Name = "");
 
 public readonly record struct HoverHit(bool Label, int Index, string Degree, bool Context, int BarIndex);
 
