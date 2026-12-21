@@ -315,12 +315,13 @@ In scope:
 - The indicator draws the status plate, the legend under it, and, when Show reasoning is on, the four sentences from `CountNarrative`. It does not draw the rule lines on the chart. The notice stays on the status plate.
 - `ChartScene.Reasoning` is unchanged. `Narrative_names_primary_alternate_invalidation_and_next_wave` and the tests that read rule text from `scene.Reasoning` keep their assertions.
 - `Panel_matches_the_indicator_result` keeps its assertions.
+- The catalog requires each Implemented row to name a unique test. `Chart_reasoning_stays_in_the_scene` asserts the scene reasoning still contains the describe line, the invalidation line, and the four sentences, and that the indicator paints those four sentences and does not paint `scene.Reasoning`.
 - The legend is paint. It adds no scene line.
 - README says Show reasoning stays Off, and that the chart reasoning is the four sentences.
 
 Out of scope: narrative wording, panel layout, new analysis, moving the status to a separate window.
 
-Done when DAY-20 reads Implemented, the narrative tests pass, and the panel match test passes.
+Done when DAY-20 reads Implemented, `Chart_reasoning_stays_in_the_scene` passes, the narrative tests pass, and the panel match test passes.
 
 Drift lock: shortening the chart text does not shorten `ChartScene.Reasoning` and does not change the four sentences.
 
