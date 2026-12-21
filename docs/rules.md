@@ -165,7 +165,7 @@ Wave-line alpha is 255. Context wave-line and context label alpha is 110. Channe
 
 The highest painted degree uses line width 2.5. Each lower painted degree is 0.5 narrower, with a floor of 1.0. An emphasized evidence line stays width 3. The highest painted degree uses the Font size setting. Each lower painted degree is 2 pixels smaller, with a floor of 10, or with a floor equal to Font size when Font size is below 10.
 
-`MaxPaintedStack` is 3. Stack 0 stays the label nearest the pivot. `MinimumWavePixels` is 28.
+`MaxPaintedStack` is 3. Stack 0 stays the label nearest the pivot. `MinimumWavePixels` is 28. `LabelHitPixels` is 8. `LineHitPixels` is 6.
 
 ## Guidelines
 
