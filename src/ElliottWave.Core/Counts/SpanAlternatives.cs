@@ -236,8 +236,12 @@ public static class SpanAlternatives
         Action<Swing[]> accept)
     {
         int last = Math.Min(end, previous + maxSwingStep);
+        WaveDirection direction = swings[chosen[0]].Kind == SwingKind.Low ? WaveDirection.Bullish : WaveDirection.Bearish;
         for (int index = previous + 1; index <= last; index += 2)
         {
+            if (!ImpulseScanner.LegIsExtreme(swings, direction, depth, previous, index))
+                continue;
+
             chosen[depth] = index;
             if (depth == chosen.Length - 1)
             {
