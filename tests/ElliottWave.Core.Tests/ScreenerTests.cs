@@ -26,6 +26,10 @@ public class ScreenerTests
 
         IReadOnlyList<ScreenerRow> ranked = Screener.Rows("RewardRisk");
         Assert.Equal(2, ranked.Count);
+        Assert.True(
+            !double.IsFinite(ranked[0].RewardRisk) && !double.IsFinite(ranked[1].RewardRisk)
+            || !double.IsFinite(ranked[1].RewardRisk)
+            || ranked[0].RewardRisk >= ranked[1].RewardRisk);
         ScreenerRow aaa = Assert.Single(ranked, row => row.Symbol == "AAA");
         ScreenerRow bbb = Assert.Single(ranked, row => row.Symbol == "BBB");
         Assert.Equal(nestedSummary.Degree, aaa.Degree);

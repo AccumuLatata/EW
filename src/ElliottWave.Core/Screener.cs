@@ -40,7 +40,7 @@ public static class Screener
         return ordered.ThenBy(row => row.Symbol, StringComparer.Ordinal).ThenBy(row => row.Period, StringComparer.Ordinal).ToArray();
     }
 
-    public static string Format(ScreenerRow row, string priceFormat = "0.########")
+    public static string Format(ScreenerRow row, string? priceFormat = null)
     {
         if (!row.Published)
             return row.Symbol + " " + row.Period;
@@ -75,4 +75,7 @@ public static class Screener
             row.RewardRisk,
             true);
     }
+
+    public static string PriceFormat(string symbol, string period) =>
+        SharedCounts.Read(symbol, period)?.PriceFormat ?? "0.########";
 }

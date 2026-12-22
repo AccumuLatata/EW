@@ -76,7 +76,7 @@ public sealed class ScreenerRenderer : Renderer
 
         foreach (ScreenerRow row in rows)
         {
-            string line = Screener.Format(row);
+            string line = Screener.Format(row, Screener.PriceFormat(row.Symbol, row.Period));
             SizeF size = graphics.MeasureString(line, font, width);
             graphics.DrawString(line, font, brush, new RectangleF(8, y, width, size.Height));
             y += (int)Math.Ceiling(size.Height) + 2;
