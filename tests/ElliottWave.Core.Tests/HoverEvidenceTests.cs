@@ -106,8 +106,25 @@ public class HoverEvidenceTests
         Assert.NotNull(counts.Primary);
         Assert.True(counts.Primary.End.IsDeveloping || counts.Primary.Status == PivotStatus.Developing);
         var hit = new HoverHit(true, 0, counts.Primary.Degree, false, counts.Primary.End.BarIndex);
-        IReadOnlyList<ChartLine> selected = HoverEvidence.Select(counts.Primary, hit, channelHit: false);
+        IReadOnlyList<ChartLine> selected = HoverEvidence.Select(counts.Primary, hit, channelHit: false, bars: Points(CleanImpulse));
         Assert.Contains(selected, line => line.Kind == StrokeKind.Target);
+
+        Bar[] nestedBars = Points(NestedImpulse);
+        CountSet nested = ElliottWaveAnalyzer.Analyze(nestedBars, Depth3());
+        Assert.NotNull(nested.Primary);
+        Assert.True(nested.Primary.End.IsDeveloping || nested.Primary.Status == PivotStatus.Developing);
+        var nestedHit = new HoverHit(true, 0, nested.Primary.Degree, false, nested.Primary.End.BarIndex);
+        ChartLine hovered = Assert.Single(
+            HoverEvidence.Select(nested.Primary, nestedHit, channelHit: false, bars: nestedBars),
+            line => line.Kind == StrokeKind.Target);
+        ChartLine stored = Assert.Single(
+            SceneBuilder.Build(nested.Primary, new SceneOptions(false, false, false, ShowTargets: true), bars: nestedBars).Lines,
+            line => line.Kind == StrokeKind.Target);
+        Assert.True(hovered.Time2 > hovered.Time1);
+        Assert.Equal(stored.Time1, hovered.Time1);
+        Assert.Equal(stored.Time2, hovered.Time2);
+        Assert.Equal(stored.Price1, hovered.Price1);
+        Assert.Equal(stored.Price2, hovered.Price2);
     }
 
     private static readonly double[] NestedImpulse =

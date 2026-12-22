@@ -25,14 +25,14 @@ public enum ChannelDegree
 
 public static class SceneBuilder
 {
-    public static IReadOnlyList<ChartLine> Targets(Pattern count, double latestAtr = double.NaN)
+    public static IReadOnlyList<ChartLine> Targets(Pattern count, double latestAtr = double.NaN, IReadOnlyList<Bar>? bars = null)
     {
         var lines = new List<ChartLine>();
-        AddTargets(count, lines, latestAtr);
+        AddTargets(count, lines, latestAtr, bars: bars);
         return lines;
     }
 
-    public static ChartScene Build(Pattern? count, SceneOptions options, string? emptyReason = null, string? notice = null, EvidenceSelection? emphasis = null, Pattern? context = null, double latestAtr = double.NaN, CountSet? counts = null, CountSlot slot = CountSlot.Primary)
+    public static ChartScene Build(Pattern? count, SceneOptions options, string? emptyReason = null, string? notice = null, EvidenceSelection? emphasis = null, Pattern? context = null, double latestAtr = double.NaN, CountSet? counts = null, CountSlot slot = CountSlot.Primary, IReadOnlyList<Bar>? bars = null)
     {
         if (count is null)
         {
@@ -43,7 +43,7 @@ public static class SceneBuilder
         var labels = new List<ChartLabel>();
         if (options.ShowContext && context is not null)
             AddPattern(context, options, lines, labels, emphasis: null, evidence: false, channels: false, latestAtr, context: true, shownRoot: false);
-        AddPattern(count, options, lines, labels, emphasis, evidence: true, channels: true, latestAtr, context: false, shownRoot: true);
+        AddPattern(count, options, lines, labels, emphasis, evidence: true, channels: true, latestAtr, context: false, shownRoot: true, bars);
         StackLabels(labels);
         string text = Describe(count, options.PriceFormat);
         if (counts is not null)
@@ -65,7 +65,8 @@ public static class SceneBuilder
         bool channels,
         double latestAtr,
         bool context,
-        bool shownRoot)
+        bool shownRoot,
+        IReadOnlyList<Bar>? bars = null)
     {
         if (DegreeVisible(options, count.Degree))
         {
@@ -129,7 +130,7 @@ public static class SceneBuilder
             }
 
             if (options.ShowTargets)
-                AddTargets(count, lines, latestAtr, context);
+                AddTargets(count, lines, latestAtr, context, bars);
 
             if (options.ShowFibs)
             {
@@ -285,7 +286,7 @@ public static class SceneBuilder
         return text.ToString();
     }
 
-    private static void AddTargets(Pattern count, List<ChartLine> lines, double latestAtr, bool context = false)
+    private static void AddTargets(Pattern count, List<ChartLine> lines, double latestAtr, bool context = false, IReadOnlyList<Bar>? bars = null)
     {
         int next = ExpectedSign(count);
         FibEvidence? cluster = count.Fibs.FirstOrDefault(fib =>
@@ -294,7 +295,7 @@ public static class SceneBuilder
         {
             double low = Math.Min(cluster.FromPrice, cluster.ExpectedRatio);
             double high = Math.Max(cluster.FromPrice, cluster.ExpectedRatio);
-            lines.Add(Zone(count, low, high, "Fib cluster", context));
+            lines.Add(Zone(count, low, high, "Fib cluster", context, bars));
         }
 
         bool triangleOpen = PatternPositions.IsTriangle(count)
@@ -306,7 +307,7 @@ public static class SceneBuilder
             double high = thrust.Max(fib => fib.LevelPrice);
             double center = (low + high) / 2;
             if (Ahead(center, count.End.Price, next))
-                lines.Add(Zone(count, low, high, "Triangle thrust", context));
+                lines.Add(Zone(count, low, high, "Triangle thrust", context, bars));
         }
 
         if (lines.Exists(line => line.Kind == StrokeKind.Target))
@@ -321,11 +322,25 @@ public static class SceneBuilder
             return;
 
         double level = ahead[0].LevelPrice;
-        lines.Add(Zone(count, level, level, ahead[0].Name, context));
+        lines.Add(Zone(count, level, level, ahead[0].Name, context, bars));
     }
 
-    private static ChartLine Zone(Pattern count, double low, double high, string label, bool context) =>
-        new(StrokeKind.Target, count.End.TimeUtc, low, count.End.TimeUtc, high, label, Degree: count.Degree, Context: context);
+    private static ChartLine Zone(Pattern count, double low, double high, string label, bool context, IReadOnlyList<Bar>? bars)
+    {
+        DateTime start = count.End.TimeUtc;
+        DateTime end = count.End.TimeUtc;
+        if (VisitWindow.TryProject(count, bars, out DateTime windowStart, out DateTime windowEnd, out _))
+        {
+            start = windowStart;
+            end = windowEnd;
+            string prices = low == high
+                ? low.ToString("0.########", CultureInfo.InvariantCulture)
+                : $"{low.ToString("0.########", CultureInfo.InvariantCulture)} to {high.ToString("0.########", CultureInfo.InvariantCulture)}";
+            label = $"{label} {prices} {start:yyyy-MM-dd HH:mm} to {end:yyyy-MM-dd HH:mm}";
+        }
+
+        return new(StrokeKind.Target, start, low, end, high, label, Degree: count.Degree, Context: context);
+    }
 
     private static bool Ahead(double level, double end, int sign) =>
         (level - end) * sign > PriceMath.Epsilon(end);

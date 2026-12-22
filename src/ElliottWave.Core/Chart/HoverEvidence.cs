@@ -7,7 +7,7 @@ namespace ElliottWave;
 /// </summary>
 public static class HoverEvidence
 {
-    public static IReadOnlyList<ChartLine> Select(Pattern? shown, HoverHit? hit, bool channelHit, double latestAtr = double.NaN)
+    public static IReadOnlyList<ChartLine> Select(Pattern? shown, HoverHit? hit, bool channelHit, double latestAtr = double.NaN, IReadOnlyList<Bar>? bars = null)
     {
         if (shown is null || hit is null || hit.Value.Context || channelHit)
             return [];
@@ -22,7 +22,7 @@ public static class HoverEvidence
             AddFiltered(owner, name, lines);
 
         if (IsDevelopingEnd(shown, hit.Value))
-            lines.AddRange(SceneBuilder.Targets(shown, latestAtr));
+            lines.AddRange(SceneBuilder.Targets(shown, latestAtr, bars));
 
         return lines;
     }

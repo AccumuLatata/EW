@@ -55,6 +55,7 @@ public class TargetRangeTests
                 Math.Abs(target.Price1 - run.Counts.Primary.End.Price),
                 Math.Abs(target.Price2 - run.Counts.Primary.End.Price));
             Assert.True(near <= 4 * run.LastAtr);
+            Assert.True(target.Time2 >= target.Time1);
         }
     }
 
