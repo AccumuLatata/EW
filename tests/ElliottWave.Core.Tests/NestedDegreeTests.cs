@@ -449,6 +449,12 @@ public class NestedDegreeTests
         Assert.NotEqual("Unassigned", pinned.Primary.Degree);
         Assert.DoesNotContain("Showing Unassigned.", pinned.Notice ?? "", StringComparison.Ordinal);
         Assert.True(olderEndpoint || pinned.Primary.Origin.BarIndex < oldestKept);
+
+        Swing later = run.Swings.Last(swing => swing.BarIndex < oldestKept && coarseBars.Contains(swing.BarIndex));
+        CountSet laterPin = ElliottWaveAnalyzer.Analyze(bars, request with { PinnedOriginUtc = later.TimeUtc });
+        Assert.NotNull(laterPin.Primary);
+        Assert.Equal(later.BarIndex, laterPin.Primary.Origin.BarIndex);
+        Assert.True(laterPin.Primary.End.BarIndex > oldestKept);
     }
 
     private static IEnumerable<int> EndpointBars(Pattern pattern)

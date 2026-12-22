@@ -126,7 +126,7 @@ public static class ElliottWaveAnalyzer
             ? bars[0].Index
             : bars[bars.Count - request.WindowBars].Index;
 
-        List<Pattern> found = BuildAtDepth(bars, kept, scanned, request, anchor, lastAtr, latestBar, windowStart, request.ClampedDepth, majorBars, major, scales);
+        List<Pattern> found = BuildAtDepth(bars, kept, scanned, request, anchor, lastAtr, latestBar, windowStart, request.ClampedDepth, majorBars, major, scales, pinnedSwing);
         string? depthNotice = null;
         if (allowShallowFallback && request.ClampedDepth > 1 && found.Count == 0)
         {
@@ -227,7 +227,8 @@ public static class ElliottWaveAnalyzer
         int depth,
         HashSet<int>? majorBars,
         IReadOnlyList<Swing> major,
-        IReadOnlyList<IReadOnlyList<Swing>> scales)
+        IReadOnlyList<IReadOnlyList<Swing>> scales,
+        Swing? pinnedSwing = null)
     {
         List<Pattern> found = NestedSearch.Complete(bars, kept, scanned, depth, anchor, majorBars);
         bool majorOutsideMinor = major.Any(swing => kept.All(minorSwing => minorSwing.BarIndex != swing.BarIndex));
@@ -248,14 +249,22 @@ public static class ElliottWaveAnalyzer
                 IReadOnlyList<Swing> coarse = scales[scale];
                 if (coarse.Count < 2 || coarse.All(swing => swing.BarIndex >= oldestMinor))
                     continue;
-                IReadOnlyList<Swing> recovery = RecoverySwings(coarse, oldestMinor);
+                IReadOnlyList<Swing> recovery = pinnedSwing is Swing pin && pin.BarIndex < oldestMinor
+                    ? coarse
+                    : RecoverySwings(coarse, oldestMinor);
+                if (recovery.Count < 2)
+                    continue;
                 var coarseScanned = ImpulseScanner.Find(bars, recovery, request.ClampedSwingStep);
                 coarseScanned.AddRange(CorrectiveScanner.Find(bars, recovery, request.ClampedSwingStep));
                 coarseScanned.AddRange(TriangleScanner.Find(recovery, request.ClampedSwingStep, coarseScanned));
                 coarseScanned.AddRange(DiagonalScanner.Find(recovery, request.ClampedSwingStep));
-                List<Pattern> coarseFound = NestedSearch.Complete(bars, recovery, coarseScanned, 1, Degree.Child(anchor));
-                found.AddRange(coarseFound.Where(pattern =>
-                    pattern.Origin.BarIndex < oldestMinor || pattern.End.BarIndex < oldestMinor));
+                string recoveryDegree = Degree.Child(anchor);
+                foreach (Pattern pattern in coarseScanned)
+                {
+                    if (pattern.End.BarIndex >= windowStart
+                        && (pattern.Origin.BarIndex < oldestMinor || pattern.End.BarIndex < oldestMinor))
+                        found.Add(WithDegree(pattern, recoveryDegree));
+                }
             }
         }
         found = GuidelinePass.Apply(found, request.TickSize, lastAtr);
@@ -415,6 +424,14 @@ public static class ElliottWaveAnalyzer
         for (int i = 0; i < end; i++)
             recovery[i] = coarse[i];
         return recovery;
+    }
+
+    private static Pattern WithDegree(Pattern pattern, string degree)
+    {
+        IReadOnlyList<Pattern> children = pattern.Children.Count == 0
+            ? pattern.Children
+            : pattern.Children.Select(child => WithDegree(child, Degree.Child(degree))).ToArray();
+        return pattern with { Degree = degree, Children = children };
     }
 
     private static bool PinOutsideCap(
