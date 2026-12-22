@@ -17,16 +17,18 @@ public static class SpanAlternatives
         if (chosen.Primary is null)
             return chosen with { Alternatives = [] };
 
-        var spans = new List<(int Origin, int End)>();
-        CollectSpans(chosen.Primary, spans);
+        var accepted = new Dictionary<(int Origin, int End), HashSet<PatternFamily>>();
+        Remember(chosen.Primary, accepted);
         if (chosen.Alternate is Pattern alternate)
-            CollectSpans(alternate, spans);
+            Remember(alternate, accepted);
         foreach (LatticeMember member in chosen.Members)
-            CollectSpans(member.Count, spans);
+            Remember(member.Count, accepted);
+        foreach (Pattern pattern in found)
+            Remember(pattern, accepted);
 
         var verdicts = new List<FamilyVerdict>();
-        foreach ((int origin, int end) in spans.Distinct())
-            verdicts.AddRange(ForSpan(bars, swings, found, maxSwingStep, origin, end));
+        foreach (((int origin, int end), HashSet<PatternFamily> families) in accepted)
+            verdicts.AddRange(ForSpan(bars, swings, families, maxSwingStep, origin, end));
 
         return chosen with { Alternatives = verdicts };
     }
@@ -54,25 +56,28 @@ public static class SpanAlternatives
         return rows;
     }
 
-    private static void CollectSpans(Pattern count, List<(int Origin, int End)> spans)
+    private static void Remember(Pattern count, Dictionary<(int Origin, int End), HashSet<PatternFamily>> accepted)
     {
-        spans.Add((count.Origin.BarIndex, count.End.BarIndex));
+        (int Origin, int End) span = (count.Origin.BarIndex, count.End.BarIndex);
+        if (!accepted.TryGetValue(span, out HashSet<PatternFamily>? families))
+        {
+            families = [];
+            accepted[span] = families;
+        }
+
+        families.Add(count.Family);
         foreach (Pattern child in count.Children)
-            CollectSpans(child, spans);
+            Remember(child, accepted);
     }
 
     private static List<FamilyVerdict> ForSpan(
         IReadOnlyList<Bar> bars,
         IReadOnlyList<Swing> swings,
-        IReadOnlyList<Pattern> found,
+        HashSet<PatternFamily> accepted,
         int maxSwingStep,
         int origin,
         int end)
     {
-        var accepted = found
-            .Where(pattern => pattern.Origin.BarIndex == origin && pattern.End.BarIndex == end)
-            .Select(pattern => pattern.Family)
-            .ToHashSet();
         var verdicts = new List<FamilyVerdict>();
         foreach (PatternFamily family in accepted.OrderBy(family => family.ToString(), StringComparer.Ordinal))
             verdicts.Add(new FamilyVerdict(origin, end, family, true, ""));
@@ -106,29 +111,64 @@ public static class SpanAlternatives
             if (Diagonal.Classify(direction, pivots) is null)
                 rejected.Add((PatternFamily.ContractingDiagonal, DiagonalRule(direction, pivots)));
             if (Triangle.Classify(direction, pivots) is null)
-                rejected.Add((PatternFamily.ContractingTriangle, "Triangle"));
+                rejected.Add((PatternFamily.ContractingTriangle, TriangleRule(direction, pivots)));
         });
         Walk(swings, maxSwingStep, 4, origin, end, pivots =>
         {
             WaveDirection direction = pivots[0].Kind == SwingKind.Low ? WaveDirection.Bullish : WaveDirection.Bearish;
-            if (Corrective.Monowaves(direction, pivots).Count == 0)
-                rejected.Add((PatternFamily.Zigzag, "Wave B does not pass the start of wave A."));
+            if (Corrective.Monowaves(direction, pivots).Any(pattern => pattern.Family == PatternFamily.Zigzag))
+                return;
+            string? rule = ZigzagRule(direction, pivots);
+            if (rule is not null)
+                rejected.Add((PatternFamily.Zigzag, rule));
         });
         return rejected;
     }
 
     private static string DiagonalRule(WaveDirection direction, IReadOnlyList<Swing> pivots)
     {
-        if (pivots.Count == 6)
-        {
-            bool overlap = direction == WaveDirection.Bullish
-                ? !PriceMath.Greater(pivots[4].Price, pivots[1].Price)
-                : !PriceMath.Less(pivots[4].Price, pivots[1].Price);
-            if (!overlap)
-                return "Wave 4's pivot enters the price span of wave 1";
-        }
+        bool wave2Holds = direction == WaveDirection.Bullish
+            ? PriceMath.Greater(pivots[2].Price, pivots[0].Price)
+            : PriceMath.Less(pivots[2].Price, pivots[0].Price);
+        if (!wave2Holds)
+            return "Wave 2 of a diagonal does not pass the start of wave 1";
 
-        return "ContractingDiagonal";
+        bool overlap = direction == WaveDirection.Bullish
+            ? !PriceMath.Greater(pivots[4].Price, pivots[1].Price)
+            : !PriceMath.Less(pivots[4].Price, pivots[1].Price);
+        if (!overlap)
+            return "Wave 4's pivot enters the price span of wave 1";
+
+        bool wave3Beyond = direction == WaveDirection.Bullish
+            ? PriceMath.Greater(pivots[3].Price, pivots[1].Price)
+            : PriceMath.Less(pivots[3].Price, pivots[1].Price);
+        if (!wave3Beyond)
+            return "Wave 3 of a diagonal is never the shortest of waves 1, 3, and 5";
+
+        return "A contracting diagonal has converging boundaries through waves 1–3 and 2–4";
+    }
+
+    private static string TriangleRule(WaveDirection direction, IReadOnlyList<Swing> pivots)
+    {
+        bool cPassesA = direction == WaveDirection.Bullish
+            ? PriceMath.Greater(pivots[3].Price, pivots[1].Price)
+            : PriceMath.Less(pivots[3].Price, pivots[1].Price);
+        bool dPassesB = direction == WaveDirection.Bullish
+            ? PriceMath.Less(pivots[4].Price, pivots[2].Price)
+            : PriceMath.Greater(pivots[4].Price, pivots[2].Price);
+        if (cPassesA || dPassesB)
+            return "Contracting triangle: C does not pass the end of A, D does not pass the end of B, and E does not pass the end of C";
+        return "Contracting triangle: boundaries through A–C and B–D converge";
+    }
+
+    private static string? ZigzagRule(WaveDirection direction, IReadOnlyList<Swing> pivots)
+    {
+        bool beyondOrigin = direction == WaveDirection.Bullish
+            ? PriceMath.Less(pivots[2].Price, pivots[0].Price)
+            : PriceMath.Greater(pivots[2].Price, pivots[0].Price);
+        if (beyondOrigin)
+            return "Wave B does not pass the start of wave A";
+        return null;
     }
 
     private static void Walk(

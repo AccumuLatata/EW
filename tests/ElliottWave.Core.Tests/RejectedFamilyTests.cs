@@ -43,5 +43,29 @@ public class RejectedFamilyTests
                 && item.Family == PatternFamily.Impulse
                 && item.OriginBar == counts.Primary.Origin.BarIndex
                 && item.EndBar == counts.Primary.End.BarIndex);
+        Assert.DoesNotContain(rows, row => row.Kind == "RejectedFamily" && (row.Text.EndsWith(": Triangle", StringComparison.Ordinal) || row.Text.EndsWith(": ContractingDiagonal", StringComparison.Ordinal)));
+
+        double[] nested =
+        [
+            100, 130, 110, 170, 140, 190,
+            170, 180, 150,
+            180, 160, 250, 200, 300,
+            270, 285, 240,
+            280, 250, 360, 310, 400,
+        ];
+        Bar[] nestedBars = nested.Select((price, index) =>
+        {
+            DateTime time = new DateTime(2026, 6, 1, 14, 0, 0, DateTimeKind.Utc).AddMinutes(index);
+            return new Bar(index, time, price, price, price, price, 1);
+        }).ToArray();
+        CountSet nestedCounts = ElliottWaveAnalyzer.Analyze(nestedBars, new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute));
+        Assert.NotNull(nestedCounts.Primary);
+        Assert.True(nestedCounts.Primary.Children.Count >= 1);
+        SharedCounts.Clear();
+        SharedCounts.Publish("NEST", "1m", nestedCounts, CountSlot.Primary);
+        SharedCounts.Select("NEST", "1m", WaveTree.Select(1));
+        IReadOnlyList<PanelRow> waveRows = PanelChecklist.Rows(SharedCounts.Read("NEST", "1m")!);
+        Assert.Contains(waveRows, row => row.Kind == "AcceptedFamily" && row.Text == "Accepted " + nestedCounts.Primary.Children[0].Family);
+        Assert.DoesNotContain(waveRows, row => row.Kind == "RejectedFamily" && row.Text.EndsWith(": " + nestedCounts.Primary.Children[0].Family, StringComparison.Ordinal));
     }
 }
