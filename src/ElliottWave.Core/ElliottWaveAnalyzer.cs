@@ -20,7 +20,9 @@ public sealed record AnalysisRequest(
     bool StrictS4 = false,
     bool StrictS5 = false,
     DateTime? DeepenOriginUtc = null,
-    DateTime? DeepenEndUtc = null)
+    DateTime? DeepenEndUtc = null,
+    CountSlot DeepenSlot = CountSlot.Primary,
+    PatternFamily? DeepenFamily = null)
 {
     public const int MinSwingStep = 1;
     public const int MaxSwingStepLimit = 11;
@@ -241,10 +243,15 @@ public static class ElliottWaveAnalyzer
         }
         if (request.DeepenOriginUtc is DateTime deepenOrigin && request.DeepenEndUtc is DateTime deepenEnd)
         {
-            if (chosen.Primary is Pattern primaryToDeepen)
+            if (request.DeepenSlot == CountSlot.Alternate)
+            {
+                if (chosen.Alternate is Pattern alternateToDeepen)
+                    chosen = chosen with { Alternate = DeepenWave(bars, kept, alternateToDeepen, deepenOrigin, deepenEnd, request, lastAtr, latestBar) };
+            }
+            else if (chosen.Primary is Pattern primaryToDeepen)
+            {
                 chosen = chosen with { Primary = DeepenWave(bars, kept, primaryToDeepen, deepenOrigin, deepenEnd, request, lastAtr, latestBar) };
-            if (chosen.Alternate is Pattern alternateToDeepen)
-                chosen = chosen with { Alternate = DeepenWave(bars, kept, alternateToDeepen, deepenOrigin, deepenEnd, request, lastAtr, latestBar) };
+            }
         }
         return new AnalysisRun(chosen, swings, major, lastAtr, scales);
     }
@@ -393,7 +400,7 @@ public static class ElliottWaveAnalyzer
         double lastAtr,
         int latestBar)
     {
-        Pattern? parent = FindSpan(count, originUtc, endUtc);
+        Pattern? parent = FindSpan(count, originUtc, endUtc, request.DeepenFamily);
         if (parent is null)
             return count;
 
@@ -487,18 +494,45 @@ public static class ElliottWaveAnalyzer
 
     private static bool SamePivots(Pattern left, Pattern right) => SamePivotBars(left, right);
 
-    private static Pattern? FindSpan(Pattern pattern, DateTime originUtc, DateTime endUtc)
+    private static Pattern? FindSpan(Pattern pattern, DateTime originUtc, DateTime endUtc, PatternFamily? family)
     {
-        if (pattern.Origin.TimeUtc == originUtc && pattern.End.TimeUtc == endUtc)
+        if (pattern.Origin.TimeUtc == originUtc
+            && pattern.End.TimeUtc == endUtc
+            && (family is null || pattern.Family == family))
             return pattern;
         foreach (Pattern child in pattern.Children)
         {
-            Pattern? found = FindSpan(child, originUtc, endUtc);
+            Pattern? found = FindSpan(child, originUtc, endUtc, family);
             if (found is not null)
                 return found;
         }
 
-        return null;
+        return family is PatternFamily wanted
+            ? FindExtended(pattern, originUtc, endUtc, wanted)
+            : null;
+    }
+
+    private static Pattern? FindExtended(Pattern pattern, DateTime originUtc, DateTime endUtc, PatternFamily family)
+    {
+        Pattern? best = null;
+        CollectExtended(pattern, originUtc, endUtc, family, ref best);
+        return best;
+    }
+
+    private static void CollectExtended(
+        Pattern pattern,
+        DateTime originUtc,
+        DateTime endUtc,
+        PatternFamily family,
+        ref Pattern? best)
+    {
+        if (pattern.Origin.TimeUtc == originUtc
+            && pattern.Family == family
+            && pattern.End.TimeUtc >= endUtc
+            && (best is null || pattern.End.TimeUtc < best.End.TimeUtc))
+            best = pattern;
+        foreach (Pattern child in pattern.Children)
+            CollectExtended(child, originUtc, endUtc, family, ref best);
     }
 
     private static int SubtreeDepth(Pattern pattern)
@@ -731,6 +765,7 @@ public static class ElliottWaveAnalyzer
             ForcedPivotUtc = null,
             DeepenOriginUtc = null,
             DeepenEndUtc = null,
+            DeepenFamily = null,
         };
         return Run(closed, higher, allowShallowFallback: false).Counts.Primary;
     }

@@ -350,7 +350,7 @@ Each swing scale keeps at most 64 swings of that scale. `Search_keeps_the_last_6
 
 Max swing step is clamped to the inclusive range 1..11 inside the analyzer from PR-02. The scanner still walks odd index steps, as PR-01 does.
 
-`Deepen selected wave` defaults Off. When it is on, the analyzer rescoring-searches one selected parent one degree deeper and stores the deeper children on that count. It does not deepen the whole chart on every bar close. The action is an analysis request change, so it may call `Analyze`. Display toggles still do not. Deepening one wave leaves an unrelated count’s pivots unchanged. `Deepen_selected_wave_keeps_unrelated_pivots` covers that lock.
+`Deepen selected wave` defaults Off. When it is on, the analyzer rescoring-searches one selected parent one degree deeper and stores the deeper children on that count. The selected parent is identified by count slot, family, origin, and end. It does not deepen the whole chart on every bar close. The action is an analysis request change, so it may call `Analyze`. Display toggles still do not. Deepening one wave leaves an unrelated count unchanged. `Deepen_selected_wave_keeps_unrelated_pivots` covers that lock.
 
 ## Product constants
 

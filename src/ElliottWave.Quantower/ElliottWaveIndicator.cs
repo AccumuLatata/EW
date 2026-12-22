@@ -176,6 +176,16 @@ public sealed class ElliottWaveIndicator : Indicator
     [InputParameter("Deepened wave end UTC", 158)]
     public string DeepenEndUtc { get; set; } = "";
 
+    [InputParameter("Deepened count", 159, variants: new object[]
+    {
+        "Primary", CountSlot.Primary,
+        "Alternate", CountSlot.Alternate,
+    })]
+    public CountSlot DeepenSlot { get; set; } = CountSlot.Primary;
+
+    [InputParameter("Deepened wave family", 160)]
+    public string DeepenFamily { get; set; } = "";
+
     [InputParameter("Bias", 140, variants: new object[]
     {
         "Off", BiasMode.Off,
@@ -392,7 +402,9 @@ public sealed class ElliottWaveIndicator : Indicator
             StrictS4,
             StrictS5,
             DeepenSelectedWave ? DeepenOriginUtc : "",
-            DeepenSelectedWave ? DeepenEndUtc : "");
+            DeepenSelectedWave ? DeepenEndUtc : "",
+            DeepenSelectedWave ? DeepenSlot.ToString() : "",
+            DeepenSelectedWave ? DeepenFamily : "");
         EvidenceSelection? emphasis = SharedCounts.Read(SymbolName(), PeriodName())?.Selection;
         string display = $"{Shown}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}|{LabelPlate.ToArgb()}|{LabelText.ToArgb()}";
         bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis);
@@ -824,7 +836,9 @@ public sealed class ElliottWaveIndicator : Indicator
                 StrictS4,
                 StrictS5,
                 DeepenSelectedWave ? ParseTime(DeepenOriginUtc) : null,
-                DeepenSelectedWave ? ParseTime(DeepenEndUtc) : null),
+                DeepenSelectedWave ? ParseTime(DeepenEndUtc) : null,
+                DeepenSlot,
+                DeepenSelectedWave ? ParseFamily(DeepenFamily) : null),
             SymbolName(),
             PeriodName());
         if (!string.IsNullOrEmpty(sessionNotice))
@@ -1053,6 +1067,8 @@ public sealed class ElliottWaveIndicator : Indicator
         {
             DeepenOriginUtc = "";
             DeepenEndUtc = "";
+            DeepenFamily = "";
+            DeepenSlot = CountSlot.Primary;
             return;
         }
 
@@ -1061,6 +1077,8 @@ public sealed class ElliottWaveIndicator : Indicator
         if (cache.Counts.Choose(Shown) is not Pattern shown)
             return;
 
+        DeepenSlot = Shown;
+        DeepenFamily = shown.Family.ToString();
         DeepenOriginUtc = shown.Origin.TimeUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
         DeepenEndUtc = shown.End.TimeUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
     }
@@ -1222,6 +1240,8 @@ public sealed class ElliottWaveIndicator : Indicator
             if (wave is not null)
             {
                 DeepenSelectedWave = true;
+                DeepenSlot = Shown;
+                DeepenFamily = wave.Family.ToString();
                 DeepenOriginUtc = wave.Origin.TimeUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
                 DeepenEndUtc = wave.End.TimeUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
             }
@@ -1294,6 +1314,9 @@ public sealed class ElliottWaveIndicator : Indicator
         DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime time)
             ? DateTime.SpecifyKind(time, DateTimeKind.Utc)
             : null;
+
+    private static PatternFamily? ParseFamily(string text) =>
+        Enum.TryParse(text, ignoreCase: false, out PatternFamily family) ? family : null;
 
     private static List<DateTime> ParseTimes(string text)
     {
