@@ -66,6 +66,32 @@ public class ClusterTests
             tickSize: tick);
         Assert.DoesNotContain(hidden.Lines, line => line.Kind == StrokeKind.Target);
         Assert.Equal(TargetMode.Off, new SceneOptions(false, false, false).TargetDisplay);
+
+        Pattern chainA = Count(bars, 180, WaveDirection.Bullish, 0);
+        Pattern chainB = Count(bars, 180.9, WaveDirection.Bullish, 1);
+        Pattern chainC = Count(bars, 181.8, WaveDirection.Bullish, 2);
+        IReadOnlyList<VisitCluster> chained = ConsensusClusters.Build(Lattice(chainA, chainB, chainC), atr, tick, bars);
+        Assert.DoesNotContain(chained, cluster => cluster.PriceHigh - cluster.PriceLow > tolerance);
+
+        Pattern untimedA = Count(bars, 180, WaveDirection.Bullish, 0) with { Fibs = [new FibEvidence("Wave 5 versus wave 1", bars[6].TimeUtc, bars[8].TimeUtc, 145, 180, 1, 1, 0)] };
+        Pattern untimedB = Count(bars, 180.05, WaveDirection.Bullish, 1) with { Fibs = [new FibEvidence("Wave 5 versus wave 1", bars[6].TimeUtc, bars[8].TimeUtc, 145, 180.05, 1, 1, 0)] };
+        Assert.False(VisitWindow.TryProject(untimedA, bars, out _, out _, out _));
+        Assert.Single(ConsensusClusters.Build(Lattice(untimedA, untimedB), atr, tick, bars));
+
+        Bar[] clean = new double[] { 100, 120, 110, 160, 145, 175 }.Select((price, index) =>
+        {
+            DateTime time = new DateTime(2026, 6, 1, 14, 0, 0, DateTimeKind.Utc).AddMinutes(index);
+            return new Bar(index, time, price, price, price, price, 1);
+        }).ToArray();
+        CountSet cleanCounts = ElliottWaveAnalyzer.Analyze(clean, new AnalysisRequest(3, 0.05, 400, 5, 1, Degree.Minute));
+        ChartScene cleanClusters = SceneBuilder.Build(
+            cleanCounts.Primary,
+            new SceneOptions(false, false, false, Targets: TargetMode.Clusters),
+            counts: cleanCounts,
+            bars: clean,
+            latestAtr: 1);
+        string[] labels = cleanClusters.Lines.Where(line => line.Cluster).Select(line => line.Label).ToArray();
+        Assert.Equal(labels.Length, labels.Distinct(StringComparer.Ordinal).Count());
     }
 
     [Fact]

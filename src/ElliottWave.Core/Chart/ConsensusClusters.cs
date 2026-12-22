@@ -106,7 +106,7 @@ public static class ConsensusClusters
         var clusters = new List<List<MemberTarget>>();
         foreach (MemberTarget member in ordered)
         {
-            Join(clusters, member, other => Math.Abs(other.Representative - member.Representative) <= tolerance);
+            JoinAll(clusters, member, other => Math.Abs(other.Representative - member.Representative) <= tolerance);
         }
 
         return clusters.Select(cluster => cluster.ToArray()).ToList();
@@ -126,10 +126,20 @@ public static class ConsensusClusters
             }
         }
 
-        foreach (MemberTarget member in members.Where(item => !item.Timed))
-            clusters.Add([member]);
+        MemberTarget[] untimed = members.Where(item => !item.Timed).ToArray();
+        if (untimed.Length > 0)
+            clusters.Add(untimed.ToList());
 
         return clusters.Select(cluster => cluster.ToArray()).ToList();
+    }
+
+    private static void JoinAll(List<List<MemberTarget>> clusters, MemberTarget member, Func<MemberTarget, bool> merges)
+    {
+        List<MemberTarget>? home = clusters.FirstOrDefault(cluster => cluster.All(merges));
+        if (home is null)
+            clusters.Add([member]);
+        else
+            home.Add(member);
     }
 
     private static void Join(List<List<MemberTarget>> clusters, MemberTarget member, Func<MemberTarget, bool> merges)

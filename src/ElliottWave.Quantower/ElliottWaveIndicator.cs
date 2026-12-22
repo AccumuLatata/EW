@@ -1156,7 +1156,7 @@ public sealed class ElliottWaveIndicator : Indicator
         {
             if (line.Kind == StrokeKind.Target)
             {
-                if (ShowTargets is TargetMode.Off)
+                if (ShowTargets is TargetMode.Off or TargetMode.Clusters)
                     DrawTarget(graphics, window, line);
                 continue;
             }
