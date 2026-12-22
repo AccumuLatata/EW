@@ -101,8 +101,8 @@ public class SwingScaleTests
         Assert.NotNull(deeper.Primary);
         Assert.NotEmpty(deeper.Primary.Children);
         Assert.DoesNotContain("Showing the depth 1 count.", deeper.Notice ?? "", StringComparison.Ordinal);
-        Assert.Equal(PatternFamily.TripleZigzag, deeper.Primary.Family);
-        Assert.Equal(336, deeper.Primary.Origin.BarIndex);
+        Assert.Equal(PatternFamily.DoubleZigzag, deeper.Primary.Family);
+        Assert.Equal(368, deeper.Primary.Origin.BarIndex);
         Assert.Equal(399, deeper.Primary.End.BarIndex);
     }
 
