@@ -36,7 +36,8 @@ public class ChannelDegreeTests
         ChartScene omitted = SceneBuilder.Build(
             counts.Primary,
             new SceneOptions(false, true, false, ShowInvalidation: true, ShowTargets: false, VisibleDegrees: Visible(), ShowContext: true),
-            context: counts.Context);
+            context: counts.Context,
+            counts: counts);
         Assert.Equal(34, omitted.Lines.Count(line => line.Kind == StrokeKind.Channel));
     }
 

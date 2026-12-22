@@ -29,7 +29,8 @@ public class SceneFieldTests
         ChartScene scene = SceneBuilder.Build(
             counts.Primary,
             new SceneOptions(false, false, false, ShowInvalidation: true, ShowContext: true),
-            context: counts.Context);
+            context: counts.Context,
+            counts: counts);
 
         int current = hidden.Lines.Count(line => line.Kind == StrokeKind.Impulse);
         int drawn = scene.Lines.Count(line => line.Kind == StrokeKind.Impulse);

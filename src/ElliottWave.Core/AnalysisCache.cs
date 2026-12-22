@@ -39,7 +39,8 @@ public sealed class AnalysisCache
             ? emptyReason ?? "No diverse alternate in this window."
             : null;
         Pattern? context = slot == CountSlot.Primary ? Counts.Context : null;
-        return SceneBuilder.Build(count, options, empty, Counts.Notice, emphasis, context, LastAtr, Counts, slot, Bars);
+        CountSet? sceneCounts = slot == CountSlot.Primary ? Counts : Counts with { Context = null, ContextChain = null };
+        return SceneBuilder.Build(count, options, empty, Counts.Notice, emphasis, context, LastAtr, sceneCounts, slot, Bars);
     }
 
     public void OnTick(double price, string symbol, string period)

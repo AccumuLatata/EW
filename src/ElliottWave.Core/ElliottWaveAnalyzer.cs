@@ -126,7 +126,16 @@ public static class ElliottWaveAnalyzer
             ? bars[0].Index
             : bars[bars.Count - request.WindowBars].Index;
 
-        List<Pattern> found = BuildAtDepth(bars, kept, scanned, request, anchor, lastAtr, latestBar, windowStart, request.ClampedDepth, majorBars, major, scales, pinnedSwing);
+        List<Pattern> accepted = BuildAtDepth(bars, kept, scanned, request, anchor, lastAtr, latestBar, windowStart, request.ClampedDepth, majorBars, major, scales, pinnedSwing);
+        List<Pattern> contextPool = [.. accepted];
+        foreach (Pattern pattern in scanned)
+        {
+            if (pattern.End.BarIndex >= windowStart)
+                contextPool.Add(pattern);
+        }
+
+        contextPool = StrictProfile.Apply(contextPool, request);
+        List<Pattern> found = KeepMajorEndpoints([.. accepted], anchor, majorBars, kept, scales);
         string? depthNotice = null;
         if (allowShallowFallback && request.ClampedDepth > 1 && found.Count == 0)
         {
@@ -134,6 +143,7 @@ public static class ElliottWaveAnalyzer
             if (shallow.Count > 0)
             {
                 found = shallow;
+                contextPool = shallow;
                 depthNotice = "Nested waves were not found. Showing the depth 1 count.";
             }
         }
@@ -142,8 +152,7 @@ public static class ElliottWaveAnalyzer
             found.Clear();
 
         // Pinning keeps counts that start at the pin. A context wave ends at that origin and starts earlier,
-        // so context is chosen from the accepted set before this filter.
-        List<Pattern> contextPool = found;
+        // so context is chosen from the pool built before this filter.
         if (pinnedSwing is Swing pin)
         {
             List<Pattern> atPin = found.Where(pattern => pattern.Origin.TimeUtc == pin.TimeUtc).ToList();
@@ -211,13 +220,23 @@ public static class ElliottWaveAnalyzer
         if (notice is not null)
             chosen = chosen with { Notice = notice };
         if (chosen.Primary is Pattern selected)
-            chosen = chosen with { Context = ContextFor(contextPool, selected) };
+        {
+            IReadOnlyList<Pattern> chain = ContextChain(contextPool, selected, request.TickSize, latestBar);
+            chosen = chosen with
+            {
+                ContextChain = chain,
+                Context = chain.Count == 0 ? null : chain[^1],
+            };
+        }
         if (chosen.Primary is Pattern measuredPrimary)
             chosen = chosen with { Primary = DegreeMeasure.Assign(measuredPrimary) };
         if (chosen.Alternate is Pattern measuredAlternate)
             chosen = chosen with { Alternate = DegreeMeasure.Assign(measuredAlternate) };
-        if (chosen.Context is Pattern measuredContext)
-            chosen = chosen with { Context = DegreeMeasure.Assign(measuredContext) };
+        if (chosen.ContextChain is IReadOnlyList<Pattern> measuredChain && measuredChain.Count > 0)
+        {
+            Pattern[] assigned = measuredChain.Select(DegreeMeasure.Assign).ToArray();
+            chosen = chosen with { ContextChain = assigned, Context = assigned[^1] };
+        }
         return new AnalysisRun(chosen, swings, major, lastAtr, scales);
     }
 
@@ -285,27 +304,36 @@ public static class ElliottWaveAnalyzer
         for (int i = 0; i < found.Count; i++)
             found[i] = LiveRules.Apply(found[i], request.TickSize, latestBar);
         found.RemoveAll(pattern => pattern.End.BarIndex < windowStart);
-        if (majorBars is not null)
+        return StrictProfile.Apply(found, request);
+    }
+
+    private static List<Pattern> KeepMajorEndpoints(
+        List<Pattern> found,
+        string anchor,
+        HashSet<int>? majorBars,
+        IReadOnlyList<Swing> kept,
+        IReadOnlyList<IReadOnlyList<Swing>> scales)
+    {
+        if (majorBars is null)
+            return found;
+
+        HashSet<int> endpointBars = [.. majorBars];
+        if (kept.Count > 0)
         {
-            HashSet<int> endpointBars = [.. majorBars];
-            if (kept.Count > 0)
+            int oldestMinor = kept[0].BarIndex;
+            for (int scale = 2; scale < scales.Count; scale++)
             {
-                int oldestMinor = kept[0].BarIndex;
-                for (int scale = 2; scale < scales.Count; scale++)
+                foreach (Swing swing in scales[scale])
                 {
-                    foreach (Swing swing in scales[scale])
-                    {
-                        if (swing.BarIndex < oldestMinor)
-                            endpointBars.Add(swing.BarIndex);
-                    }
+                    if (swing.BarIndex < oldestMinor)
+                        endpointBars.Add(swing.BarIndex);
                 }
             }
-
-            found.RemoveAll(pattern =>
-                pattern.Degree == anchor && !NestedSearch.TopEndpointsAreMajor(pattern, endpointBars));
         }
 
-        return StrictProfile.Apply(found, request);
+        found.RemoveAll(pattern =>
+            pattern.Degree == anchor && !NestedSearch.TopEndpointsAreMajor(pattern, endpointBars));
+        return found;
     }
 
     private static List<Pattern> MajorNested(
@@ -346,20 +374,80 @@ public static class ElliottWaveAnalyzer
         return pattern with { Children = children };
     }
 
-    private static Pattern? ContextFor(IReadOnlyList<Pattern> found, Pattern primary)
+    private static IReadOnlyList<Pattern> ContextChain(IReadOnlyList<Pattern> found, Pattern primary, double tick, int latestBar)
     {
+        var byEnd = new Dictionary<int, List<Pattern>>();
+        foreach (Pattern pattern in found)
+        {
+            if (!byEnd.TryGetValue(pattern.End.BarIndex, out List<Pattern>? bucket))
+            {
+                bucket = [];
+                byEnd[pattern.End.BarIndex] = bucket;
+            }
+
+            bucket.Add(pattern);
+        }
+
         string measured = DegreeMeasure.Of(primary);
         string? higher = HigherDegree(measured);
-        return found
-            .Where(pattern => pattern.Phase == PatternPhase.Complete)
-            .Where(pattern => pattern.End.BarIndex == primary.Origin.BarIndex)
-            .Where(pattern => DegreeMeasure.Of(pattern) == measured || DegreeMeasure.Of(pattern) == higher)
-            .Where(pattern => !pattern.Rules.Any(rule => rule.Required && !rule.Passed))
-            .Where(pattern => PatternRank.StructurallyDifferent(pattern, primary))
-            .OrderByDescending(pattern => pattern.NormalizedScore)
-            .ThenBy(pattern => pattern.Origin.BarIndex)
-            .ThenBy(pattern => PatternRank.FamilyOrder(pattern.Family))
-            .FirstOrDefault();
+        var degrees = new Dictionary<Pattern, string>();
+        var chain = new List<Pattern>();
+        Pattern next = primary;
+        for (int step = 0; step < found.Count; step++)
+        {
+            Pattern? prior = ContextBefore(byEnd, next, measured, higher, degrees, tick, latestBar);
+            if (prior is null || prior.Origin.BarIndex >= next.Origin.BarIndex)
+                break;
+            if (chain.Any(pattern => pattern.Origin.BarIndex == prior.Origin.BarIndex && pattern.End.BarIndex == prior.End.BarIndex && pattern.Family == prior.Family))
+                break;
+            chain.Add(prior);
+            next = prior;
+        }
+
+        chain.Reverse();
+        return chain;
+    }
+
+    private static Pattern? ContextBefore(
+        Dictionary<int, List<Pattern>> byEnd,
+        Pattern next,
+        string measured,
+        string? higher,
+        Dictionary<Pattern, string> degrees,
+        double tick,
+        int latestBar)
+    {
+        if (!byEnd.TryGetValue(next.Origin.BarIndex, out List<Pattern>? bucket))
+            return null;
+
+        Pattern? best = null;
+        foreach (Pattern candidate in bucket)
+        {
+            Pattern pattern = candidate.Phase == PatternPhase.Complete
+                ? candidate
+                : LiveRules.Apply(candidate, tick, latestBar);
+            if (pattern.Phase != PatternPhase.Complete)
+                continue;
+            if (!degrees.TryGetValue(pattern, out string? degree))
+            {
+                degree = DegreeMeasure.Of(pattern);
+                degrees[pattern] = degree;
+            }
+
+            if (degree != measured && degree != higher)
+                continue;
+            if (pattern.Rules.Any(rule => rule.Required && !rule.Passed))
+                continue;
+            if (!PatternRank.StructurallyDifferent(pattern, next))
+                continue;
+            if (best is null
+                || pattern.NormalizedScore > best.NormalizedScore
+                || (pattern.NormalizedScore == best.NormalizedScore && pattern.Origin.BarIndex < best.Origin.BarIndex)
+                || (pattern.NormalizedScore == best.NormalizedScore && pattern.Origin.BarIndex == best.Origin.BarIndex && PatternRank.FamilyOrder(pattern.Family) < PatternRank.FamilyOrder(best.Family)))
+                best = pattern;
+        }
+
+        return best;
     }
 
     private static string? HigherDegree(string degree)
