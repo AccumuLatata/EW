@@ -26,7 +26,9 @@ public sealed record AnalysisRequest(
     bool LogScale = false,
     bool AnalystMode = false,
     PatternFamily AnalystFamily = PatternFamily.Impulse,
-    IReadOnlyList<ManualPivot>? AnalystPivots = null)
+    IReadOnlyList<ManualPivot>? AnalystPivots = null,
+    DateTime? SpanStartUtc = null,
+    DateTime? SpanEndUtc = null)
 {
     public const int MinSwingStep = 1;
     public const int MaxSwingStepLimit = 11;
@@ -87,11 +89,22 @@ public static class ElliottWaveAnalyzer
     private static AnalysisRun RunMeasured(IReadOnlyList<Bar> bars, AnalysisRequest request, bool allowShallowFallback)
     {
         // ATR and the zigzag see every bar. The window only drops hypotheses that ended before it.
+        bool spanSelected = request.SpanStartUtc is not null || request.SpanEndUtc is not null;
+        IReadOnlyList<Bar> fullBars = bars;
+        int spanEnd = SpanEndIndex(fullBars, request.SpanEndUtc);
+        if (spanSelected)
+            bars = fullBars.Take(spanEnd + 1).ToArray();
         IReadOnlyList<Swing> detected = ZigZag.Detect(
             bars,
-            Atr.Reversal(bars, request.AtrLength, request.AtrMultiple),
+            Atr.Reversal(fullBars, request.AtrLength, request.AtrMultiple),
             lastBarConfirms: !request.LastBarForming);
         IReadOnlyList<Swing> swings = ForcedPivots.Apply(bars, detected, request.ForcedPivotUtc, out string? forcedNotice);
+        int windowStart = bars.Count <= request.WindowBars
+            ? bars[0].Index
+            : bars[bars.Count - request.WindowBars].Index;
+        int spanStart = SpanStartIndex(fullBars, request.SpanStartUtc, windowStart);
+        if (spanSelected)
+            swings = swings.Where(swing => swing.BarIndex >= spanStart && swing.BarIndex <= bars[^1].Index).ToArray();
         Swing? pinnedSwing = ResolvePin(bars, swings, request.PinnedOriginUtc, out string? pinNotice);
         IReadOnlyList<Swing> kept = RetainRecent(swings);
         bool capped = swings.Count > ImpulseScanner.DefaultMaxSwings;
@@ -107,8 +120,10 @@ public static class ElliottWaveAnalyzer
                 multiple *= ScaleMultiple;
                 IReadOnlyList<Swing> detectedScale = ZigZag.Detect(
                     bars,
-                    Atr.Reversal(bars, request.AtrLength, multiple),
+                    Atr.Reversal(fullBars, request.AtrLength, multiple),
                     lastBarConfirms: !request.LastBarForming);
+                if (spanSelected)
+                    detectedScale = detectedScale.Where(swing => swing.BarIndex >= spanStart && swing.BarIndex <= bars[^1].Index).ToArray();
                 if (detectedScale.Count < MinSwingsForScale)
                     break;
                 bool truncated = detectedScale.Count > ImpulseScanner.DefaultMaxSwings;
@@ -133,12 +148,11 @@ public static class ElliottWaveAnalyzer
         scanned.AddRange(TriangleScanner.Find(kept, request.ClampedSwingStep, scanned));
         scanned.AddRange(DiagonalScanner.Find(kept, request.ClampedSwingStep));
         string anchor = Degree.Normalize(request.AnchorDegree);
-        double[] atr = Atr.Wilder(bars, Math.Max(1, request.AtrLength));
-        double lastAtr = atr.Length == 0 ? 0 : atr[^1];
+        double[] atr = Atr.Wilder(fullBars, Math.Max(1, request.AtrLength));
+        double lastAtr = atr.Length == 0 ? 0 : atr[Math.Min(spanEnd, atr.Length - 1)];
         int latestBar = bars[^1].Index;
-        int windowStart = bars.Count <= request.WindowBars
-            ? bars[0].Index
-            : bars[bars.Count - request.WindowBars].Index;
+        if (spanSelected)
+            windowStart = spanStart;
 
         List<Pattern> accepted = BuildAtDepth(bars, kept, scanned, request, anchor, lastAtr, latestBar, windowStart, request.ClampedDepth, majorBars, major, scales, pinnedSwing);
         List<Pattern> contextPool = [.. accepted];
@@ -231,6 +245,13 @@ public static class ElliottWaveAnalyzer
             notice = Join(notice, BiasSentence(request.Bias, higher));
         if (!string.IsNullOrEmpty(forcedNotice))
             notice = Join(notice, forcedNotice);
+        if (spanSelected)
+        {
+            Bar spanStartBar = fullBars.First(bar => bar.Index == spanStart);
+            string spanNotice = "Span " + spanStartBar.TimeUtc.ToString("o", System.Globalization.CultureInfo.InvariantCulture)
+                + " to " + bars[^1].TimeUtc.ToString("o", System.Globalization.CultureInfo.InvariantCulture) + ".";
+            notice = Join(notice, spanNotice);
+        }
         if (notice is not null)
             chosen = chosen with { Notice = notice };
         if (chosen.Primary is Pattern selected)
@@ -395,6 +416,8 @@ public static class ElliottWaveAnalyzer
         for (int i = 0; i < found.Count; i++)
             found[i] = LiveRules.Apply(found[i], request.TickSize, latestBar);
         found.RemoveAll(pattern => pattern.End.BarIndex < windowStart);
+        if (request.SpanStartUtc is not null || request.SpanEndUtc is not null)
+            found.RemoveAll(pattern => pattern.End.BarIndex > latestBar || pattern.Origin.BarIndex < windowStart);
         return StrictProfile.Apply(found, request);
     }
 
@@ -864,6 +887,32 @@ public static class ElliottWaveAnalyzer
     {
         string family = higher is null ? "missing" : higher.Family.ToString();
         return $"Bias {bias}, higher timeframe {family}, implied trend {Trend.Of(higher)}.";
+    }
+
+    private static int SpanEndIndex(IReadOnlyList<Bar> bars, DateTime? endUtc)
+    {
+        if (endUtc is not DateTime time)
+            return bars.Count - 1;
+        for (int i = 0; i < bars.Count; i++)
+        {
+            if (bars[i].TimeUtc == time)
+                return i;
+        }
+
+        return bars.Count - 1;
+    }
+
+    private static int SpanStartIndex(IReadOnlyList<Bar> bars, DateTime? startUtc, int fallback)
+    {
+        if (startUtc is not DateTime time)
+            return fallback;
+        for (int i = 0; i < bars.Count; i++)
+        {
+            if (bars[i].TimeUtc == time)
+                return bars[i].Index;
+        }
+
+        return fallback;
     }
 
     private static string Join(string? left, string right) =>
