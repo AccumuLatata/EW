@@ -103,6 +103,8 @@ public static class PanelChecklist
         foreach (string sentence in CountNarrative.Sentences(shared.Counts, shared.Slot, shared.PriceFormat))
             rows.Add(new PanelRow("Narrative", sentence, null));
         rows.Add(new PanelRow("Series", shared.Symbol + " " + shared.Period, null));
+        foreach (DegreeSummaryRow summary in DegreeSummary.Rows(shared.Counts, shared.LastPrice, shared.LastAtr))
+            rows.Add(new PanelRow("SummaryDegree", DegreeSummary.Format(summary, shared.PriceFormat), null));
         Pattern? count = shared.Counts.Choose(shared.Slot);
         if (count is not null)
         {

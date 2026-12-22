@@ -139,15 +139,17 @@ public class NarrativeTests
         IReadOnlyList<string> sentences = CountNarrative.Sentences(counts, CountSlot.Primary);
 
         Assert.Equal("Series", rows[4].Kind);
-        Assert.Equal("Phase", rows[5].Kind);
-        Assert.Contains(counts.Primary.Family.ToString(), rows[5].Text, StringComparison.Ordinal);
-        Assert.Contains(counts.Primary.Degree, rows[5].Text, StringComparison.Ordinal);
-        Assert.Contains(counts.Primary.Phase.ToString(), rows[5].Text, StringComparison.Ordinal);
-        Assert.Equal("LearnerInvalidation", rows[6].Kind);
-        Assert.Contains("262.5", rows[6].Text, StringComparison.Ordinal);
-        Assert.Equal("NextWave", rows[7].Kind);
-        Assert.Equal(sentences[3], rows[7].Text);
-        Assert.Equal("Summary", rows[8].Kind);
+        int phase = rows.ToList().FindIndex(row => row.Kind == "Phase");
+        Assert.True(phase > 4);
+        Assert.All(rows.Skip(5).Take(phase - 5), row => Assert.Equal("SummaryDegree", row.Kind));
+        Assert.Contains(counts.Primary.Family.ToString(), rows[phase].Text, StringComparison.Ordinal);
+        Assert.Contains(counts.Primary.Degree, rows[phase].Text, StringComparison.Ordinal);
+        Assert.Contains(counts.Primary.Phase.ToString(), rows[phase].Text, StringComparison.Ordinal);
+        Assert.Equal("LearnerInvalidation", rows[phase + 1].Kind);
+        Assert.Contains("262.5", rows[phase + 1].Text, StringComparison.Ordinal);
+        Assert.Equal("NextWave", rows[phase + 2].Kind);
+        Assert.Equal(sentences[3], rows[phase + 2].Text);
+        Assert.Equal("Summary", rows[phase + 3].Kind);
     }
 
     [Fact]
