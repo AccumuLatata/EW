@@ -37,7 +37,7 @@ The invariants in `docs/implementation-plan.md` and `docs/quality-plan.md` still
 10. Confirmed swings keep their bar time and price. ATR and the zigzag are not reseeded on a sliding window.
 11. E-01 lands first and changes no counting or drawing behavior. Later pull requests may change an E-01 lock only when their section says so.
 12. A search-limit, ranking-constant, or time-budget change starts in `docs/rules.md`. The pull request body prints the old value, the new value, and the fixture that required the change.
-13. Scene locks that count NestedImpulse lines and labels may change only in the pull request that changes the NestedImpulse primary, and only to the new recorded scene. A later drawing pull request that does not change that primary leaves the new scene counts alone.
+13. Scene locks that count NestedImpulse lines and labels may change only in the pull request that changes the NestedImpulse primary, and only to the new recorded scene. E-10 may add context lines and labels to those counts. E-09 may change degree glyphs and stacks if the measured degree differs. A later drawing pull request that does not change that primary, that degree, or that context leaves the new scene counts alone.
 14. Target zones use stored fibs, stored duration ratios, stored triangle thrust, and lattice members already chosen. They do not invent a price or a bar that the catalog did not store.
 15. `Show targets` stays Off by default through this plan. Turning visit zones on is a trader choice until E-22 records a live-chart reading.
 
@@ -53,7 +53,7 @@ These are product constants. They are not guideline weights. E-01 writes the nam
 | `MinSwingsForScale` | E-08 | 6 | A coarser scale is searched only while it still has this many swings |
 | `LatticeCap` | E-13 | 12 | Maximum lattice members stored after ranking |
 | `TimeClusterBars` | E-15 | 2 | Minimum time-cluster tolerance, in closed bars of the analyzed series |
-| `VisitWindowPad` | E-07 | 1 | Extra closed bars added to each side of a developing time window |
+| `VisitWindowPad` | E-07 | 1 | Extra closed bars added to the end of a developing time window. The window start stays the last confirmed pivot |
 
 `CoverageScoreFloor` stays 40. This plan does not raise or lower it.
 
@@ -67,7 +67,7 @@ These series are point bars: each price is one bar, open high low and close equa
 
 `100, 130, 110, 170, 140, 190, 170, 180, 150, 180, 160, 250, 200, 300, 270, 285, 240, 280, 250, 360, 310, 400`
 
-On `main` at `15710ce`, depth 3, anchor Minute: the primary is a Minuette double zigzag from bar 0 to bar 21, score 65.87, pivots 0, 3, 4, 5, 8, 13, 16, 21. A nested Minuette impulse from bar 0 to bar 21 exists, score 47.02, with five children. The alternate is a Minuette zigzag. The Intraday scene draws 13 impulse lines, 4 channel lines, 9 labels, and no invalidation line. The requested Minute degree is not assembled. The intended reading after E-04 is the nested impulse. E-01 locks the current reading. E-04 changes that lock.
+On `main` at `15710ce`, depth 3, anchor Minute: the primary is a Minuette double zigzag from bar 0 to bar 21, score 65.87, pivots 0, 3, 4, 5, 8, 13, 16, 21. A nested Minuette impulse from bar 0 to bar 21 exists, score 49.83 after guidelines, with five children and pivots 0, 5, 8, 13, 16, 21. This plan uses that measured score. The alternate is a Minuette zigzag. The Intraday scene draws 13 impulse lines, 4 channel lines, 9 labels, and no invalidation line. The requested Minute degree is not assembled. The intended reading after E-04 is the nested impulse. E-01 locks the current reading. E-04 changes that lock.
 
 **CleanImpulse** is `100, 120, 110, 160, 145, 175`. Depth 1 primary is an impulse.
 
@@ -77,7 +77,9 @@ On `main` at `15710ce`, depth 3, anchor Minute: the primary is a Minuette double
 
 **SuffixZigzag** is `90, 120, 100, 150, 125, 175`.
 
-**LongSwing** is the DAY-11 synthetic 2,000-bar window already used by `Session_sized_window_meets_the_time_budget`. E-01 records the swing count, the primary family, degree, origin, end, and elapsed milliseconds. Later search-limit pull requests reprint those values.
+**LongSwing** is the DAY-11 synthetic 2,000-bar window already used by `Session_sized_window_meets_the_time_budget`. Bar `i` has price `100 + sin(i / 3.0) * 8 + (i % 17) * 0.15`. The request is ATR length 14, ATR multiple 1.5, window 2000, max swing step 5, depth 3, anchor Minute. E-01 records the swing count, the primary family, degree, origin, end, and elapsed milliseconds. Later search-limit pull requests reprint those values.
+
+**RareSine** is the 400-bar drifting sine. Bar `i` has price `100 + sin(i / 4.0) * 6 + i * 0.05`, for `i` from 0 through 399. The request is `AnalysisRequest.Default`. E-01 records the primary family and score.
 
 **Corpus readings** are added in E-01. Each corpus file stores the bars and an analyst reading written before the engine runs: family, degree, origin bar, end bar, invalidation, and next wave. NestedImpulse stays in the corpus with the current primary recorded as the baseline and the nested impulse recorded as the intended reading. The intended reading becomes the lock only in the pull request that section names.
 
@@ -101,7 +103,7 @@ In scope:
 - Add `tests/ElliottWave.Core.Tests/ElwaveLockTests.cs`.
 - `Nested_impulse_baseline_is_locked` analyzes NestedImpulse at depth 3, anchor Minute. It asserts family DoubleZigzag, degree Minuette, origin 0, end 21, pivots `0, 3, 4, 5, 8, 13, 16, 21`, children present, alternate family Zigzag. It does not assert the score. The existing `Nested_impulse_primary_is_locked` stays.
 - `Long_swing_baseline_is_locked` runs LongSwing at depth 3 with default ATR. It records swing count, primary family, degree, origin, end, and whether the swing-cap notice is present. The pull request body prints those values. The test asserts the recorded family, origin, and end.
-- `Rare_family_baseline_is_recorded` runs the DAY-11 sine and the 400-bar drifting sine already used in the assessment probe, at the settings that probe used. It records the primary family and score. It does not fail if the family is a triangle or a diagonal. The pull request body prints family and score. Later ranking pull requests reprint them.
+- `Rare_family_baseline_is_recorded` runs LongSwing and RareSine at the settings named in the fixtures section. It records the primary family and score. It does not fail if the family is a triangle or a diagonal. The pull request body prints family and score. Later ranking pull requests reprint them.
 - Add `tests/corpus/` with NestedImpulse, CleanImpulse, DeclineThenCorrection, GapImpulse, and SuffixZigzag, each with a reading file. NestedImpulse’s reading file records both the baseline primary and the intended nested impulse. A test loads each file and asserts the baseline primary family, origin, and end.
 - Add `.github/workflows/test.yml` that runs `dotnet test ElliottWave.sln` on pull requests and on `main`. The workflow does not need Quantower DLLs. The core tests are the gate.
 - Write the product-constant names from the table above into `docs/rules.md` with value unset, status Planned. Do not use them in code.
@@ -150,7 +152,7 @@ Goal: a nested parent whose legs are well-formed ranks with those legs. The disp
 
 In scope:
 
-- Add COUNT-7 to `docs/rules.md`:
+- Add COUNT-7 to `docs/rules.md`, and amend COUNT-1 in the same change so that “highest normalized score” becomes “highest ranking score from COUNT-7”. Ties stay the COUNT-1 tie breaks.
 
   COUNT-7. Ranking score equals `(1 - ChildScoreShare) * parent normalized score + ChildScoreShare * average child normalized score`, when the pattern has children. A pattern with no children ranks on its normalized score. `ChildScoreShare` is 0.30. Ranking score is used by `PatternRank.TakeBest`, by nested beam retention, and by `PatternRank.Choose`. The panel and the chart still show the normalized score. Hard-rule validity is unchanged. A child that failed a required rule is handled by COUNT-3 as E-06 later tightens it. E-03 does not change `FailedHard`.
 
@@ -258,7 +260,7 @@ In scope:
 
   DAY-4. Targets are zones. A fib cluster is one zone. A triangle thrust is the zone in TRI-8. If neither a fib cluster nor a triangle thrust lies ahead of the count end, the chart marks the nearest guideline price level that lies ahead and whose distance from the count end is at most 4 times the latest ATR. If none exists, the scene draws no target. The status says `no target zone` when targets are shown and the scene has no target line. The price zone is the selected count’s stored prices. E-07 adds the time window in DAY-27. The chart draws the zone across that window when a window exists. When no duration ratio can be projected, the chart still draws the price zone to the right of the latest bar, as it does on `main`.
 
-  DAY-27. A visit zone is a price low, a price high, a start time, and an end time. The price bounds are the DAY-4 zone. The time window uses closed bars of the series the analyzer received, so DAY-6 still applies. For an impulse, the projected duration of the active motive leg uses the stored GDE-13 ratios 0.618, 1, and 1.618 against the duration of wave 1, or against wave 3 when wave 1’s duration is not yet a completed leg the phase can measure. For a zigzag or flat, the projected duration of C uses the stored Time of A and C ratios against A. For a triangle, the window runs from the latest confirmed pivot through the bar count of the longest completed triangle leg, padded by `VisitWindowPad`. The window start is the last confirmed pivot of the selected count. The window end is the start plus the longest projected duration, plus `VisitWindowPad` while the end pivot is developing. The label names the price bounds and the start and end bar times. The zone is a likely window. Hover on the developing end shows the same stored zone. `Show targets` stays Off. Toggling it does not call `Analyze`.
+  DAY-27. A visit zone is a price low, a price high, a start time, and an end time. The price bounds are the DAY-4 zone. The time window uses closed bars of the series the analyzer received, so DAY-6 still applies. For an impulse or a diagonal, the projected duration of the active motive leg uses the stored GDE-13 ratios 0.618, 1, and 1.618 against the duration of wave 1, or against wave 3 when wave 1’s duration is not yet a completed leg the phase can measure. For a zigzag, flat, or combination, the projected duration of the active actionary leg uses the stored Time of A and C ratios, or the stored duration of the previous actionary leg of that combination, against the ratios 0.618, 1, and 1.618 only when those ratios are already stored on the count. For a triangle, the window runs from the latest confirmed pivot through the bar count of the longest completed triangle leg. The window start is the last confirmed pivot of the selected count. The window end is the start plus the longest projected duration, plus `VisitWindowPad` while the end pivot is developing. `VisitWindowPad` is not added to the start. When the count stores no duration that DAY-27 can project, the chart draws the DAY-4 price zone to the right of the latest bar. The label names the price bounds and the start and end bar times. The zone is a likely window. Hover on the developing end shows the same stored zone. `Show targets` stays Off. Toggling it does not call `Analyze`.
 
 - Write `VisitWindowPad` 1 into the product-constants table.
 - Extend `ChartLine` with optional end time already present as `Time2`. `SceneBuilder.Zone` sets `Time1` to the window start and `Time2` to the window end. `DrawTarget` converts those times with `GetChartX` and draws a rectangle from the price low to the price high across that time span. When `Time2` equals `Time1`, paint keeps the current right-edge band.
@@ -287,7 +289,7 @@ Goal: older swings remain available on coarser scales. The minor zigzag stays. A
 
 In scope:
 
-- Amend the search-limits section and DAY-8. Replace “the live search keeps the last 64 swings” with: each swing scale keeps at most 64 swings of that scale. Scale 0 is the request ATR multiple. Each further scale multiplies the ATR multiple by `ScaleMultiple` 2.5. A further scale is built only while it has at least `MinSwingsForScale` 6 swings. Depth 1 searches scale 0 only. Depth above 1 searches scale 0 and the coarser scales that exist. A pin resolves on scale 0. When a scale is truncated to 64, the notice names that scale. `Search_keeps_the_last_64_swings` becomes a per-scale cap test. The old assertion that a 70-swing series keeps bars 6 through 69 stays for scale 0.
+- Amend SWG-1, the search-limits section, and DAY-8. SWG-1 keeps the minor zigzag and replaces the single major zigzag with the scale list: scale 0 is the request ATR multiple, and each further scale multiplies the ATR multiple by `ScaleMultiple` 2.5 while that scale still has at least `MinSwingsForScale` 6 swings. Depth 1 uses scale 0 only. Depth above 1 uses scale 0 for the bottom degree and the coarser scales that exist for higher degrees. Replace “the live search keeps the last 64 swings” with: each swing scale keeps at most 64 swings of that scale. A pin resolves on scale 0. When a scale is truncated to 64, the notice names that scale. `Search_keeps_the_last_64_swings` becomes a per-scale cap test. The old assertion that a 70-swing series keeps bars 6 through 69 stays for scale 0. `Second_scale_does_not_change_depth_one` still holds.
 - Write `ScaleMultiple` and `MinSwingsForScale` into `rules.md`.
 - LongSwing is re-run. The pull request body prints swing counts per scale, primary family, degree, origin, end, and elapsed time. A swing older than the last 64 minor swings can appear as an endpoint of a coarser-scale count. Add `Long_series_keeps_a_swing_before_the_minor_cap`.
 - Pins older than the scale-0 cap still report outside the cap, unless a coarser scale still contains that swing and the request depth is above 1. If that behavior changes, amend DAY-8 in the same pull request and add the fixture.
@@ -321,7 +323,7 @@ In scope:
 - Write the percent-travel bands into `rules.md` before coding. The bands must be monotone: a larger percent travel maps to a degree that is the same or larger. Intraday fixtures may still measure as Minuette or Minute. The pull request body prints NestedImpulse’s measured percent and degree.
 - Glyphs still come from the catalog table.
 - `Degree_is_relative_to_the_anchor` changes to the new DEG-1 assertions. The pull request body prints the old and new expectation.
-- `Anchor_miss_keeps_the_built_degree` changes to the new notice text. NestedImpulse primary family, origin, and end stay the E-04 impulse.
+- `Anchor_miss_keeps_the_built_degree` changes to the new notice text. NestedImpulse primary family, origin, and end stay the E-04 impulse. If the measured degree differs from the E-04 degree, E-09 updates the NestedImpulse scene, label-stack, and degree-carrying locks to the new recorded glyphs, and the pull request body prints the old and new degree.
 - Add `Measured_degree_follows_percent_travel` with two series of the same shape, one with small percent legs and one with percent legs ten times larger. The larger series measures at least one degree higher.
 - Visible-degree settings still hide paint only. DEG-3 stays.
 - Linear price remains the measurement scale in this pull request. E-12 adds log.
@@ -668,17 +670,20 @@ Only these existing tests may change assertions, and only in the pull request na
 | `Nested_impulse_scene_is_locked` | E-04, then E-10 for context counts only | New recorded scene |
 | `Nested_impulse_default_scene_stays_locked` | E-04, then E-10 for context counts only | New recorded counts |
 | `Nested_impulse_scene_stays_locked` | E-04, then E-10 for context counts only | New recorded counts |
-| `Nested_impulse_label_stacks_are_locked` | E-04 | New recorded stacks |
-| `Impulse_lines_carry_the_pattern_degree` | E-04 | Degrees of the new primary |
+| `Nested_impulse_label_stacks_are_locked` | E-04, then E-09 if the measured degree changes | New recorded stacks |
+| `Impulse_lines_carry_the_pattern_degree` | E-04, then E-09 if the measured degree changes | Degrees of the new primary |
 | `Child_channel_lines_carry_the_child_degree` | E-04 | Channel count and degree of the new primary |
 | `Labels_carry_the_pivot_bar` | E-04 | Labels of the new primary |
 | `Top_channel_degree_draws_the_shown_count_only` | E-04 | Channel counts of the new primary and alternate |
 | `All_visible_channel_degree_draws_child_channels` | E-04 | Channel counts of the new primary |
 | `Hover_child_wave_selects_the_child_fib` | E-04 | Child label of the new primary |
+| `Hidden_shown_degree_draws_no_top_channel` | E-04 | Only if the NestedImpulse alternate degree changes |
 | `Decline_then_correction_primary_is_locked` | E-04 | Only if the recorded primary changes. End bar stays the last bar |
 | `Textbook_zigzag_outranks_a_weak_impulse_on_the_same_end` | E-04 | Only if a covering nested motive scores at least 40 |
 | `Pr03_zigzag_still_counts` | E-04 | Same condition |
 | `Search_keeps_the_last_64_swings` | E-08 | Becomes a per-scale cap. Scale 0 still keeps the last 64 |
+| `Second_scale_does_not_change_depth_one` | E-08 | Depth 1 still ignores coarser scales. The scale-list wording may change |
+| `Session_window_does_not_change_a_rule` | E-07 | Adds that the visit window’s bar count uses the session-filtered series. Existing rule assertions stay |
 | `Pinned_origin_is_respected` | E-08 | Only if DAY-8’s cap sentence changes |
 | `Degree_is_relative_to_the_anchor` | E-09 | Measured degree assertions |
 | `Context_draws_the_completed_impulse_before_the_correction` | E-10 | May also assert further chain members |
@@ -692,6 +697,7 @@ Only these existing tests may change assertions, and only in the pull request na
 | `Failed_hard_rule_is_absent` | E-06 | Adds the nested descendant case |
 | `Panel_learner_rows_follow_the_narrative` | E-14 | Existing rows stay. New summary rows may precede them |
 | Tests that call `ImpulseScanner.Select` | E-06 | Only if the raw-score path was the reason for that primary |
+| `Primary_is_the_best_current_hypothesis` | E-03 | Only if the hand patterns have children. Patterns with no children still rank on normalized score, which equals ranking score |
 
 ## Regression gate for every pull request
 
