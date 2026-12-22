@@ -167,6 +167,9 @@ public sealed class ElliottWaveIndicator : Indicator
     })]
     public PointerMode Pointer { get; set; } = PointerMode.Off;
 
+    [InputParameter("Log scale", 155)]
+    public bool LogScale { get; set; }
+
     [InputParameter("Deepen selected wave", 156)]
     public bool DeepenSelectedWave { get; set; }
 
@@ -404,7 +407,8 @@ public sealed class ElliottWaveIndicator : Indicator
             DeepenSelectedWave ? DeepenOriginUtc : "",
             DeepenSelectedWave ? DeepenEndUtc : "",
             DeepenSelectedWave ? DeepenSlot.ToString() : "",
-            DeepenSelectedWave ? DeepenFamily : "");
+            DeepenSelectedWave ? DeepenFamily : "",
+            LogScale);
         EvidenceSelection? emphasis = SharedCounts.Read(SymbolName(), PeriodName())?.Selection;
         string display = $"{Shown}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}|{LabelPlate.ToArgb()}|{LabelText.ToArgb()}";
         bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis);
@@ -581,9 +585,9 @@ public sealed class ElliottWaveIndicator : Indicator
     {
         Pattern? count = cache.Counts.Choose(Shown);
         if (count is null)
-            return "Elliott Wave: " + EmptyStatus();
+            return "Elliott Wave: " + EmptyStatus() + (LogScale ? ", Log" : "");
         if (scene is null || (scene.Lines.Count == 0 && scene.Labels.Count == 0))
-            return "Elliott Wave: " + EmptyStatus();
+            return "Elliott Wave: " + EmptyStatus() + (LogScale ? ", Log" : "");
 
         string fibs = ShowFibs ? "fibs on" : "fibs off";
         string channels = ShowChannels ? "channels on" : "channels off";
@@ -594,7 +598,8 @@ public sealed class ElliottWaveIndicator : Indicator
             targets = drawn ? ", targets on" : ", no target zone";
         }
 
-        string status = $"Elliott Wave: {count.Degree} {count.Family}, {fibs}, {channels}{targets}";
+        string scale = LogScale ? ", Log" : "";
+        string status = $"Elliott Wave: {count.Degree} {count.Family}, {fibs}, {channels}{targets}{scale}";
         if (!string.IsNullOrEmpty(cache.Counts.Notice))
             status += "\n" + cache.Counts.Notice;
         return status;
@@ -838,7 +843,8 @@ public sealed class ElliottWaveIndicator : Indicator
                 DeepenSelectedWave ? ParseTime(DeepenOriginUtc) : null,
                 DeepenSelectedWave ? ParseTime(DeepenEndUtc) : null,
                 DeepenSlot,
-                DeepenSelectedWave ? ParseFamily(DeepenFamily) : null),
+                DeepenSelectedWave ? ParseFamily(DeepenFamily) : null,
+                LogScale: LogScale),
             SymbolName(),
             PeriodName());
         if (!string.IsNullOrEmpty(sessionNotice))

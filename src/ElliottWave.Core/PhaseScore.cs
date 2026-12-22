@@ -100,7 +100,7 @@ public static class PhaseScore
         }
         else if (pivots.Count >= 3)
         {
-            AddRetrace(fibs, ref earned, ref denom, "B of A", pivots[0], pivots[1], pivots[2], sign, Weights.CorrectiveC, 0.382, 0.500, 0.618, 0.786);
+            AddRetrace(fibs, ref earned, ref denom, "B of A", pivots[0], pivots[1], pivots[2], sign, Weights.CorrectiveC, 0.382, 0.500, 0.618, 0.786, logLength: false);
             if (pivots.Count >= 4)
                 AddExtension(fibs, ref earned, ref denom, "C of A", pivots[0], pivots[1], pivots[2], pivots[3], sign, Weights.CorrectiveC);
         }
@@ -125,18 +125,28 @@ public static class PhaseScore
         Swing retrace,
         int sign,
         double weight,
-        params double[] ideals)
+        double ideal0,
+        double ideal1,
+        double ideal2,
+        double ideal3 = double.NaN,
+        bool logLength = true)
     {
+        double[] ideals = double.IsFinite(ideal3) ? [ideal0, ideal1, ideal2, ideal3] : [ideal0, ideal1, ideal2];
         double wave = (end.Price - origin.Price) * sign;
         if (wave <= 0)
             return;
 
-        double actual = ((end.Price - retrace.Price) * sign) / wave;
+        bool log = logLength && MeasureScale.Log;
+        double actual = log
+            ? PriceMath.Retrace(origin.Price, end.Price, retrace.Price)
+            : ((end.Price - retrace.Price) * sign) / wave;
         (double ideal, double deviation) = GuidelineMath.Nearest(actual, ideals);
         double credit = GuidelineMath.Proximity(deviation);
         earned += credit * weight;
         denom += weight;
-        double level = end.Price - (sign * ideal * wave);
+        double level = log
+            ? PriceMath.RetraceLevel(origin.Price, end.Price, ideal)
+            : end.Price - (sign * ideal * wave);
         fibs.Add(new FibEvidence(name, origin.TimeUtc, retrace.TimeUtc, end.Price, level, ideal, actual, deviation));
     }
 
@@ -156,12 +166,14 @@ public static class PhaseScore
         if (wave <= 0)
             return;
 
-        double actual = ((finish.Price - start.Price) * sign) / wave;
+        double actual = MeasureScale.Log
+            ? PriceMath.Multiple(start.Price, finish.Price, origin.Price, end.Price)
+            : ((finish.Price - start.Price) * sign) / wave;
         (double ideal, double deviation) = GuidelineMath.Nearest(actual, 0.618, 1.000, 1.618, 2.618);
         double credit = GuidelineMath.Proximity(deviation);
         earned += credit * weight;
         denom += weight;
-        double level = start.Price + (sign * ideal * wave);
+        double level = PriceMath.ExtensionLevel(start.Price, origin.Price, end.Price, ideal);
         fibs.Add(new FibEvidence(name, start.TimeUtc, finish.TimeUtc, start.Price, level, ideal, actual, deviation));
     }
 }

@@ -37,18 +37,22 @@ public static class ImpulseScorer
         double denominator = Wave2Weight + Wave4Weight + Wave3Weight + Wave5Weight
             + AlternationWeight + (ChannelWeight * 3) + Weights.OneExtension + Weights.TimeRatio;
 
-        score += Wave2Weight * AddRetracement(fibs, "Wave 2 of wave 1", p0, p1, p2, inspection.Wave2Retrace, Wave2Ideals, sign);
-        score += Wave4Weight * AddRetracement(fibs, "Wave 4 of wave 3", p2, p3, p4, inspection.Wave4Retrace, Wave4Ideals, sign);
+        double wave2Retrace = MeasureScale.Log ? PriceMath.Retrace(p0.Price, p1.Price, p2.Price) : inspection.Wave2Retrace;
+        double wave4Retrace = MeasureScale.Log ? PriceMath.Retrace(p2.Price, p3.Price, p4.Price) : inspection.Wave4Retrace;
+        score += Wave2Weight * AddRetracement(fibs, "Wave 2 of wave 1", p0, p1, p2, wave2Retrace, Wave2Ideals);
+        score += Wave4Weight * AddRetracement(fibs, "Wave 4 of wave 3", p2, p3, p4, wave4Retrace, Wave4Ideals);
 
-        double wave3Multiple = inspection.Wave1 > 0 ? inspection.Wave3 / inspection.Wave1 : double.NaN;
-        score += Wave3Weight * AddExtension(fibs, "Wave 3 extension of wave 1", p2, p3, inspection.Wave1 * sign, wave3Multiple, Wave3Ideals);
+        double wave3Multiple = MeasureScale.Log
+            ? PriceMath.Multiple(p2.Price, p3.Price, p0.Price, p1.Price)
+            : inspection.Wave1 > 0 ? inspection.Wave3 / inspection.Wave1 : double.NaN;
+        score += Wave3Weight * AddExtension(fibs, "Wave 3 extension of wave 1", p0, p1, p2, p3, wave3Multiple, Wave3Ideals);
 
-        score += Wave5Weight * AddWave5(fibs, p0, p3, p4, p5, inspection.Wave1 * sign, inspection.Wave5, sign);
+        score += Wave5Weight * AddWave5(fibs, p0, p1, p3, p4, p5, inspection.Wave5, sign);
 
         double alternationGap = Math.Abs(inspection.Wave2Retrace - inspection.Wave4Retrace);
         score += AlternationWeight * Clamp01((alternationGap - 0.05) / 0.15);
 
-        double penalty = GuidelineMath.DeepWave4(inspection.Wave4Retrace);
+        double penalty = GuidelineMath.DeepWave4(wave4Retrace);
         if (inspection.Truncated)
             penalty += Weights.TruncationPenalty;
 
@@ -243,16 +247,18 @@ public static class ImpulseScorer
     private static double AddWave5(
         List<FibEvidence> fibs,
         Swing origin,
+        Swing wave1End,
         Swing wave3,
         Swing start,
         Swing end,
-        double wave1Signed,
         double wave5Length,
         double sign)
     {
-        double wave1 = Math.Abs(wave1Signed);
-        double ratio = wave1 > 0 ? wave5Length / wave1 : double.NaN;
-        double net = Math.Abs(wave3.Price - origin.Price);
+        double wave1 = PriceMath.Length(origin.Price, wave1End.Price);
+        double ratio = MeasureScale.Log
+            ? PriceMath.Multiple(start.Price, end.Price, origin.Price, wave1End.Price)
+            : wave1 > 0 ? wave5Length / wave1 : double.NaN;
+        double net = PriceMath.Length(origin.Price, wave3.Price);
         double netIdeal = wave1 > 0 ? (0.618 * net) / wave1 : double.NaN;
         (double ideal, double deviation) = Nearest(ratio, [Wave5Ideals[0], Wave5Ideals[1], Wave5Ideals[2], netIdeal]);
         foreach (double drawn in Wave5Ideals)
@@ -262,18 +268,21 @@ public static class ImpulseScorer
                 start.TimeUtc,
                 end.TimeUtc,
                 start.Price,
-                start.Price + (wave1Signed * drawn),
+                PriceMath.ExtensionLevel(start.Price, origin.Price, wave1End.Price, drawn),
                 drawn,
                 ratio,
                 Math.Abs(ratio - drawn)));
         }
 
+        double netLevel = MeasureScale.Log && start.Price > 0 && origin.Price > 0 && wave3.Price > 0
+            ? start.Price * Math.Pow(wave3.Price / origin.Price, 0.618)
+            : start.Price + (sign * 0.618 * Math.Abs(wave3.Price - origin.Price));
         fibs.Add(new FibEvidence(
             "Wave 5 net travel",
             origin.TimeUtc,
             end.TimeUtc,
             start.Price,
-            start.Price + (sign * 0.618 * net),
+            netLevel,
             0.618,
             netIdeal,
             Math.Abs(ratio - netIdeal)));
@@ -293,14 +302,12 @@ public static class ImpulseScorer
         Swing end,
         Swing reaction,
         double actual,
-        double[] ideals,
-        double sign)
+        double[] ideals)
     {
         (_, double deviation) = Nearest(actual, ideals);
-        double span = (end.Price - start.Price) * sign;
         foreach (double ratio in ideals)
         {
-            double level = end.Price - (span * ratio * sign);
+            double level = PriceMath.RetraceLevel(start.Price, end.Price, ratio);
             fibs.Add(new FibEvidence(name, end.TimeUtc, reaction.TimeUtc, end.Price, level, ratio, actual, Math.Abs(actual - ratio)));
         }
 
@@ -310,9 +317,10 @@ public static class ImpulseScorer
     private static double AddExtension(
         List<FibEvidence> fibs,
         string name,
+        Swing wave1Start,
+        Swing wave1End,
         Swing origin,
         Swing reaction,
-        double span,
         double actual,
         double[] ideals)
     {
@@ -324,7 +332,7 @@ public static class ImpulseScorer
                 origin.TimeUtc,
                 reaction.TimeUtc,
                 origin.Price,
-                origin.Price + (span * ratio),
+                PriceMath.ExtensionLevel(origin.Price, wave1Start.Price, wave1End.Price, ratio),
                 ratio,
                 actual,
                 Math.Abs(actual - ratio)));

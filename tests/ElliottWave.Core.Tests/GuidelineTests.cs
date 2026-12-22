@@ -5,6 +5,107 @@ namespace ElliottWave.Tests;
 public class GuidelineTests
 {
     [Fact]
+    public void Log_scale_equates_equal_percent_moves()
+    {
+        double earlyLinear = GuidelineMath.Length(50, 100, logScale: false);
+        double laterLinear = GuidelineMath.Length(500, 1000, logScale: false);
+        double earlyLog = GuidelineMath.Length(50, 100, logScale: true);
+        double laterLog = GuidelineMath.Length(500, 1000, logScale: true);
+
+        Assert.NotEqual(earlyLinear, laterLinear);
+        Assert.Equal(earlyLog, laterLog, 12);
+        Assert.Equal(Math.Log(2), earlyLog, 12);
+
+        double[] prices =
+        [
+            100, 130, 110, 170, 140, 190,
+            170, 180, 150,
+            180, 160, 250, 200, 300,
+            270, 285, 240,
+            280, 250, 360, 310, 400,
+        ];
+        Bar[] bars = prices.Select((price, index) => Bar.Point(index, price)).ToArray();
+        var linear = new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute);
+        CountSet nested = ElliottWaveAnalyzer.Analyze(bars, linear);
+        Assert.NotNull(nested.Primary);
+        Assert.Equal(PatternFamily.Impulse, nested.Primary.Family);
+        Assert.Equal(0, nested.Primary.Origin.BarIndex);
+        Assert.Equal(21, nested.Primary.End.BarIndex);
+
+        CountSet logged = ElliottWaveAnalyzer.Analyze(bars, linear with { LogScale = true });
+        Assert.NotNull(logged.Primary);
+        Assert.False(linear.LogScale);
+
+        FibEvidence linearWave2 = nested.Primary.Fibs.First(fib => fib.Name == "Wave 2 of wave 1" && fib.ExpectedRatio == 0.5);
+        Assert.Equal(145, linearWave2.LevelPrice, 8);
+
+        Bar[] clean = new double[] { 100, 120, 110, 160, 145, 175 }.Select((price, index) => Bar.Point(index, price)).ToArray();
+        CountSet cleanLog = ElliottWaveAnalyzer.Analyze(clean, new AnalysisRequest(3, 0.05, 400, 5, 1, Degree.Minute, LogScale: true));
+        Assert.NotNull(cleanLog.Primary);
+        FibEvidence wave2 = cleanLog.Primary.Fibs.First(fib => fib.Name == "Wave 2 of wave 1" && fib.ExpectedRatio == 0.5);
+        Assert.Equal(120 * Math.Pow(100.0 / 120.0, 0.5), wave2.LevelPrice, 8);
+        Assert.NotEqual(110, wave2.LevelPrice);
+
+        Bar[] flatBars = new double[] { 100, 140, 90, 150 }.Select((price, index) => Bar.Point(index, price)).ToArray();
+        CountSet flatLog = ElliottWaveAnalyzer.Analyze(flatBars, new AnalysisRequest(3, 0.05, 400, 5, 1, Degree.Minute, LogScale: true));
+        Pattern? flat = FindFamily(flatLog.Primary, PatternFamily.ExpandedFlat)
+            ?? FindFamily(flatLog.Alternate, PatternFamily.ExpandedFlat);
+        Assert.NotNull(flat);
+        FibEvidence b1236 = flat.Fibs.First(fib => fib.Name == "B of A" && fib.ExpectedRatio == 1.236);
+        FibEvidence b1382 = flat.Fibs.First(fib => fib.Name == "B of A" && fib.ExpectedRatio == 1.382);
+        Assert.Equal(140 * Math.Pow(100.0 / 140.0, 1.236), b1236.LevelPrice, 8);
+        Assert.Equal(140 * Math.Pow(100.0 / 140.0, 1.382), b1382.LevelPrice, 8);
+        Assert.True(b1236.LevelPrice < 100);
+        Assert.True(b1382.LevelPrice < 100);
+
+        Pattern? developingB = FindPhase(flatLog.Primary, PatternPhase.WaveB)
+            ?? FindPhase(flatLog.Alternate, PatternPhase.WaveB);
+        Assert.NotNull(developingB);
+        FibEvidence developingRetrace = developingB.Fibs.First(fib => fib.Name == "B of A");
+        Assert.Equal(1.2, developingRetrace.ActualRatio, 8);
+        Assert.Equal(129.3, developingRetrace.LevelPrice, 8);
+
+        string indicator = File.ReadAllText(Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory,
+            "..", "..", "..", "..", "..",
+            "src", "ElliottWave.Quantower", "ElliottWaveIndicator.cs")));
+        Assert.Contains("EmptyStatus() + (LogScale ? \", Log\" : \"\")", indicator, StringComparison.Ordinal);
+        Assert.Contains("string scale = LogScale ? \", Log\" : \"\";", indicator, StringComparison.Ordinal);
+    }
+
+    private static Pattern? FindFamily(Pattern? pattern, PatternFamily family)
+    {
+        if (pattern is null)
+            return null;
+        if (pattern.Family == family && pattern.Phase == PatternPhase.Complete)
+            return pattern;
+        foreach (Pattern child in pattern.Children)
+        {
+            Pattern? found = FindFamily(child, family);
+            if (found is not null)
+                return found;
+        }
+
+        return pattern.Family == family ? pattern : null;
+    }
+
+    private static Pattern? FindPhase(Pattern? pattern, PatternPhase phase)
+    {
+        if (pattern is null)
+            return null;
+        if (pattern.Phase == phase)
+            return pattern;
+        foreach (Pattern child in pattern.Children)
+        {
+            Pattern? found = FindPhase(child, phase);
+            if (found is not null)
+                return found;
+        }
+
+        return null;
+    }
+
+    [Fact]
     public void Extension_raises_the_guideline_score()
     {
         ScoredImpulse extended = Score(Pivots(

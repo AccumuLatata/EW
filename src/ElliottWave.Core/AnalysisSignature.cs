@@ -33,10 +33,11 @@ public static class AnalysisSignature
         string deepenOriginUtc = "",
         string deepenEndUtc = "",
         string deepenSlot = "",
-        string deepenFamily = "") =>
+        string deepenFamily = "",
+        bool logScale = false) =>
         string.Create(
             System.Globalization.CultureInfo.InvariantCulture,
-            $"{atrLength}|{atrMultiple}|{windowBars}|{maxSwingStep}|{anchorDegree}|{depth}|{preset}|{windowMode}|{sessionStart}|{sessionEnd}|{sessionTimeZone}|{tickSize}|{barCount}|{pinnedOriginUtc}|{forcedPivotsUtc}|{bias}|{higherMultiple}|{profile}|{strictS1}|{strictS2}|{strictS3}|{strictS4}|{strictS5}|{deepenOriginUtc}|{deepenEndUtc}|{deepenSlot}|{deepenFamily}");
+            $"{atrLength}|{atrMultiple}|{windowBars}|{maxSwingStep}|{anchorDegree}|{depth}|{preset}|{windowMode}|{sessionStart}|{sessionEnd}|{sessionTimeZone}|{tickSize}|{barCount}|{pinnedOriginUtc}|{forcedPivotsUtc}|{bias}|{higherMultiple}|{profile}|{strictS1}|{strictS2}|{strictS3}|{strictS4}|{strictS5}|{deepenOriginUtc}|{deepenEndUtc}|{deepenSlot}|{deepenFamily}|{logScale}");
 
     public static bool Changed(string previous, string next) => !string.Equals(previous, next, StringComparison.Ordinal);
 }

@@ -22,7 +22,8 @@ public sealed record AnalysisRequest(
     DateTime? DeepenOriginUtc = null,
     DateTime? DeepenEndUtc = null,
     CountSlot DeepenSlot = CountSlot.Primary,
-    PatternFamily? DeepenFamily = null)
+    PatternFamily? DeepenFamily = null,
+    bool LogScale = false)
 {
     public const int MinSwingStep = 1;
     public const int MaxSwingStepLimit = 11;
@@ -76,6 +77,12 @@ public static class ElliottWaveAnalyzer
         if (bars.Count == 0)
             return new AnalysisRun(CountSet.Empty, [], LastAtr: 0);
 
+        using (MeasureScale.Use(request.LogScale))
+            return RunMeasured(bars, request, allowShallowFallback);
+    }
+
+    private static AnalysisRun RunMeasured(IReadOnlyList<Bar> bars, AnalysisRequest request, bool allowShallowFallback)
+    {
         // ATR and the zigzag see every bar. The window only drops hypotheses that ended before it.
         IReadOnlyList<Swing> detected = ZigZag.Detect(
             bars,

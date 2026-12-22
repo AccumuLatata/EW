@@ -12,4 +12,37 @@ internal static class PriceMath
 
     public static double Directed(double from, double to, WaveDirection direction) =>
         (to - from) * Sign(direction);
+
+    public static double Length(double from, double to)
+    {
+        if (MeasureScale.Log && from > 0 && to > 0)
+            return Math.Abs(Math.Log(to) - Math.Log(from));
+        return Math.Abs(to - from);
+    }
+
+    public static double Retrace(double start, double end, double reaction)
+    {
+        double wave = Length(start, end);
+        return wave > 0 ? Length(end, reaction) / wave : double.NaN;
+    }
+
+    public static double Multiple(double partFrom, double partTo, double baseFrom, double baseTo)
+    {
+        double basis = Length(baseFrom, baseTo);
+        return basis > 0 ? Length(partFrom, partTo) / basis : double.NaN;
+    }
+
+    public static double RetraceLevel(double start, double end, double ratio)
+    {
+        if (MeasureScale.Log && start > 0 && end > 0)
+            return end * Math.Pow(start / end, ratio);
+        return end - ((end - start) * ratio);
+    }
+
+    public static double ExtensionLevel(double from, double baseFrom, double baseTo, double ratio)
+    {
+        if (MeasureScale.Log && from > 0 && baseFrom > 0 && baseTo > 0)
+            return from * Math.Pow(baseTo / baseFrom, ratio);
+        return from + ((baseTo - baseFrom) * ratio);
+    }
 }

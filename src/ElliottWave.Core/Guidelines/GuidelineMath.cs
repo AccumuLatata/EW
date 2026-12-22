@@ -3,6 +3,13 @@ namespace ElliottWave;
 /// <summary>Shared guideline arithmetic. A guideline never invalidates a count.</summary>
 public static class GuidelineMath
 {
+    public static double Length(double from, double to, bool logScale)
+    {
+        if (logScale && from > 0 && to > 0)
+            return Math.Abs(Math.Log(to) - Math.Log(from));
+        return Math.Abs(to - from);
+    }
+
     public static double Proximity(double deviation, double full = Weights.FibFullCredit, double zero = Weights.FibZeroCredit)
     {
         if (!double.IsFinite(deviation))
