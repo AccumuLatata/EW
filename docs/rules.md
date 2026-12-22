@@ -329,3 +329,17 @@ The live search keeps the last 64 swings. `Search_keeps_the_last_64_swings` cove
 | Major swing ATR multiple | 2.5 times the request ATR multiple |
 
 Max swing step is clamped to the inclusive range 1..11 inside the analyzer from PR-02. The scanner still walks odd index steps, as PR-01 does.
+
+## Product constants
+
+These names are reserved by `docs/elwave-plan.md`. E-01 records the names. The pull request that first uses a constant writes its value. Until then the value is unset and the status is Planned. A product constant is not a guideline weight.
+
+| Constant | Value | Status | First used |
+| --- | --- | --- | --- |
+| ChildScoreShare | unset | Planned | E-03 |
+| FrequencyPenalty | unset | Planned | E-05 |
+| ScaleMultiple | unset | Planned | E-08 |
+| MinSwingsForScale | unset | Planned | E-08 |
+| LatticeCap | unset | Planned | E-13 |
+| TimeClusterBars | unset | Planned | E-15 |
+| VisitWindowPad | unset | Planned | E-07 |
