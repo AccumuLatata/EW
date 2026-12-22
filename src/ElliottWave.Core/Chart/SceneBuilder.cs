@@ -40,7 +40,7 @@ public static class SceneBuilder
         return lines;
     }
 
-    public static ChartScene Build(Pattern? count, SceneOptions options, string? emptyReason = null, string? notice = null, EvidenceSelection? emphasis = null, Pattern? context = null, double latestAtr = double.NaN, CountSet? counts = null, CountSlot slot = CountSlot.Primary, IReadOnlyList<Bar>? bars = null, double tickSize = 0.01)
+    public static ChartScene Build(Pattern? count, SceneOptions options, string? emptyReason = null, string? notice = null, EvidenceSelection? emphasis = null, Pattern? context = null, double latestAtr = double.NaN, CountSet? counts = null, CountSlot slot = CountSlot.Primary, IReadOnlyList<Bar>? bars = null, double tickSize = 0.01, string? latticeId = null)
     {
         if (count is null)
         {
@@ -64,7 +64,7 @@ public static class SceneBuilder
         string text = Describe(count, options.PriceFormat);
         if (counts is not null)
         {
-            foreach (string sentence in CountNarrative.Sentences(counts, slot, options.PriceFormat))
+            foreach (string sentence in CountNarrative.SentencesFor(counts, slot, latticeId, options.PriceFormat))
                 text += "\n" + sentence;
         }
 

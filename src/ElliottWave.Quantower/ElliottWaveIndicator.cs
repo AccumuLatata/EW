@@ -39,9 +39,13 @@ public sealed class ElliottWaveIndicator : Indicator
     [InputParameter("Count", 10, variants: new object[]
     {
         "Primary", CountSlot.Primary,
+        "Preferred", CountSlot.Primary,
         "Alternate", CountSlot.Alternate,
     })]
     public CountSlot Shown { get; set; } = CountSlot.Primary;
+
+    [InputParameter("Lattice count", 11)]
+    public string LatticeCount { get; set; } = "";
 
     [InputParameter("Show fibs", 20)]
     public bool ShowFibs { get; set; }
@@ -420,7 +424,7 @@ public sealed class ElliottWaveIndicator : Indicator
             DeepenSelectedWave ? DeepenFamily : "",
             LogScale);
         EvidenceSelection? emphasis = SharedCounts.Read(SymbolName(), PeriodName())?.Selection;
-        string display = $"{Shown}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}|{LabelPlate.ToArgb()}|{LabelText.ToArgb()}";
+        string display = $"{Shown}|{LatticeCount}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}|{LabelPlate.ToArgb()}|{LabelText.ToArgb()}";
         bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis);
         if (analyzed)
         {
@@ -430,11 +434,11 @@ public sealed class ElliottWaveIndicator : Indicator
 
         if (scene is null || analyzed || display != displaySignature)
         {
-            scene = cache.Scene(Shown, DisplayOptions(), NoAlternate, emphasis);
+            scene = cache.Scene(ShownChoice(), DisplayOptions(), NoAlternate, emphasis);
             displaySignature = display;
         }
 
-        SharedCounts.Publish(SymbolName(), PeriodName(), cache.Counts, Shown, cache.LastAtr, PriceFormat(), cache.LastPrice);
+        SharedCounts.Publish(SymbolName(), PeriodName(), cache.Counts, Shown, cache.LastAtr, PriceFormat(), cache.LastPrice, ShownChoice());
 
         if (scene is null)
         {
@@ -506,7 +510,7 @@ public sealed class ElliottWaveIndicator : Indicator
                         line.Context,
                         line.Bar2 ?? -1,
                         line.Kind,
-                        line.Kind == StrokeKind.Channel ? HoverExplanation.StoredChannel(cache.Counts.Choose(Shown), line) : line.Label));
+                        line.Kind == StrokeKind.Channel ? HoverExplanation.StoredChannel(cache.Counts.Choose(ShownChoice()), line) : line.Label));
                 }
 
                 float width = pen.Width;
@@ -585,7 +589,7 @@ public sealed class ElliottWaveIndicator : Indicator
                     status += "\nlabels hidden";
                 textY = DrawPlate(graphics, font, area, status, textY);
                 textY = DrawLegend(graphics, font, area, scene, painted, textY + 4);
-                IReadOnlyList<string> sentences = CountNarrative.Sentences(cache.Counts, Shown, PriceFormat());
+                IReadOnlyList<string> sentences = CountNarrative.SentencesFor(cache.Counts, Shown, ShownChoice(), PriceFormat());
                 if (sentences.Count == 4)
                 {
                     string reading = ShowReasoning
@@ -603,7 +607,7 @@ public sealed class ElliottWaveIndicator : Indicator
 
     private string ChartStatus()
     {
-        Pattern? count = cache.Counts.Choose(Shown);
+        Pattern? count = cache.Counts.Choose(ShownChoice());
         if (count is null)
             return "Elliott Wave: " + EmptyStatus() + (LogScale ? ", Log" : "");
         if (scene is null || (scene.Lines.Count == 0 && scene.Labels.Count == 0))
@@ -620,7 +624,8 @@ public sealed class ElliottWaveIndicator : Indicator
         }
 
         string scale = LogScale ? ", Log" : "";
-        string status = $"Elliott Wave: {count.Degree} {count.Family}, {fibs}, {channels}{targets}{scale}";
+        string consensus = CountPicker.ConsensusStatus(cache.Counts, count, cache.LastPrice, cache.LastAtr);
+        string status = $"Elliott Wave: {count.Degree} {count.Family}, {fibs}, {channels}{targets}{consensus}{scale}";
         if (!string.IsNullOrEmpty(cache.Counts.Notice))
             status += "\n" + cache.Counts.Notice;
         return status;
@@ -628,8 +633,10 @@ public sealed class ElliottWaveIndicator : Indicator
 
     private string EmptyStatus()
     {
-        if (Shown == CountSlot.Alternate && cache.Counts.Alternate is null)
+        if (ShownChoice() == "Alternate" && cache.Counts.Alternate is null)
             return NoAlternate;
+        if (!string.IsNullOrWhiteSpace(LatticeCount) && cache.Counts.Choose(ShownChoice()) is null)
+            return "No lattice count matches Lattice count.";
         if (cache.Counts.Primary is null)
         {
             return string.IsNullOrEmpty(cache.Counts.Notice)
@@ -708,7 +715,7 @@ public sealed class ElliottWaveIndicator : Indicator
         {
             ChartLine? channelLine = scene.Lines.FirstOrDefault(line => line.Kind == StrokeKind.Channel);
             string sample = channelLine?.Degree
-                ?? cache.Counts.Choose(Shown)?.Degree
+                ?? cache.Counts.Choose(ShownChoice())?.Degree
                 ?? "Minute";
             DegreePaint channel = DegreeStyle.For(sample, painted, FontSize, context: false);
             rows.Add((Color.FromArgb(channel.Red, channel.Green, channel.Blue), "channels"));
@@ -812,6 +819,9 @@ public sealed class ElliottWaveIndicator : Indicator
 
         appliedPreset = Preset;
     }
+
+    private string ShownChoice() =>
+        string.IsNullOrWhiteSpace(LatticeCount) ? (Shown == CountSlot.Alternate ? "Alternate" : "Primary") : LatticeCount.Trim();
 
     private SceneOptions DisplayOptions() =>
         new(ShowFibs, ShowChannels, ShowReasoning, ShowInvalidation, ShowTargets: false, ChartPresets.Parse(VisibleDegrees), PriceFormat(), ShowContext, ChannelDegree, ShowTargets);
@@ -1115,7 +1125,7 @@ public sealed class ElliottWaveIndicator : Indicator
 
         if (!string.IsNullOrEmpty(DeepenOriginUtc) && !string.IsNullOrEmpty(DeepenEndUtc))
             return;
-        if (cache.Counts.Choose(Shown) is not Pattern shown)
+        if (cache.Counts.Choose(ShownChoice()) is not Pattern shown)
             return;
 
         DeepenSlot = Shown;
@@ -1151,7 +1161,7 @@ public sealed class ElliottWaveIndicator : Indicator
 
         HoverHit? hit = HoverHitTest.Find(hoverX, hoverY, labels, lines);
         bool channelHit = hit is HoverHit found && !found.Label && found.Index >= 0 && found.Index < lines.Count && lines[found.Index].Kind == StrokeKind.Channel;
-        IReadOnlyList<ChartLine> hover = ElliottWave.HoverEvidence.Select(cache.Counts.Choose(Shown), hit, channelHit, cache.LastAtr, cache.Bars);
+        IReadOnlyList<ChartLine> hover = ElliottWave.HoverEvidence.Select(cache.Counts.Choose(ShownChoice()), hit, channelHit, cache.LastAtr, cache.Bars);
         foreach (ChartLine line in hover)
         {
             if (line.Kind == StrokeKind.Target)
@@ -1193,7 +1203,7 @@ public sealed class ElliottWaveIndicator : Indicator
         if (hit is not HoverHit found)
             return "";
 
-        Pattern? shown = cache.Counts.Choose(Shown);
+        Pattern? shown = cache.Counts.Choose(ShownChoice());
         if (found.Context)
             return HoverExplanation.Text(HoverExplanationKind.Context, "", "", 0, 0, "", "", "");
 
@@ -1211,7 +1221,7 @@ public sealed class ElliottWaveIndicator : Indicator
         string fibName = fib?.Name ?? "";
         double measured = fib?.ActualRatio ?? 0;
         double ideal = fib?.ExpectedRatio ?? 0;
-        IReadOnlyList<string> sentences = CountNarrative.Sentences(cache.Counts, Shown, PriceFormat());
+        IReadOnlyList<string> sentences = CountNarrative.SentencesFor(cache.Counts, Shown, ShownChoice(), PriceFormat());
         string invalidation = sentences.Count == 4 ? sentences[2] : "";
         string next = sentences.Count == 4 ? sentences[3] : "";
         HoverExplanationKind kind = shown is not null && ElliottWave.HoverEvidence.IsDevelopingEnd(shown, found)
@@ -1280,7 +1290,7 @@ public sealed class ElliottWaveIndicator : Indicator
         string text = barTime.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
         if (Pointer == PointerMode.DeepenWave)
         {
-            Pattern? wave = cache.Counts.Choose(Shown) is Pattern shown ? WaveAt(shown, barTime) : null;
+            Pattern? wave = cache.Counts.Choose(ShownChoice()) is Pattern shown ? WaveAt(shown, barTime) : null;
             if (wave is not null)
             {
                 DeepenSelectedWave = true;
