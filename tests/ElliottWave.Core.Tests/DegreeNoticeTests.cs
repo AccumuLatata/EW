@@ -29,6 +29,20 @@ public class DegreeNoticeTests
     }
 
     [Fact]
+    public void Nested_impulse_keeps_the_built_degree_notice()
+    {
+        CountSet counts = ElliottWaveAnalyzer.Analyze(Points(NestedImpulse), new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute));
+
+        Assert.NotNull(counts.Primary);
+        Assert.Equal(PatternFamily.Impulse, counts.Primary.Family);
+        Assert.Equal(0, counts.Primary.Origin.BarIndex);
+        Assert.Equal(21, counts.Primary.End.BarIndex);
+        Assert.NotEqual(Degree.Minute, counts.Primary.Degree);
+        Assert.Contains("Anchor Minute was not assembled", counts.Notice ?? "", StringComparison.Ordinal);
+        Assert.Contains(counts.Primary.Degree, counts.Notice ?? "", StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Anchor_hit_has_no_degree_notice()
     {
         CountSet counts = ElliottWaveAnalyzer.Analyze(Points(CleanImpulse), new AnalysisRequest(3, 0.05, 400, 5, 1, Degree.Minute));

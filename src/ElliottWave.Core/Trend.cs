@@ -26,7 +26,7 @@ public static class Trend
         if (pattern.Family is PatternFamily.Zigzag or PatternFamily.RegularFlat or PatternFamily.ExpandedFlat or PatternFamily.RunningFlat
             or PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag)
             return pattern.Direction == WaveDirection.Bullish ? ImpliedTrend.Down : ImpliedTrend.Up;
-        if (pattern.Family == PatternFamily.Impulse)
+        if (pattern.Family is PatternFamily.Impulse or PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal)
             return pattern.Direction == WaveDirection.Bullish ? ImpliedTrend.Up : ImpliedTrend.Down;
         return ImpliedTrend.Neutral;
     }
