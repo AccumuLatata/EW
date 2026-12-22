@@ -29,7 +29,12 @@ public class WaveTreeTests
         SharedCounts.Publish("TEST", "1m", counts, CountSlot.Primary);
         IReadOnlyList<PanelRow> open = PanelChecklist.Rows(SharedCounts.Read("TEST", "1m")!);
         string[] openHard = open.Where(row => row.Kind == "Hard").Select(row => row.Text).ToArray();
-        Assert.Contains(open, row => row.Kind == WaveTree.Kind);
+        Assert.Equal(
+            counts.Primary.Children.Select((child, index) =>
+                string.Create(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"Wave {index + 1} {child.Family} {child.Phase} {child.NormalizedScore:0.##}")),
+            open.Where(row => row.Kind == WaveTree.Kind).Select(row => row.Text));
         Assert.Equal(
             counts.Primary.Rules.Where(rule => rule.Required).Select(rule => rule.Rule + (rule.Passed ? " pass" : " fail")),
             openHard);
@@ -54,6 +59,7 @@ public class WaveTreeTests
         Assert.Contains(scene.Lines, line => line.Kind == StrokeKind.Impulse && line.Emphasized && line.Label == "1");
         Assert.DoesNotContain(scene.Lines, line => line.Kind == StrokeKind.Impulse && line.Emphasized && line.Label == "2");
         Assert.Equal(1, WaveTree.WaveAtBar(counts.Primary, wave1.End.BarIndex));
+        Assert.Equal(2, WaveTree.WaveAtBar(counts.Primary, wave2.End.BarIndex));
         Assert.Equal(
             open.Where(row => row.Kind is "Summary" or "Hard" or "Guideline" or "Channel" or "Invalidation" or "Limit" or "Target").Select(row => row.Kind + " " + row.Text),
             PanelChecklist.Rows(SharedCounts.Read("TEST", "1m")! with { Selection = null })

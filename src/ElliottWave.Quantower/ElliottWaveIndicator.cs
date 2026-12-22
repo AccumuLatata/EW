@@ -1162,6 +1162,8 @@ public sealed class ElliottWaveIndicator : Indicator
         HoverHit? hit = HoverHitTest.Find(hoverX, hoverY, labels, lines);
         if (hit is not HoverHit found || found.Context)
             return;
+        if (!found.Label && (found.Index < 0 || found.Index >= lines.Count || lines[found.Index].Kind != StrokeKind.Impulse))
+            return;
 
         Pattern? shown = cache.Counts.Choose(ShownChoice());
         if (shown is null)

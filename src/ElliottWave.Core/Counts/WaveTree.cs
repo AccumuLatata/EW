@@ -49,9 +49,21 @@ public static class WaveTree
         ArgumentNullException.ThrowIfNull(count);
         for (int i = 0; i < count.Children.Count; i++)
         {
+            if (count.Children[i].End.BarIndex == bar)
+                return i + 1;
+        }
+
+        for (int i = 0; i < count.Children.Count; i++)
+        {
             Pattern child = count.Children[i];
             if (bar >= child.Origin.BarIndex && bar <= child.End.BarIndex)
                 return i + 1;
+        }
+
+        for (int i = 1; i < count.Pivots.Count; i++)
+        {
+            if (count.Pivots[i].BarIndex == bar)
+                return i;
         }
 
         for (int i = 1; i < count.Pivots.Count; i++)

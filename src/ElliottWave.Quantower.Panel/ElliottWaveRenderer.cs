@@ -118,6 +118,8 @@ public sealed class ElliottWaveRenderer : Renderer
         PanelRow? row = RowAt(y);
         if (row?.Selection is null)
             return;
+        if (SharedCounts.Read(symbol, period)?.Selection == row.Selection)
+            return;
 
         SharedCounts.Select(symbol, period, row.Selection);
         bufferedGraphic.IsDirty = true;
