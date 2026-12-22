@@ -60,9 +60,11 @@ public class LearnerLockTests
         Assert.All(rows.Take(4), row => Assert.Equal("Narrative", row.Kind));
         Assert.Equal("Series", rows[4].Kind);
         Assert.Equal("TEST 1m", rows[4].Text);
-        Assert.Equal("Phase", rows[5].Kind);
-        Assert.Equal("LearnerInvalidation", rows[6].Kind);
-        Assert.Equal("NextWave", rows[7].Kind);
+        int phase = rows.ToList().FindIndex(row => row.Kind == "Phase");
+        Assert.True(phase > 4);
+        Assert.All(rows.Skip(5).Take(phase - 5), row => Assert.Equal("SummaryDegree", row.Kind));
+        Assert.Equal("LearnerInvalidation", rows[phase + 1].Kind);
+        Assert.Equal("NextWave", rows[phase + 2].Kind);
 
         string[] hard = rows.Where(row => row.Kind == "Hard").Select(row => row.Text).ToArray();
         string[] expected = counts.Primary.Rules
