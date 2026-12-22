@@ -39,6 +39,7 @@ public class ManualCountTests
         Assert.Equal(PatternFamily.Impulse, manual.Primary.Family);
         Assert.NotNull(manual.Manual);
         Assert.True(manual.Manual.Passed);
+        Assert.Contains("Origin pinned at", manual.Notice ?? "", StringComparison.Ordinal);
         Assert.Equal(automatic.Primary?.Family, ElliottWaveAnalyzer.Analyze(bars, new AnalysisRequest(3, 0.05, 400, 5, 1, Degree.Minute)).Primary?.Family);
         CountSet unmarked = ElliottWaveAnalyzer.Analyze(
             bars,
@@ -51,6 +52,9 @@ public class ManualCountTests
         IReadOnlyList<PanelRow> rows = PanelChecklist.Rows(SharedCounts.Read("TEST", "1m")!);
         Assert.Contains(rows, row => row.Kind == "ManualCheck" && row.Text.Contains("pass", StringComparison.Ordinal));
         Assert.Contains(rows, row => row.Kind == "ManualInvalidation");
+
+        string analysis = AnalysisSignature.Build(3, 0.05, 400, 5, Degree.Minute, 1, ChartPreset.Intraday, WindowMode.LastNBars, "09:30", "16:00", "America/New_York", 0.01, 6);
+        Assert.True(AnalysisSignature.Changed(analysis, AnalysisSignature.Build(3, 0.05, 400, 5, Degree.Minute, 1, ChartPreset.Intraday, WindowMode.LastNBars, "09:30", "16:00", "America/New_York", 0.01, 6, analystMode: true)));
     }
 
     [Fact]
@@ -90,6 +94,10 @@ public class ManualCountTests
         Assert.Contains("Manual count check failed", manual.Notice ?? "", StringComparison.Ordinal);
         Assert.Contains("Wave 4 does not enter wave 1 price territory", manual.Notice ?? "", StringComparison.Ordinal);
         Assert.NotEqual(PatternFamily.Impulse, manual.Primary?.Family);
+        SharedCounts.Clear();
+        SharedCounts.Publish("TEST", "1m", manual, CountSlot.Primary);
+        IReadOnlyList<PanelRow> failRows = PanelChecklist.Rows(SharedCounts.Read("TEST", "1m")!);
+        Assert.Contains(failRows, row => row.Kind == "ManualCheck" && row.Text.Contains("Wave 4 does not enter wave 1 price territory", StringComparison.Ordinal));
 
         Bar offExtreme = bars[4];
         Assert.False(ManualCount.IsBarExtreme(offExtreme, SwingKind.Low, 140));

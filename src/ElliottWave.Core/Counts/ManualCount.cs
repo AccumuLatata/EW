@@ -108,8 +108,57 @@ public static class ManualCount
             return triangle;
         }
 
+        if (family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree)
+        {
+            Pattern? combination = Combination(bars, family, swings);
+            if (combination is null)
+            {
+                failed = CombinationFailure(direction, swings, family);
+                return null;
+            }
+
+            return combination;
+        }
+
         failed = family.ToString();
         return null;
+    }
+
+    private static Pattern? Combination(
+        IReadOnlyList<Bar> bars,
+        PatternFamily family,
+        IReadOnlyList<Swing> swings)
+    {
+        int step = Math.Max(1, swings.Count);
+        List<Pattern> found = CorrectiveScanner.Find(bars, swings, step);
+        if (family is PatternFamily.DoubleThree or PatternFamily.TripleThree)
+            found.AddRange(TriangleScanner.Find(swings, step, found));
+
+        return found.FirstOrDefault(pattern =>
+            pattern.Family == family
+            && pattern.Origin.BarIndex == swings[0].BarIndex
+            && pattern.End.BarIndex == swings[^1].BarIndex
+            && pattern.Pivots.Count == swings.Count);
+    }
+
+    private static string CombinationFailure(WaveDirection direction, IReadOnlyList<Swing> pivots, PatternFamily family)
+    {
+        int expected = family is PatternFamily.TripleZigzag or PatternFamily.TripleThree ? 12 : 8;
+        if (pivots.Count != expected)
+            return "Pivot sequence";
+
+        bool xBreaks = direction == WaveDirection.Bullish
+            ? PriceMath.Less(pivots[4].Price, pivots[0].Price)
+            : PriceMath.Greater(pivots[4].Price, pivots[0].Price);
+        if (family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag && xBreaks)
+            return "Wave X of a double or triple zigzag does not pass the origin of W";
+        if (family == PatternFamily.DoubleZigzag)
+            return "A double zigzag is two zigzags joined by one corrective X, labeled W-X-Y";
+        if (family == PatternFamily.TripleZigzag)
+            return "A triple zigzag is three zigzags joined by two corrective X waves, labeled W-X-Y-X-Z";
+        if (family == PatternFamily.DoubleThree)
+            return "A double three is a sideways W-X-Y";
+        return "A triple three is a sideways W-X-Y-X-Z";
     }
 
     private static string DiagonalFailure(WaveDirection direction, IReadOnlyList<Swing> pivots, PatternFamily family)

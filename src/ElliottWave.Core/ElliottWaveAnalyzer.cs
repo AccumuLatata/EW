@@ -300,11 +300,27 @@ public static class ElliottWaveAnalyzer
         }
 
         Pattern drawn = DegreeMeasure.Assign(check.Count!);
+        CountSet basis = chosen;
+        if (request.PinnedOriginUtc is null)
+        {
+            CountSet pinned = Analyze(
+                bars,
+                request with
+                {
+                    AnalystMode = false,
+                    AnalystPivots = null,
+                    PinnedOriginUtc = drawn.Origin.TimeUtc,
+                });
+            basis = pinned.Primary is null
+                ? chosen with { Notice = string.IsNullOrEmpty(pinned.Notice) ? chosen.Notice : Join(chosen.Notice, pinned.Notice) }
+                : pinned;
+        }
+
         string passed = "Manual count check passed. Origin " + drawn.Origin.TimeUtc.ToString("o", System.Globalization.CultureInfo.InvariantCulture) + ".";
-        return chosen with
+        return basis with
         {
             Primary = drawn,
-            Notice = string.IsNullOrEmpty(chosen.Notice) ? passed : chosen.Notice + " " + passed,
+            Notice = Join(basis.Notice, passed),
             Manual = check with { Count = drawn },
         };
     }
