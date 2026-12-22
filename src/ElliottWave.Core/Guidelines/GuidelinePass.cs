@@ -46,6 +46,8 @@ public static class GuidelinePass
                 continue;
             if (!ReachesWave2(pattern, impulse))
                 continue;
+            if (pattern.Fibs.Any(fib => fib.Name == "Extended fifth retrace"))
+                continue;
             next[i] = Credit(pattern, Weights.ExtendedFifthRetrace, Weights.ExtendedFifthRetrace, RetraceFib(pattern, impulse));
         }
 
