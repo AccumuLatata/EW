@@ -92,6 +92,16 @@ public class ClusterTests
             latestAtr: 1);
         string[] labels = cleanClusters.Lines.Where(line => line.Cluster).Select(line => line.Label).ToArray();
         Assert.Equal(labels.Length, labels.Distinct(StringComparer.Ordinal).Count());
+
+        Bar[] wide = Bars(20);
+        Pattern timeA = Windowed(wide, 180, 6);
+        Pattern timeB = Windowed(wide, 180.02, 9);
+        Pattern timeC = Windowed(wide, 180.04, 12);
+        Assert.True(VisitWindow.TryProject(timeA, wide, out _, out _, out int windowBars));
+        Assert.True(windowBars >= 3);
+        IReadOnlyList<VisitCluster> timed = ConsensusClusters.Build(Lattice(timeA, timeB, timeC), atr, tick, wide);
+        Assert.True(timed.Count > 1);
+        Assert.Equal(2, ConsensusClusters.Build(Lattice(timeA, timeC), atr, tick, wide).Count);
     }
 
     [Fact]
@@ -147,6 +157,39 @@ public class ClusterTests
 
     private static CountSet Lattice(params Pattern[] members) =>
         new(members[0], members.Length > 1 ? members[1] : null, Lattice: members.Select(LatticeMember.From).ToArray());
+
+    private static Pattern Windowed(Bar[] bars, double target, int startBar)
+    {
+        int[] index = [startBar - 6, startBar - 4, startBar - 3, startBar - 1, startBar, startBar + 2];
+        Swing[] pivots =
+        [
+            new(0, index[0], bars[index[0]].TimeUtc, 100, SwingKind.Low, false),
+            new(1, index[1], bars[index[1]].TimeUtc, 120, SwingKind.High, false),
+            new(2, index[2], bars[index[2]].TimeUtc, 110, SwingKind.Low, false),
+            new(3, index[3], bars[index[3]].TimeUtc, 160, SwingKind.High, false),
+            new(4, index[4], bars[index[4]].TimeUtc, 145, SwingKind.Low, false),
+            new(5, index[5], bars[index[5]].TimeUtc, 170, SwingKind.High, true),
+        ];
+        return new Pattern(
+            PatternFamily.Impulse,
+            WaveDirection.Bullish,
+            Degree.Minute,
+            pivots,
+            [],
+            PatternPhase.Wave5,
+            PivotStatus.Developing,
+            false,
+            70,
+            70,
+            145,
+            "fixture",
+            [new RuleCheck("fixture", true, true, "fixture")],
+            [
+                new FibEvidence("Time of waves 1 and 5", pivots[0].TimeUtc, pivots[5].TimeUtc, 100, target, 1.618, 1, 0),
+                new FibEvidence("Wave 5 versus wave 1", pivots[4].TimeUtc, pivots[5].TimeUtc, 145, target, 1, 1, 0),
+            ],
+            []);
+    }
 
     private static Pattern Count(Bar[] bars, double target, WaveDirection direction, int shift)
     {

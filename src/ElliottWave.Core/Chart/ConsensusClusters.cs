@@ -122,7 +122,7 @@ public static class ConsensusClusters
             double startTolerance = Math.Max(TimeClusterBars, 0.1 * median);
             foreach (MemberTarget member in timed.OrderBy(item => item.StartBar).ThenBy(item => item.Id, StringComparer.Ordinal))
             {
-                Join(clusters, member, other => WindowsMerge(other, member, startTolerance));
+                JoinAll(clusters, member, other => WindowsMerge(other, member, startTolerance));
             }
         }
 
@@ -140,23 +140,6 @@ public static class ConsensusClusters
             clusters.Add([member]);
         else
             home.Add(member);
-    }
-
-    private static void Join(List<List<MemberTarget>> clusters, MemberTarget member, Func<MemberTarget, bool> merges)
-    {
-        List<List<MemberTarget>> matches = clusters.Where(cluster => cluster.Any(merges)).ToList();
-        if (matches.Count == 0)
-        {
-            clusters.Add([member]);
-            return;
-        }
-
-        matches[0].Add(member);
-        foreach (List<MemberTarget> extra in matches.Skip(1))
-        {
-            matches[0].AddRange(extra);
-            clusters.Remove(extra);
-        }
     }
 
     private static bool WindowsMerge(MemberTarget left, MemberTarget right, double startTolerance)
