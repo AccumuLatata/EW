@@ -442,6 +442,7 @@ public static class ElliottWaveAnalyzer
                 Pattern? rescored = RescoreDeepened(parent with { Children = match.Children }, request, lastAtr, latestBar);
                 if (rescored is Pattern accepted && accepted.Family == parent.Family && SamePivotBars(accepted, parent))
                     return DegreeMeasure.Assign(accepted);
+                return parent;
             }
         }
 
