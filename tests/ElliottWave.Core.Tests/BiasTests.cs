@@ -20,6 +20,8 @@ public class BiasTests
         Assert.Equal(ImpliedTrend.Up, Trend.Of(on.Primary));
         Assert.Equal(ImpliedTrend.Down, Trend.Of(on.Alternate));
         Assert.NotNull(on.Alternate);
+        Assert.Contains(on.Members, member => Trend.Of(member.Count) == ImpliedTrend.Down);
+        Assert.Contains(off.Members, member => Trend.Of(member.Count) == ImpliedTrend.Up);
     }
 
     [Fact]

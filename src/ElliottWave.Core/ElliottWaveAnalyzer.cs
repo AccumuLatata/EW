@@ -248,8 +248,11 @@ public static class ElliottWaveAnalyzer
             Pattern[] assigned = measuredChain.Select(DegreeMeasure.Assign).ToArray();
             chosen = chosen with { ContextChain = assigned, Context = assigned[^1] };
         }
+        found = found.Select(DegreeMeasure.Assign).ToList();
+        chosen = PatternRank.AttachLattice(chosen, found, bars[^1].Close, latestSwing, latestPrice);
         if (request.DeepenOriginUtc is DateTime deepenOrigin && request.DeepenEndUtc is DateTime deepenEnd)
         {
+            Pattern? before = request.DeepenSlot == CountSlot.Alternate ? chosen.Alternate : chosen.Primary;
             if (request.DeepenSlot == CountSlot.Alternate)
             {
                 if (chosen.Alternate is Pattern alternateToDeepen)
@@ -259,9 +262,25 @@ public static class ElliottWaveAnalyzer
             {
                 chosen = chosen with { Primary = DeepenWave(bars, kept, primaryToDeepen, deepenOrigin, deepenEnd, request, lastAtr, latestBar) };
             }
+
+            Pattern? after = request.DeepenSlot == CountSlot.Alternate ? chosen.Alternate : chosen.Primary;
+            if (before is Pattern previous && after is Pattern deepened)
+            {
+                found = found
+                    .Select(pattern => SameLatticePattern(pattern, previous) ? deepened : pattern)
+                    .ToList();
+            }
+
+            chosen = PatternRank.AttachLattice(chosen, found, bars[^1].Close, latestSwing, latestPrice);
         }
         return new AnalysisRun(chosen, swings, major, lastAtr, scales);
     }
+
+    private static bool SameLatticePattern(Pattern left, Pattern right) =>
+        left.Family == right.Family
+        && left.Origin.BarIndex == right.Origin.BarIndex
+        && left.End.BarIndex == right.End.BarIndex
+        && left.SamePivots(right);
 
     private static List<Pattern> BuildAtDepth(
         IReadOnlyList<Bar> bars,

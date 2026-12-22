@@ -145,6 +145,10 @@ public class SessionChartTests
         _ = cache.Scene(CountSlot.Alternate, new SceneOptions(false, false, true));
         Assert.Equal(calls, cache.AnalyzeCalls);
         Assert.Equal(primary, cache.Counts.Primary);
+        Assert.NotEmpty(cache.Counts.Members);
+        LatticeMember other = cache.Counts.Members[^1];
+        Assert.Equal(other.Count, cache.Counts.Find(other.Id)?.Count);
+        Assert.Equal(calls, cache.AnalyzeCalls);
     }
 
     [Fact]

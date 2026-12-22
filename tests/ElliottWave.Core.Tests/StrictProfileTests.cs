@@ -17,6 +17,7 @@ public class StrictProfileTests
         Assert.Equal(first.Primary?.NormalizedScore, second.Primary?.NormalizedScore);
         Assert.Equal(first.Alternate?.Family, second.Alternate?.Family);
         Assert.Equal(first.Alternate?.Origin.BarIndex, second.Alternate?.Origin.BarIndex);
+        Assert.Equal(first.Members.Select(member => member.Id).ToArray(), second.Members.Select(member => member.Id).ToArray());
     }
 
     [Fact]
