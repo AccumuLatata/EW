@@ -9,7 +9,7 @@ public class HoverEvidenceTests
     {
         CountSet counts = ElliottWaveAnalyzer.Analyze(Points(CleanImpulse), Depth1());
         Assert.NotNull(counts.Primary);
-        ChartLabel waveTwo = SceneBuilder.Build(counts.Primary, SceneOptions.LabelsOnly).Labels.Single(label => label.Text == "((ii))");
+        ChartLabel waveTwo = SceneBuilder.Build(counts.Primary, SceneOptions.LabelsOnly).Labels.Single(label => label.Text == "(ii)");
         var hit = new HoverHit(true, 0, waveTwo.Degree, false, waveTwo.BarIndex);
         IReadOnlyList<ChartLine> selected = HoverEvidence.Select(counts.Primary, hit, channelHit: false);
         ChartLine fib = Assert.Single(selected, line => line.Kind == StrokeKind.Fibonacci);

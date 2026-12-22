@@ -159,7 +159,7 @@ public class DrawingLockTests
         Assert.Equal(5, counts.Primary.End.BarIndex);
 
         ChartScene scene = SceneBuilder.Build(counts.Primary, SceneOptions.LabelsOnly);
-        Assert.Equal(["((i))", "((ii))", "((iii))"], scene.Labels.Select(label => label.Text).ToArray());
+        Assert.Equal(["(i)", "(ii)", "(iii)"], scene.Labels.Select(label => label.Text).ToArray());
     }
 
     // No later drawing pull request may change this channel geometry.
