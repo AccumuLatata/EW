@@ -114,7 +114,13 @@ public static class PanelChecklist
             rows.Add(new PanelRow("NextWave", sentences.Count == 4 ? sentences[3] : "", null));
         }
 
-        rows.AddRange(Rows(count, shared.LastAtr));
+        int? wave = WaveTree.SelectedWave(shared.Selection);
+        Pattern? checklist = count;
+        if (count is not null && wave is int selected && WaveTree.Child(count, selected) is Pattern child)
+            checklist = child;
+        rows.AddRange(Rows(checklist, shared.LastAtr));
+        if (count is not null)
+            rows.AddRange(WaveTree.Rows(count));
         return rows;
     }
 
