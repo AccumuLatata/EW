@@ -12,9 +12,17 @@ public sealed record SceneOptions(
     IReadOnlySet<string>? VisibleDegrees = null,
     string PriceFormat = "0.########",
     bool ShowContext = false,
-    ChannelDegree ChannelDegree = ChannelDegree.AllVisible)
+    ChannelDegree ChannelDegree = ChannelDegree.AllVisible,
+    TargetMode Targets = TargetMode.Off)
 {
     public static SceneOptions LabelsOnly { get; } = new(false, false, false);
+
+    public TargetMode TargetDisplay =>
+        Targets != TargetMode.Off ? Targets : ShowTargets ? TargetMode.Selected : TargetMode.Off;
+
+    public bool ShowsSelectedTargets => TargetDisplay is TargetMode.Selected or TargetMode.Both;
+
+    public bool ShowsClusters => TargetDisplay is TargetMode.Clusters or TargetMode.Both;
 }
 
 public enum ChannelDegree
@@ -32,7 +40,7 @@ public static class SceneBuilder
         return lines;
     }
 
-    public static ChartScene Build(Pattern? count, SceneOptions options, string? emptyReason = null, string? notice = null, EvidenceSelection? emphasis = null, Pattern? context = null, double latestAtr = double.NaN, CountSet? counts = null, CountSlot slot = CountSlot.Primary, IReadOnlyList<Bar>? bars = null)
+    public static ChartScene Build(Pattern? count, SceneOptions options, string? emptyReason = null, string? notice = null, EvidenceSelection? emphasis = null, Pattern? context = null, double latestAtr = double.NaN, CountSet? counts = null, CountSlot slot = CountSlot.Primary, IReadOnlyList<Bar>? bars = null, double tickSize = 0.01)
     {
         if (count is null)
         {
@@ -50,6 +58,8 @@ public static class SceneBuilder
                 AddPattern(prior, options, lines, labels, emphasis: null, evidence: false, channels: false, latestAtr, context: true, shownRoot: false);
         }
         AddPattern(count, options, lines, labels, emphasis, evidence: true, channels: true, latestAtr, context: false, shownRoot: true, bars);
+        if (options.ShowsClusters && counts is not null)
+            lines.AddRange(ConsensusClusters.Lines(ConsensusClusters.Build(counts, latestAtr, tickSize, bars)));
         StackLabels(labels);
         string text = Describe(count, options.PriceFormat);
         if (counts is not null)
@@ -135,7 +145,7 @@ public static class SceneBuilder
                     Context: context));
             }
 
-            if (options.ShowTargets)
+            if (options.ShowsSelectedTargets && !context)
                 AddTargets(count, lines, latestAtr, context, bars);
 
             if (options.ShowFibs)

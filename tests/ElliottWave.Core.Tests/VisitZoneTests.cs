@@ -24,6 +24,11 @@ public class VisitZoneTests
 
         ChartScene scene = SceneBuilder.Build(impulse, new SceneOptions(false, false, false, ShowTargets: true), bars: bars);
         ChartLine zone = Assert.Single(scene.Lines, line => line.Kind == StrokeKind.Target);
+        ChartScene selected = SceneBuilder.Build(impulse, new SceneOptions(false, false, false, Targets: TargetMode.Selected), bars: bars);
+        ChartLine selectedZone = Assert.Single(selected.Lines, line => line.Kind == StrokeKind.Target && !line.Cluster);
+        Assert.Equal(zone.Price1, selectedZone.Price1);
+        Assert.Equal(zone.Time1, selectedZone.Time1);
+        Assert.Equal(zone.Time2, selectedZone.Time2);
         Assert.Equal(180, zone.Price1);
         Assert.Equal(start, zone.Time1);
         Assert.Equal(end, zone.Time2);

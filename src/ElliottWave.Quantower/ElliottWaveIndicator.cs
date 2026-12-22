@@ -30,9 +30,11 @@ public sealed class ElliottWaveIndicator : Indicator
     private Pen? channelPen;
     private Pen? invalidationPen;
     private Pen? targetPen;
+    private Pen? clusterPen;
     private Pen? hollowPen;
     private Brush? labelBrush;
     private Brush? targetBrush;
+    private Brush? clusterBrush;
 
     [InputParameter("Count", 10, variants: new object[]
     {
@@ -66,8 +68,14 @@ public sealed class ElliottWaveIndicator : Indicator
     [InputParameter("Show invalidation", 41)]
     public bool ShowInvalidation { get; set; } = true;
 
-    [InputParameter("Show targets", 42)]
-    public bool ShowTargets { get; set; }
+    [InputParameter("Show targets", 42, variants: new object[]
+    {
+        "Off", TargetMode.Off,
+        "Selected", TargetMode.Selected,
+        "Clusters", TargetMode.Clusters,
+        "Both", TargetMode.Both,
+    })]
+    public TargetMode ShowTargets { get; set; }
 
     [InputParameter("Show context", 44)]
     public bool ShowContext { get; set; } = true;
@@ -269,6 +277,8 @@ public sealed class ElliottWaveIndicator : Indicator
         invalidationPen = new Pen(Color.FromArgb(160, Color.OrangeRed), 1f) { DashStyle = DashStyle.Dot };
         targetPen = new Pen(Color.FromArgb(220, Color.SeaGreen), 1.5f);
         targetBrush = new SolidBrush(Color.FromArgb(50, Color.SeaGreen));
+        clusterPen = new Pen(Color.FromArgb(120, Color.SeaGreen), 1f);
+        clusterBrush = new SolidBrush(Color.FromArgb(24, Color.SeaGreen));
         hollowPen = new Pen(Color.DeepSkyBlue, 1.5f);
         labelBrush = new SolidBrush(Color.DeepSkyBlue);
         degreeBrushes["Submicro"] = new SolidBrush(Color.DarkGray);
@@ -455,6 +465,16 @@ public sealed class ElliottWaveIndicator : Indicator
                 if (line.Kind == StrokeKind.Target)
                 {
                     DrawTarget(graphics, window, line);
+                    hoverLines.Add(new HoverLine(
+                        ChartX(converter, line.Bar1, line.Time1),
+                        (float)converter.GetChartY(line.Price1),
+                        ChartX(converter, line.Bar2, line.Time2),
+                        (float)converter.GetChartY(line.Price2),
+                        line.Degree,
+                        line.Context,
+                        line.Bar2 ?? -1,
+                        line.Kind,
+                        line.Label));
                     continue;
                 }
 
@@ -591,11 +611,12 @@ public sealed class ElliottWaveIndicator : Indicator
 
         string fibs = ShowFibs ? "fibs on" : "fibs off";
         string channels = ShowChannels ? "channels on" : "channels off";
-        string targets = ", targets off";
-        if (ShowTargets)
+        string targets = $", targets {ShowTargets}";
+        if (ShowTargets is TargetMode.Selected or TargetMode.Both)
         {
-            bool drawn = scene is not null && scene.Lines.Any(line => line.Kind == StrokeKind.Target);
-            targets = drawn ? ", targets on" : ", no target zone";
+            bool drawn = scene is not null && scene.Lines.Any(line => line.Kind == StrokeKind.Target && !line.Cluster);
+            if (!drawn)
+                targets = $", no target zone, targets {ShowTargets}";
         }
 
         string scale = LogScale ? ", Log" : "";
@@ -694,7 +715,7 @@ public sealed class ElliottWaveIndicator : Indicator
         }
         if (ShowInvalidation)
             rows.Add((Color.OrangeRed, "invalidation"));
-        if (ShowTargets)
+        if (ShowTargets != TargetMode.Off)
             rows.Add((Color.SeaGreen, "targets"));
 
         if (rows.Count == 0)
@@ -793,7 +814,7 @@ public sealed class ElliottWaveIndicator : Indicator
     }
 
     private SceneOptions DisplayOptions() =>
-        new(ShowFibs, ShowChannels, ShowReasoning, ShowInvalidation, ShowTargets, ChartPresets.Parse(VisibleDegrees), PriceFormat(), ShowContext, ChannelDegree);
+        new(ShowFibs, ShowChannels, ShowReasoning, ShowInvalidation, ShowTargets: false, ChartPresets.Parse(VisibleDegrees), PriceFormat(), ShowContext, ChannelDegree, ShowTargets);
 
     private string PriceFormat()
     {
@@ -898,12 +919,26 @@ public sealed class ElliottWaveIndicator : Indicator
         float y2 = (float)converter.GetChartY(line.Price2);
         float top = Math.Min(y1, y2);
         float height = Math.Max(2f, Math.Abs(y2 - y1));
-        if (targetBrush is not null && Math.Abs(y2 - y1) >= 1f)
-            graphics.FillRectangle(targetBrush, left, top, right - left, height);
+        if (line.Cluster)
+        {
+            if (clusterBrush is not null && Math.Abs(y2 - y1) >= 1f)
+                graphics.FillRectangle(clusterBrush, left, top, right - left, height);
+            if (clusterPen is not null)
+            {
+                graphics.DrawLine(clusterPen, left, y1, right, y1);
+                if (Math.Abs(y2 - y1) >= 1f)
+                    graphics.DrawLine(clusterPen, left, y2, right, y2);
+            }
+        }
+        else
+        {
+            if (targetBrush is not null && Math.Abs(y2 - y1) >= 1f)
+                graphics.FillRectangle(targetBrush, left, top, right - left, height);
 
-        graphics.DrawLine(targetPen, left, y1, right, y1);
-        if (Math.Abs(y2 - y1) >= 1f)
-            graphics.DrawLine(targetPen, left, y2, right, y2);
+            graphics.DrawLine(targetPen, left, y1, right, y1);
+            if (Math.Abs(y2 - y1) >= 1f)
+                graphics.DrawLine(targetPen, left, y2, right, y2);
+        }
 
         if (font is null)
             return;
@@ -1121,7 +1156,7 @@ public sealed class ElliottWaveIndicator : Indicator
         {
             if (line.Kind == StrokeKind.Target)
             {
-                if (!ShowTargets)
+                if (ShowTargets is TargetMode.Off)
                     DrawTarget(graphics, window, line);
                 continue;
             }
@@ -1167,6 +1202,9 @@ public sealed class ElliottWaveIndicator : Indicator
             string channel = found.Index >= 0 && found.Index < lines.Count ? lines[found.Index].Name : "";
             return HoverExplanation.Text(HoverExplanationKind.Channel, "", "", 0, 0, channel, "", "");
         }
+
+        if (!found.Label && found.Index >= 0 && found.Index < lines.Count && lines[found.Index].Kind == StrokeKind.Target)
+            return lines[found.Index].Name;
 
         string waveLabel = WaveLabel(found, labels);
         FibEvidence? fib = ElliottWave.HoverEvidence.SelectedFib(shown, found, channelHit: false);

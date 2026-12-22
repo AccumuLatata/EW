@@ -24,6 +24,8 @@ public sealed class AnalysisCache
 
     public double LastAtr { get; private set; }
 
+    public double LastTick { get; private set; } = 0.01;
+
     public IReadOnlyList<Bar> Bars { get; private set; } = [];
 
     public IReadOnlyList<Swing> ConfirmedPivots => confirmed;
@@ -40,7 +42,7 @@ public sealed class AnalysisCache
             : null;
         Pattern? context = slot == CountSlot.Primary ? Counts.Context : null;
         CountSet? sceneCounts = slot == CountSlot.Primary ? Counts : Counts with { Context = null, ContextChain = null };
-        return SceneBuilder.Build(count, options, empty, Counts.Notice, emphasis, context, LastAtr, sceneCounts, slot, Bars);
+        return SceneBuilder.Build(count, options, empty, Counts.Notice, emphasis, context, LastAtr, sceneCounts, slot, Bars, LastTick);
     }
 
     public void OnTick(double price, string symbol, string period)
@@ -69,6 +71,7 @@ public sealed class AnalysisCache
         Dirty = false;
         Counts = run.Counts;
         LastAtr = run.LastAtr;
+        LastTick = request.TickSize;
         Bars = bars;
         LastPrice = bars.Count == 0 ? LastPrice : bars[^1].Close;
         DrawnInvalidation = run.Counts.Primary is null ? double.NaN : run.Counts.Primary.InvalidationPrice;
