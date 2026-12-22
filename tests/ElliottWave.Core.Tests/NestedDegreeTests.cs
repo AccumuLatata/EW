@@ -412,10 +412,10 @@ public class NestedDegreeTests
     }
 
     [Fact]
-    public void Search_depth_is_capped_at_four()
+    public void Search_depth_is_capped_at_five()
     {
         Assert.Equal(3, AnalysisRequest.Default.ClampedDepth);
-        Assert.Equal(4, new AnalysisRequest(14, 1.5, 400, 5, 9).ClampedDepth);
+        Assert.Equal(5, new AnalysisRequest(14, 1.5, 400, 5, 9).ClampedDepth);
         Assert.Equal(1, new AnalysisRequest(14, 1.5, 400, 5, 0).ClampedDepth);
         Assert.Equal(Degree.Minute, Degree.Normalize(null));
     }
@@ -494,9 +494,9 @@ public class NestedDegreeTests
         }
     }
 
-    private static Bar[] LongSwingBars()
+    private static Bar[] LongSwingBars(int count = 2000)
     {
-        var bars = new Bar[2000];
+        var bars = new Bar[count];
         for (int i = 0; i < bars.Length; i++)
         {
             double price = 100 + Math.Sin(i / 3.0) * 8 + (i % 17) * 0.15;
@@ -525,6 +525,72 @@ public class NestedDegreeTests
     }
 
     [Fact]
+    public void Deepen_selected_wave_keeps_unrelated_pivots()
+    {
+        double[] prices =
+        [
+            100, 130, 110, 170, 140, 190,
+            170, 180, 150,
+            180, 160, 250, 200, 300,
+            270, 285, 240,
+            280, 250, 360, 310, 400,
+        ];
+        Bar[] bars = prices.Select((price, index) => Bar.Point(index, price)).ToArray();
+        var request = new AnalysisRequest(3, 0.05, 400, 5, 1, Degree.Minute);
+        CountSet baseline = ElliottWaveAnalyzer.Analyze(bars, request);
+        Assert.NotNull(baseline.Primary);
+        Assert.NotEmpty(baseline.Primary.Children);
+        Pattern selected = baseline.Primary;
+        Pattern unrelatedChild = baseline.Primary.Children[0];
+        int[] primaryPivots = baseline.Primary.Pivots.Select(pivot => pivot.BarIndex).ToArray();
+        int[] unrelatedChildPivots = unrelatedChild.Pivots.Select(pivot => pivot.BarIndex).ToArray();
+        int[]? alternatePivots = baseline.Alternate?.Pivots.Select(pivot => pivot.BarIndex).ToArray();
+        int selectedDepth = TreeDepth(selected);
+
+        CountSet deepened = ElliottWaveAnalyzer.Analyze(
+            bars,
+            request with
+            {
+                DeepenOriginUtc = selected.Origin.TimeUtc,
+                DeepenEndUtc = selected.End.TimeUtc,
+            });
+
+        Assert.NotNull(deepened.Primary);
+        Assert.Equal(baseline.Primary.Family, deepened.Primary.Family);
+        Assert.Equal(baseline.Primary.Origin.BarIndex, deepened.Primary.Origin.BarIndex);
+        Assert.Equal(baseline.Primary.End.BarIndex, deepened.Primary.End.BarIndex);
+        Assert.Equal(primaryPivots, deepened.Primary.Pivots.Select(pivot => pivot.BarIndex).ToArray());
+        Assert.True(TreeDepth(deepened.Primary) > selectedDepth);
+        if (alternatePivots is not null)
+        {
+            Assert.NotNull(deepened.Alternate);
+            Assert.Equal(alternatePivots, deepened.Alternate.Pivots.Select(pivot => pivot.BarIndex).ToArray());
+        }
+
+        Pattern child = baseline.Primary.Children[1];
+        CountSet deepenedChild = ElliottWaveAnalyzer.Analyze(
+            bars,
+            request with
+            {
+                DeepenOriginUtc = child.Origin.TimeUtc,
+                DeepenEndUtc = child.End.TimeUtc,
+            });
+        Assert.NotNull(deepenedChild.Primary);
+        Assert.Equal(primaryPivots, deepenedChild.Primary.Pivots.Select(pivot => pivot.BarIndex).ToArray());
+        Pattern sibling = deepenedChild.Primary.Children.Single(item =>
+            item.Origin.BarIndex == unrelatedChild.Origin.BarIndex && item.End.BarIndex == unrelatedChild.End.BarIndex);
+        Assert.Equal(unrelatedChildPivots, sibling.Pivots.Select(pivot => pivot.BarIndex).ToArray());
+        Pattern deepenedSelected = deepenedChild.Primary.Children.Single(item =>
+            item.Origin.BarIndex == child.Origin.BarIndex && item.End.BarIndex == child.End.BarIndex);
+        Assert.True(TreeDepth(deepenedSelected) > TreeDepth(child));
+        if (alternatePivots is not null)
+        {
+            Assert.NotNull(deepenedChild.Alternate);
+            Assert.Equal(alternatePivots, deepenedChild.Alternate.Pivots.Select(pivot => pivot.BarIndex).ToArray());
+        }
+    }
+
+    [Fact]
     public void Session_sized_window_meets_the_time_budget()
     {
         var bars = new Bar[2000];
@@ -537,7 +603,21 @@ public class NestedDegreeTests
         var watch = System.Diagnostics.Stopwatch.StartNew();
         ElliottWaveAnalyzer.Analyze(bars, new AnalysisRequest(14, 1.5, 2000, 5, 3, Degree.Minute));
         watch.Stop();
-        Assert.True(watch.Elapsed.TotalMilliseconds < 250, $"elapsed {watch.Elapsed.TotalMilliseconds:0} ms");
+        Console.WriteLine($"DAY-11 2000 bars depth 3: {watch.Elapsed.TotalMilliseconds:0} ms");
+        Assert.True(watch.Elapsed.TotalMilliseconds < 250, $"2000 bars depth 3 elapsed {watch.Elapsed.TotalMilliseconds:0} ms");
+
+        Bar[] longer = LongSwingBars(5000);
+        watch.Restart();
+        ElliottWaveAnalyzer.Analyze(longer, new AnalysisRequest(14, 1.5, 5000, 5, 3, Degree.Minute));
+        watch.Stop();
+        Console.WriteLine($"DAY-11 5000 bars depth 3: {watch.Elapsed.TotalMilliseconds:0} ms");
+        Assert.True(watch.Elapsed.TotalMilliseconds < 250, $"5000 bars depth 3 elapsed {watch.Elapsed.TotalMilliseconds:0} ms");
+
+        watch.Restart();
+        ElliottWaveAnalyzer.Analyze(longer, new AnalysisRequest(14, 1.5, 5000, 5, 4, Degree.Minute));
+        watch.Stop();
+        Console.WriteLine($"DAY-11 5000 bars depth 4: {watch.Elapsed.TotalMilliseconds:0} ms");
+        Assert.True(watch.Elapsed.TotalMilliseconds < 250, $"5000 bars depth 4 elapsed {watch.Elapsed.TotalMilliseconds:0} ms");
     }
 
     private static Pattern LiveImpulseWithExpandedFlatWave2()
@@ -725,6 +805,14 @@ public class NestedDegreeTests
             [],
             running,
             style);
+
+    private static int TreeDepth(Pattern pattern)
+    {
+        int deepest = 1;
+        foreach (Pattern child in pattern.Children)
+            deepest = Math.Max(deepest, 1 + TreeDepth(child));
+        return deepest;
+    }
 
     private static Swing SwingAt(int bar, double price, SwingKind kind) =>
         new(bar, bar, DateTime.UnixEpoch.AddMinutes(bar), price, kind, false);

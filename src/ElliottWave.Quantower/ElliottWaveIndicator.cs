@@ -112,7 +112,7 @@ public sealed class ElliottWaveIndicator : Indicator
     })]
     public string AnchorDegree { get; set; } = "Minute";
 
-    [InputParameter("Depth", 100, 1, 4, 1, 0)]
+    [InputParameter("Depth", 100, 1, 5, 1, 0)]
     public int Depth { get; set; } = 3;
 
     [InputParameter("Preset", 105, variants: new object[]
@@ -163,8 +163,18 @@ public sealed class ElliottWaveIndicator : Indicator
         "Unpin", PointerMode.Unpin,
         "Force pivot", PointerMode.ForcePivot,
         "Clear forced pivots", PointerMode.ClearForced,
+        "Deepen wave", PointerMode.DeepenWave,
     })]
     public PointerMode Pointer { get; set; } = PointerMode.Off;
+
+    [InputParameter("Deepen selected wave", 156)]
+    public bool DeepenSelectedWave { get; set; }
+
+    [InputParameter("Deepened wave origin UTC", 157)]
+    public string DeepenOriginUtc { get; set; } = "";
+
+    [InputParameter("Deepened wave end UTC", 158)]
+    public string DeepenEndUtc { get; set; } = "";
 
     [InputParameter("Bias", 140, variants: new object[]
     {
@@ -355,6 +365,7 @@ public sealed class ElliottWaveIndicator : Indicator
 
         ApplyPreset();
         ApplyPointer();
+        ApplyDeepen();
         double tick = Symbol != null && Symbol.TickSize > 0 ? Symbol.TickSize : 0.01;
         string analysis = AnalysisSignature.Build(
             AtrLength,
@@ -379,7 +390,9 @@ public sealed class ElliottWaveIndicator : Indicator
             StrictS2,
             StrictS3,
             StrictS4,
-            StrictS5);
+            StrictS5,
+            DeepenSelectedWave ? DeepenOriginUtc : "",
+            DeepenSelectedWave ? DeepenEndUtc : "");
         EvidenceSelection? emphasis = SharedCounts.Read(SymbolName(), PeriodName())?.Selection;
         string display = $"{Shown}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}|{LabelPlate.ToArgb()}|{LabelText.ToArgb()}";
         bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis);
@@ -809,7 +822,9 @@ public sealed class ElliottWaveIndicator : Indicator
                 StrictS2,
                 StrictS3,
                 StrictS4,
-                StrictS5),
+                StrictS5,
+                DeepenSelectedWave ? ParseTime(DeepenOriginUtc) : null,
+                DeepenSelectedWave ? ParseTime(DeepenEndUtc) : null),
             SymbolName(),
             PeriodName());
         if (!string.IsNullOrEmpty(sessionNotice))
@@ -1032,6 +1047,24 @@ public sealed class ElliottWaveIndicator : Indicator
         }
     }
 
+    private void ApplyDeepen()
+    {
+        if (!DeepenSelectedWave)
+        {
+            DeepenOriginUtc = "";
+            DeepenEndUtc = "";
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(DeepenOriginUtc) && !string.IsNullOrEmpty(DeepenEndUtc))
+            return;
+        if (cache.Counts.Choose(Shown) is not Pattern shown)
+            return;
+
+        DeepenOriginUtc = shown.Origin.TimeUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
+        DeepenEndUtc = shown.End.TimeUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
+    }
+
     private void OnChartMouseMove(object? sender, ChartMouseNativeEventArgs args)
     {
         hoverActive = true;
@@ -1173,7 +1206,7 @@ public sealed class ElliottWaveIndicator : Indicator
 
     private void OnChartMouseDown(object? sender, ChartMouseNativeEventArgs args)
     {
-        if (Pointer is not (PointerMode.PinOrigin or PointerMode.ForcePivot))
+        if (Pointer is not (PointerMode.PinOrigin or PointerMode.ForcePivot or PointerMode.DeepenWave))
             return;
         if (args.Button != NativeMouseButtons.Left || CurrentChart?.MainWindow is null)
             return;
@@ -1183,12 +1216,40 @@ public sealed class ElliottWaveIndicator : Indicator
         DateTime time = CurrentChart.MainWindow.CoordinatesConverter.GetTime(args.Location.X);
         DateTime barTime = NearestBarTime(time);
         string text = barTime.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
-        if (Pointer == PointerMode.PinOrigin)
+        if (Pointer == PointerMode.DeepenWave)
+        {
+            Pattern? wave = cache.Counts.Choose(Shown) is Pattern shown ? WaveAt(shown, barTime) : null;
+            if (wave is not null)
+            {
+                DeepenSelectedWave = true;
+                DeepenOriginUtc = wave.Origin.TimeUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
+                DeepenEndUtc = wave.End.TimeUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
+            }
+        }
+        else if (Pointer == PointerMode.PinOrigin)
             PinnedOriginUtc = text;
         else
             ForcedPivotsUtc = string.IsNullOrEmpty(ForcedPivotsUtc) ? text : ForcedPivotsUtc + "|" + text;
         Pointer = PointerMode.Off;
         args.Handled = true;
+    }
+
+    private static Pattern? WaveAt(Pattern pattern, DateTime barTime)
+    {
+        Pattern? best = null;
+        Walk(pattern);
+        return best;
+
+        void Walk(Pattern current)
+        {
+            if (barTime < current.Origin.TimeUtc || barTime > current.End.TimeUtc)
+                return;
+            if (best is null
+                || current.End.BarIndex - current.Origin.BarIndex < best.End.BarIndex - best.Origin.BarIndex)
+                best = current;
+            foreach (Pattern child in current.Children)
+                Walk(child);
+        }
     }
 
     private DateTime NearestBarTime(DateTime time)
@@ -1254,4 +1315,5 @@ public enum PointerMode
     Unpin,
     ForcePivot,
     ClearForced,
+    DeepenWave,
 }
