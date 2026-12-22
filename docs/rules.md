@@ -130,7 +130,7 @@ The anchor degree is the degree of the top-level pattern. Depth counts the top p
 
 | ID | Rule | Class | Profile | PR | Status | Test |
 | --- | --- | --- | --- | --- | --- | --- |
-| SWG-1 | The analyzer builds a minor zigzag with the request ATR length and ATR multiple, and a major zigzag with the same ATR length and `AtrMultiple * 2.5`. Depth 1 uses the minor zigzag only. Depth above 1 uses minor swings for the bottom degree and major swings as candidate endpoints for the top degree. A confirmed swing on either scale keeps its bar time and price when later bars are appended. Each scale keeps at most 64 swings. The minor cap notice stays `Swing cap was hit.` The major cap notice is `Major swing cap was hit.` A pin is resolved on the minor swings, as DAY-8 already does. | Product | Orthodox | Q-04 | Implemented | `Second_scale_does_not_change_depth_one` |
+| SWG-1 | The analyzer builds scale 0, the minor zigzag, with the request ATR length and ATR multiple. Each further scale multiplies the ATR multiple by `ScaleMultiple` 2.5 while that scale still has at least `MinSwingsForScale` 6 swings. Depth 1 uses scale 0 only. Depth above 1 uses scale 0 for the bottom degree and scale 1 for the top degree. A further coarser scale is searched when it still holds a swing older than the scale-0 cap, and that older swing may be an endpoint. A confirmed swing on any scale keeps its bar time and price when later bars are appended. Each swing scale keeps at most 64 swings of that scale. When scale 0 is truncated, the notice stays `Swing cap was hit.` When a coarser scale is truncated, the notice names that scale. A pin resolves on scale 0. | Product | Orthodox | E-08 | Implemented | `Second_scale_does_not_change_depth_one` |
 
 Chart glyphs. A pattern whose degree is still Unassigned keeps the Intermediate glyphs. PR-06 assigns the anchor degree and uses that row.
 
@@ -238,7 +238,7 @@ A hypothesis is a completed pattern or a phase that has printed its pivots so fa
 | DAY-5 | `InvalidationTouched` is evaluated on each tick against the cached price and does not rescan. `WaveCompleted` is set when a pivot changes from Developing to Confirmed. Each event fires once per key: symbol, period, event type, and pivot time or invalidation price. | Product | Orthodox | PR-08 | Implemented | `Alert_fires_once_per_event` |
 | DAY-6 | Regular session limits which bars are passed in. ATR, swings, and time ratios see that filtered series only, so an overnight gap is not duration. The core does not know the exchange. | Product | Orthodox | PR-09 | Implemented | `Session_window_does_not_change_a_rule` |
 | DAY-7 | Higher-timeframe bias reorders the primary and the alternate. It never deletes a valid opposite count. The higher-timeframe series excludes its forming bar. | Product | Orthodox | PR-12 | Implemented | `Bias_off_keeps_the_opposite_count` |
-| DAY-8 | A pinned origin, and any forced pivot, is honored by the search. Pins are keyed by bar time in UTC. A pin on a bar that is not a swing moves to the nearest swing, and the notice says so. The search still keeps the last 64 swings. A pin older than that window returns no count, and the notice says the pin is outside the cap. | Product | Orthodox | PR-11 | Implemented | `Pinned_origin_is_respected` |
+| DAY-8 | A pinned origin, and any forced pivot, is honored by the search. Pins are keyed by bar time in UTC. A pin on a bar that is not a swing moves to the nearest swing, and the notice says so. A pin resolves on scale 0. Each swing scale keeps at most 64 swings. A pin older than the scale-0 cap returns no count, and the notice says the pin is outside the cap, unless the request depth is above 1 and a coarser kept scale still contains that swing. | Product | Orthodox | E-08 | Implemented | `Pinned_origin_is_respected` |
 | DAY-9 | Switching primary and alternate reads the cached result and does not call `Analyze`. | Product | Orthodox | PR-09 | Implemented | `Count_slot_selects_without_rescan` |
 | DAY-10 | Fib, channel, Channel degree, reasoning, invalidation, target, degree-visibility, and context toggles change the scene only. Show wave lines, Minimum wave pixels, Hover evidence, Label plate, and Label text change the chart only. None of these settings call `Analyze`. | Product | Orthodox | R-02 | Implemented | `Evidence_toggle_does_not_rescan` |
 | DAY-13 | After the primary is chosen, the scene may draw one context pattern. The context pattern is the highest-scoring valid completed pattern whose end bar is the primary origin bar, whose degree is the primary degree or one degree higher, and that is structurally different from the primary. Context labels and context wave lines are drawn. Context fibs, channels, targets, and invalidation are not drawn. The primary invalidation stays the drawn invalidation. Hiding context does not change the primary or the alternate. `Show context` defaults to On. Toggling it does not call `Analyze`. | Product | Orthodox | Q-05 | Implemented | `Context_draws_the_completed_impulse_before_the_correction` |
@@ -315,7 +315,7 @@ Guideline weights live in `Guidelines/Weights.cs` from PR-07. PR-03 uses the row
 
 ## Search limits
 
-The live search keeps the last 64 swings. `Search_keeps_the_last_64_swings` covers that cap. Raising it from the PR-01 cap of 48 did not change the winner of any PR-01 fixture. Nested patterns assign groups of those pivots to children. When the cap drops an older pivot, the reasoning says the swing cap was hit. A pinned origin does not raise that cap.
+Each swing scale keeps at most 64 swings of that scale. `Search_keeps_the_last_64_swings` covers that per-scale cap. Scale 0 still keeps the last 64 of a 70-swing series, bars 6 through 69. Raising the cap from the PR-01 cap of 48 did not change the winner of any PR-01 fixture. Nested patterns assign groups of those pivots to children. When scale 0 drops an older pivot, the reasoning says the swing cap was hit. When a coarser scale is truncated, the notice names that scale. A pinned origin does not raise the cap. A swing older than the scale-0 cap can still be an endpoint of a coarser-scale count.
 
 | Limit | Value |
 | --- | --- |
@@ -329,7 +329,8 @@ The live search keeps the last 64 swings. `Search_keeps_the_last_64_swings` cove
 | Default window | 400 bars |
 | Maximum window | 5,000 bars |
 | CoverageScoreFloor | 40 |
-| Major swing ATR multiple | 2.5 times the request ATR multiple |
+| ScaleMultiple | 2.5 |
+| MinSwingsForScale | 6 |
 
 Max swing step is clamped to the inclusive range 1..11 inside the analyzer from PR-02. The scanner still walks odd index steps, as PR-01 does.
 
@@ -341,8 +342,8 @@ These names are reserved by `docs/elwave-plan.md`. E-01 records the names. The p
 | --- | --- | --- | --- |
 | ChildScoreShare | 0.30 | Implemented | E-03 |
 | FrequencyPenalty | 4 | Implemented | E-05 |
-| ScaleMultiple | unset | Planned | E-08 |
-| MinSwingsForScale | unset | Planned | E-08 |
+| ScaleMultiple | 2.5 | Implemented | E-08 |
+| MinSwingsForScale | 6 | Implemented | E-08 |
 | LatticeCap | unset | Planned | E-13 |
 | TimeClusterBars | unset | Planned | E-15 |
 | VisitWindowPad | 1 | Implemented | E-07 |
