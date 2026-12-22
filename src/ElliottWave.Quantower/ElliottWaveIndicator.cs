@@ -176,11 +176,22 @@ public sealed class ElliottWaveIndicator : Indicator
         "Force pivot", PointerMode.ForcePivot,
         "Clear forced pivots", PointerMode.ClearForced,
         "Deepen wave", PointerMode.DeepenWave,
+        "Mark analyst pivot", PointerMode.MarkAnalystPivot,
+        "Clear analyst pivots", PointerMode.ClearAnalystPivots,
     })]
     public PointerMode Pointer { get; set; } = PointerMode.Off;
 
     [InputParameter("Log scale", 155)]
     public bool LogScale { get; set; }
+
+    [InputParameter("Analyst mode", 161)]
+    public bool AnalystMode { get; set; }
+
+    [InputParameter("Analyst family", 162)]
+    public string AnalystFamily { get; set; } = "Impulse";
+
+    [InputParameter("Analyst pivots UTC", 163)]
+    public string AnalystPivotsUtc { get; set; } = "";
 
     [InputParameter("Deepen selected wave", 156)]
     public bool DeepenSelectedWave { get; set; }
@@ -424,7 +435,10 @@ public sealed class ElliottWaveIndicator : Indicator
             DeepenSelectedWave ? DeepenEndUtc : "",
             DeepenSelectedWave ? DeepenSlot.ToString() : "",
             DeepenSelectedWave ? DeepenFamily : "",
-            LogScale);
+            LogScale,
+            AnalystMode,
+            AnalystMode ? AnalystFamily : "",
+            AnalystMode ? AnalystPivotsUtc : "");
         EvidenceSelection? emphasis = SharedCounts.Read(SymbolName(), PeriodName())?.Selection;
         string display = $"{Shown}|{LatticeCount}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}|{LabelPlate.ToArgb()}|{LabelText.ToArgb()}";
         bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis);
@@ -879,7 +893,10 @@ public sealed class ElliottWaveIndicator : Indicator
                 DeepenSelectedWave ? ParseTime(DeepenEndUtc) : null,
                 DeepenSlot,
                 DeepenSelectedWave ? ParseFamily(DeepenFamily) : null,
-                LogScale: LogScale),
+                LogScale: LogScale,
+                AnalystMode: AnalystMode,
+                AnalystFamily: ParseFamily(AnalystFamily) ?? PatternFamily.Impulse,
+                AnalystPivots: AnalystMode ? ParseAnalystPivots(AnalystPivotsUtc) : null),
             SymbolName(),
             PeriodName());
         if (!string.IsNullOrEmpty(sessionNotice))
@@ -1114,6 +1131,11 @@ public sealed class ElliottWaveIndicator : Indicator
             PinnedOriginUtc = "";
             Pointer = PointerMode.Off;
         }
+        else if (Pointer == PointerMode.ClearAnalystPivots)
+        {
+            AnalystPivotsUtc = "";
+            Pointer = PointerMode.Off;
+        }
     }
 
     private void ApplyDeepen()
@@ -1311,7 +1333,7 @@ public sealed class ElliottWaveIndicator : Indicator
 
     private void OnChartMouseDown(object? sender, ChartMouseNativeEventArgs args)
     {
-        if (Pointer is not (PointerMode.PinOrigin or PointerMode.ForcePivot or PointerMode.DeepenWave))
+        if (Pointer is not (PointerMode.PinOrigin or PointerMode.ForcePivot or PointerMode.DeepenWave or PointerMode.MarkAnalystPivot))
             return;
         if (args.Button != NativeMouseButtons.Left || CurrentChart?.MainWindow is null)
             return;
@@ -1335,6 +1357,13 @@ public sealed class ElliottWaveIndicator : Indicator
         }
         else if (Pointer == PointerMode.PinOrigin)
             PinnedOriginUtc = text;
+        else if (Pointer == PointerMode.MarkAnalystPivot)
+        {
+            string mark = AnalystMark(barTime, args.Location.Y);
+            AnalystPivotsUtc = string.IsNullOrEmpty(AnalystPivotsUtc) ? mark : AnalystPivotsUtc + "|" + mark;
+            args.Handled = true;
+            return;
+        }
         else
             ForcedPivotsUtc = string.IsNullOrEmpty(ForcedPivotsUtc) ? text : ForcedPivotsUtc + "|" + text;
         Pointer = PointerMode.Off;
@@ -1416,6 +1445,41 @@ public sealed class ElliottWaveIndicator : Indicator
 
         return times;
     }
+
+    private string AnalystMark(DateTime barTime, int y)
+    {
+        double click = CurrentChart!.MainWindow!.CoordinatesConverter.GetPrice(y);
+        double high = click;
+        double low = click;
+        for (int i = 0; i < HistoricalData.Count; i++)
+        {
+            if (HistoricalData[i, SeekOriginHistory.Begin] is not HistoryItemBar item)
+                continue;
+            if (item.TimeLeft != barTime)
+                continue;
+            high = item.High;
+            low = item.Low;
+            break;
+        }
+
+        string kind = Math.Abs(click - high) <= Math.Abs(click - low) ? "H" : "L";
+        return barTime.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture) + "|" + kind;
+    }
+
+    private static List<ManualPivot> ParseAnalystPivots(string text)
+    {
+        var pivots = new List<ManualPivot>();
+        string[] parts = text.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        for (int i = 0; i + 1 < parts.Length; i += 2)
+        {
+            if (ParseTime(parts[i]) is not DateTime time)
+                continue;
+            SwingKind kind = parts[i + 1] == "H" ? SwingKind.High : SwingKind.Low;
+            pivots.Add(new ManualPivot(time, kind));
+        }
+
+        return pivots;
+    }
 }
 
 public enum PointerMode
@@ -1426,4 +1490,6 @@ public enum PointerMode
     ForcePivot,
     ClearForced,
     DeepenWave,
+    MarkAnalystPivot,
+    ClearAnalystPivots,
 }

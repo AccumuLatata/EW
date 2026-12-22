@@ -7,7 +7,8 @@ public sealed record CountSet(
     Pattern? Context = null,
     IReadOnlyList<Pattern>? ContextChain = null,
     IReadOnlyList<LatticeMember>? Lattice = null,
-    IReadOnlyList<FamilyVerdict>? Alternatives = null)
+    IReadOnlyList<FamilyVerdict>? Alternatives = null,
+    ManualCheck? Manual = null)
 {
     public static CountSet Empty { get; } = new(null, null);
 

@@ -23,7 +23,10 @@ public sealed record AnalysisRequest(
     DateTime? DeepenEndUtc = null,
     CountSlot DeepenSlot = CountSlot.Primary,
     PatternFamily? DeepenFamily = null,
-    bool LogScale = false)
+    bool LogScale = false,
+    bool AnalystMode = false,
+    PatternFamily AnalystFamily = PatternFamily.Impulse,
+    IReadOnlyList<ManualPivot>? AnalystPivots = null)
 {
     public const int MinSwingStep = 1;
     public const int MaxSwingStepLimit = 11;
@@ -274,7 +277,52 @@ public static class ElliottWaveAnalyzer
             chosen = PatternRank.AttachLattice(chosen, found, bars[^1].Close, latestSwing, latestPrice);
         }
         chosen = SpanAlternatives.Attach(chosen, bars, kept, found, request.ClampedSwingStep);
+        if (request.AnalystMode)
+            chosen = ApplyManual(chosen, bars, request);
         return new AnalysisRun(chosen, swings, major, lastAtr, scales);
+    }
+
+    private static CountSet ApplyManual(CountSet chosen, IReadOnlyList<Bar> bars, AnalysisRequest request)
+    {
+        IReadOnlyList<ManualPivot> pivots = request.AnalystPivots ?? [];
+        if (pivots.Count == 0)
+            return chosen;
+
+        ManualCheck check = ManualCount.Check(bars, request.AnalystFamily, pivots);
+        if (!check.Passed)
+        {
+            string notice = "Manual count check failed: " + check.FailedRule + ".";
+            return chosen with
+            {
+                Notice = string.IsNullOrEmpty(chosen.Notice) ? notice : chosen.Notice + " " + notice,
+                Manual = check,
+            };
+        }
+
+        Pattern drawn = DegreeMeasure.Assign(check.Count!);
+        CountSet basis = chosen;
+        if (request.PinnedOriginUtc is null)
+        {
+            CountSet pinned = Analyze(
+                bars,
+                request with
+                {
+                    AnalystMode = false,
+                    AnalystPivots = null,
+                    PinnedOriginUtc = drawn.Origin.TimeUtc,
+                });
+            basis = pinned.Primary is null
+                ? chosen with { Notice = string.IsNullOrEmpty(pinned.Notice) ? chosen.Notice : Join(chosen.Notice, pinned.Notice) }
+                : pinned;
+        }
+
+        string passed = "Manual count check passed. Origin " + drawn.Origin.TimeUtc.ToString("o", System.Globalization.CultureInfo.InvariantCulture) + ".";
+        return basis with
+        {
+            Primary = drawn,
+            Notice = Join(basis.Notice, passed),
+            Manual = check with { Count = drawn },
+        };
     }
 
     private static bool SameLatticePattern(Pattern left, Pattern right) =>
