@@ -663,21 +663,21 @@ Only these existing tests may change assertions, and only in the pull request na
 
 | Test | Pull request | Allowed change |
 | --- | --- | --- |
-| `Nested_impulse_primary_is_locked` | E-03 only if NestedImpulse flips, otherwise E-04 | Primary family Impulse, origin 0, end 21. Alternate family as recorded |
+| `Nested_impulse_primary_is_locked` | E-03 only if NestedImpulse flips, otherwise E-04. E-09 if the measured degree changes | Primary family Impulse, origin 0, end 21. Alternate family as recorded. E-09 may change degree only |
 | `Nested_impulse_baseline_is_locked` | Same as the primary lock | Same |
 | `Coverage_prefers_the_motive_that_contains_the_corrective` | E-04 | Primary becomes Impulse |
-| `Anchor_miss_keeps_the_built_degree` | E-04 for family and pivots. E-09 for notice text | Family, pivots, then notice |
-| `Nested_impulse_scene_is_locked` | E-04, then E-10 for context counts only | New recorded scene |
-| `Nested_impulse_default_scene_stays_locked` | E-04, then E-10 for context counts only | New recorded counts |
-| `Nested_impulse_scene_stays_locked` | E-04, then E-10 for context counts only | New recorded counts |
+| `Anchor_miss_keeps_the_built_degree` | E-04 for family and pivots. E-09 for notice text and degree | Family, pivots, then notice and measured degree |
+| `Nested_impulse_scene_is_locked` | E-04, then E-09 if the measured degree changes, then E-10 for context counts only | New recorded scene |
+| `Nested_impulse_default_scene_stays_locked` | E-04, then E-09 if the measured degree changes, then E-10 for context counts only | New recorded counts |
+| `Nested_impulse_scene_stays_locked` | E-04, then E-09 if the measured degree changes, then E-10 for context counts only | New recorded counts |
 | `Nested_impulse_label_stacks_are_locked` | E-04, then E-09 if the measured degree changes | New recorded stacks |
 | `Impulse_lines_carry_the_pattern_degree` | E-04, then E-09 if the measured degree changes | Degrees of the new primary |
-| `Child_channel_lines_carry_the_child_degree` | E-04 | Channel count and degree of the new primary |
-| `Labels_carry_the_pivot_bar` | E-04 | Labels of the new primary |
-| `Top_channel_degree_draws_the_shown_count_only` | E-04 | Channel counts of the new primary and alternate |
-| `All_visible_channel_degree_draws_child_channels` | E-04 | Channel counts of the new primary |
-| `Hover_child_wave_selects_the_child_fib` | E-04 | Child label of the new primary |
-| `Hidden_shown_degree_draws_no_top_channel` | E-04 | Only if the NestedImpulse alternate degree changes |
+| `Child_channel_lines_carry_the_child_degree` | E-04, then E-09 if the measured degree changes | Channel count and degree of the new primary |
+| `Labels_carry_the_pivot_bar` | E-04, then E-09 if the measured degree changes | Labels of the new primary |
+| `Top_channel_degree_draws_the_shown_count_only` | E-04, then E-09 if the measured degree changes | Channel counts of the new primary and alternate |
+| `All_visible_channel_degree_draws_child_channels` | E-04, then E-09 if the measured degree changes | Channel counts of the new primary |
+| `Hover_child_wave_selects_the_child_fib` | E-04, then E-09 if the measured degree changes | Child label of the new primary |
+| `Hidden_shown_degree_draws_no_top_channel` | E-04, then E-09 if the measured degree changes | Only if the NestedImpulse alternate degree changes |
 | `Decline_then_correction_primary_is_locked` | E-04 | Only if the recorded primary changes. End bar stays the last bar |
 | `Textbook_zigzag_outranks_a_weak_impulse_on_the_same_end` | E-04 | Only if a covering nested motive scores at least 40 |
 | `Pr03_zigzag_still_counts` | E-04 | Same condition |
