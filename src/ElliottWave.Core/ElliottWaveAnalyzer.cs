@@ -35,12 +35,22 @@ public sealed record AnalysisRequest(
     public int ClampedDepth => Math.Clamp(Depth, 1, Degree.MaxDepth);
 }
 
-public readonly record struct AnalysisRun(CountSet Counts, IReadOnlyList<Swing> Swings, IReadOnlyList<Swing>? MajorSwings = null, double LastAtr = 0);
+public readonly record struct AnalysisRun(
+    CountSet Counts,
+    IReadOnlyList<Swing> Swings,
+    IReadOnlyList<Swing>? MajorSwings = null,
+    double LastAtr = 0,
+    IReadOnlyList<IReadOnlyList<Swing>>? Scales = null);
 
 public static class ElliottWaveAnalyzer
 {
     public const double MajorSwingMultiple = 2.5;
+    public const double ScaleMultiple = 2.5;
+    public const int MinSwingsForScale = 6;
     public const string MajorSwingCapNotice = "Major swing cap was hit.";
+
+    public static string ScaleCapNotice(int scale) =>
+        scale == 0 ? NestedSearch.SwingCapNotice : $"Swing scale {scale} cap was hit.";
 
     public static CountSet Analyze(IReadOnlyList<Bar> bars, AnalysisRequest? request = null)
     {
@@ -69,22 +79,40 @@ public static class ElliottWaveAnalyzer
             lastBarConfirms: !request.LastBarForming);
         IReadOnlyList<Swing> swings = ForcedPivots.Apply(bars, detected, request.ForcedPivotUtc, out string? forcedNotice);
         Swing? pinnedSwing = ResolvePin(bars, swings, request.PinnedOriginUtc, out string? pinNotice);
-        IReadOnlyList<Swing> kept = RetainForSearch(swings, pinnedSwing, out bool capped, out bool pinOutsideCap);
+        IReadOnlyList<Swing> kept = RetainRecent(swings);
+        bool capped = swings.Count > ImpulseScanner.DefaultMaxSwings;
+        var scales = new List<IReadOnlyList<Swing>> { kept };
+        var scaleCapped = new List<bool> { capped };
         IReadOnlyList<Swing> major = [];
-        bool majorCapped = false;
         HashSet<int>? majorBars = null;
         if (request.ClampedDepth > 1)
         {
-            IReadOnlyList<Swing> detectedMajor = ZigZag.Detect(
-                bars,
-                Atr.Reversal(bars, request.AtrLength, request.AtrMultiple * MajorSwingMultiple),
-                lastBarConfirms: !request.LastBarForming);
-            majorCapped = detectedMajor.Count > ImpulseScanner.DefaultMaxSwings;
-            major = majorCapped
-                ? detectedMajor.Skip(detectedMajor.Count - ImpulseScanner.DefaultMaxSwings).ToArray()
-                : detectedMajor;
-            majorBars = major.Select(swing => swing.BarIndex).ToHashSet();
+            double multiple = request.AtrMultiple;
+            for (int scale = 1; scale < 8; scale++)
+            {
+                multiple *= ScaleMultiple;
+                IReadOnlyList<Swing> detectedScale = ZigZag.Detect(
+                    bars,
+                    Atr.Reversal(bars, request.AtrLength, multiple),
+                    lastBarConfirms: !request.LastBarForming);
+                if (detectedScale.Count < MinSwingsForScale)
+                    break;
+                bool truncated = detectedScale.Count > ImpulseScanner.DefaultMaxSwings;
+                IReadOnlyList<Swing> keptScale = truncated
+                    ? detectedScale.Skip(detectedScale.Count - ImpulseScanner.DefaultMaxSwings).ToArray()
+                    : detectedScale;
+                scales.Add(keptScale);
+                scaleCapped.Add(truncated);
+            }
+
+            if (scales.Count > 1)
+            {
+                major = scales[1];
+                majorBars = major.Select(swing => swing.BarIndex).ToHashSet();
+            }
         }
+
+        bool pinOutsideCap = PinOutsideCap(kept, pinnedSwing, capped, request.ClampedDepth, scales);
 
         var scanned = ImpulseScanner.Find(bars, kept, request.ClampedSwingStep);
         scanned.AddRange(CorrectiveScanner.Find(bars, kept, request.ClampedSwingStep));
@@ -98,11 +126,11 @@ public static class ElliottWaveAnalyzer
             ? bars[0].Index
             : bars[bars.Count - request.WindowBars].Index;
 
-        List<Pattern> found = BuildAtDepth(bars, kept, scanned, request, anchor, lastAtr, latestBar, windowStart, request.ClampedDepth, majorBars, major);
+        List<Pattern> found = BuildAtDepth(bars, kept, scanned, request, anchor, lastAtr, latestBar, windowStart, request.ClampedDepth, majorBars, major, scales);
         string? depthNotice = null;
         if (allowShallowFallback && request.ClampedDepth > 1 && found.Count == 0)
         {
-            List<Pattern> shallow = BuildAtDepth(bars, kept, scanned, request, anchor, lastAtr, latestBar, windowStart, 1, null, []);
+            List<Pattern> shallow = BuildAtDepth(bars, kept, scanned, request, anchor, lastAtr, latestBar, windowStart, 1, null, [], [kept]);
             if (shallow.Count > 0)
             {
                 found = shallow;
@@ -121,7 +149,7 @@ public static class ElliottWaveAnalyzer
             List<Pattern> atPin = found.Where(pattern => pattern.Origin.TimeUtc == pin.TimeUtc).ToList();
             if (allowShallowFallback && atPin.Count == 0 && request.ClampedDepth > 1 && !pinOutsideCap)
             {
-                List<Pattern> shallow = BuildAtDepth(bars, kept, scanned, request, anchor, lastAtr, latestBar, windowStart, 1, null, []);
+                List<Pattern> shallow = BuildAtDepth(bars, kept, scanned, request, anchor, lastAtr, latestBar, windowStart, 1, null, [], [kept]);
                 List<Pattern> shallowAtPin = shallow
                     .Where(pattern => pattern.Origin.TimeUtc == pin.TimeUtc)
                     .ToList();
@@ -160,9 +188,12 @@ public static class ElliottWaveAnalyzer
             latestPrice,
             request.Bias,
             higher);
-        string? notice = capped ? NestedSearch.SwingCapNotice : null;
-        if (majorCapped)
-            notice = Join(notice, MajorSwingCapNotice);
+        string? notice = null;
+        for (int scale = 0; scale < scaleCapped.Count; scale++)
+        {
+            if (scaleCapped[scale])
+                notice = Join(notice, ScaleCapNotice(scale));
+        }
         if (depthNotice is not null)
             notice = Join(notice, depthNotice);
         if (pinNotice is not null)
@@ -181,7 +212,7 @@ public static class ElliottWaveAnalyzer
             chosen = chosen with { Notice = notice };
         if (chosen.Primary is Pattern selected)
             chosen = chosen with { Context = ContextFor(contextPool, selected) };
-        return new AnalysisRun(chosen, swings, major, lastAtr);
+        return new AnalysisRun(chosen, swings, major, lastAtr, scales);
     }
 
     private static List<Pattern> BuildAtDepth(
@@ -195,7 +226,8 @@ public static class ElliottWaveAnalyzer
         int windowStart,
         int depth,
         HashSet<int>? majorBars,
-        IReadOnlyList<Swing> major)
+        IReadOnlyList<Swing> major,
+        IReadOnlyList<IReadOnlyList<Swing>> scales)
     {
         List<Pattern> found = NestedSearch.Complete(bars, kept, scanned, depth, anchor, majorBars);
         bool majorOutsideMinor = major.Any(swing => kept.All(minorSwing => minorSwing.BarIndex != swing.BarIndex));
@@ -206,6 +238,21 @@ public static class ElliottWaveAnalyzer
                 found = majorFound;
             else
                 found.AddRange(majorFound);
+        }
+
+        if (depth > 1 && kept.Count > 0)
+        {
+            int oldestMinor = kept[0].BarIndex;
+            for (int scale = 2; scale < scales.Count; scale++)
+            {
+                IReadOnlyList<Swing> coarse = scales[scale];
+                if (coarse.Count < 2 || coarse.All(swing => swing.BarIndex >= oldestMinor))
+                    continue;
+                HashSet<int> coarseBars = coarse.Select(swing => swing.BarIndex).ToHashSet();
+                List<Pattern> coarseFound = MajorNested(bars, kept, scanned, coarse, request, anchor, depth, coarseBars);
+                found.AddRange(coarseFound.Where(pattern =>
+                    pattern.Origin.BarIndex < oldestMinor || pattern.End.BarIndex < oldestMinor));
+            }
         }
         found = GuidelinePass.Apply(found, request.TickSize, lastAtr);
         List<Pattern> childPool = Flatten(found);
@@ -221,8 +268,22 @@ public static class ElliottWaveAnalyzer
         found.RemoveAll(pattern => pattern.End.BarIndex < windowStart);
         if (majorBars is not null)
         {
+            HashSet<int> endpointBars = [.. majorBars];
+            if (kept.Count > 0)
+            {
+                int oldestMinor = kept[0].BarIndex;
+                for (int scale = 2; scale < scales.Count; scale++)
+                {
+                    foreach (Swing swing in scales[scale])
+                    {
+                        if (swing.BarIndex < oldestMinor)
+                            endpointBars.Add(swing.BarIndex);
+                    }
+                }
+            }
+
             found.RemoveAll(pattern =>
-                pattern.Degree == anchor && !NestedSearch.TopEndpointsAreMajor(pattern, majorBars));
+                pattern.Degree == anchor && !NestedSearch.TopEndpointsAreMajor(pattern, endpointBars));
         }
 
         return StrictProfile.Apply(found, request);
@@ -333,16 +394,24 @@ public static class ElliottWaveAnalyzer
         return nearest;
     }
 
-    private static IReadOnlyList<Swing> RetainForSearch(
-        IReadOnlyList<Swing> swings,
+    private static bool PinOutsideCap(
+        IReadOnlyList<Swing> kept,
         Swing? pinned,
-        out bool capped,
-        out bool pinOutsideCap)
+        bool capped,
+        int depth,
+        IReadOnlyList<IReadOnlyList<Swing>> scales)
     {
-        capped = swings.Count > ImpulseScanner.DefaultMaxSwings;
-        IReadOnlyList<Swing> kept = RetainRecent(swings);
-        pinOutsideCap = capped && pinned is Swing pin && kept.Count > 0 && pin.BarIndex < kept[0].BarIndex;
-        return kept;
+        if (!capped || pinned is not Swing pin || kept.Count == 0 || pin.BarIndex >= kept[0].BarIndex)
+            return false;
+        if (depth <= 1)
+            return true;
+        for (int scale = 1; scale < scales.Count; scale++)
+        {
+            if (scales[scale].Any(swing => swing.BarIndex == pin.BarIndex || swing.TimeUtc == pin.TimeUtc))
+                return false;
+        }
+
+        return true;
     }
 
     private static List<Pattern> Flatten(IReadOnlyList<Pattern> patterns)

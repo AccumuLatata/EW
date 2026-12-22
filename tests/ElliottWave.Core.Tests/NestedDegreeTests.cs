@@ -412,6 +412,62 @@ public class NestedDegreeTests
         Assert.Contains("Swing cap was hit.", scene.Reasoning, StringComparison.Ordinal);
         if (selection.Primary is not null)
             Assert.True(selection.Primary.Origin.BarIndex >= 6);
+
+        Bar[] longer = LongSwingBars();
+        AnalysisRun scales = ElliottWaveAnalyzer.Run(longer, new AnalysisRequest(14, 1.5, 2000, 5, 3, Degree.Minute));
+        Assert.NotNull(scales.Scales);
+        Assert.True(scales.Scales.Count > 1);
+        for (int scale = 0; scale < scales.Scales.Count; scale++)
+        {
+            Assert.True(scales.Scales[scale].Count <= ImpulseScanner.DefaultMaxSwings);
+            if (scale > 0 && scales.Scales[scale].Count == ImpulseScanner.DefaultMaxSwings)
+                Assert.Contains(ElliottWaveAnalyzer.ScaleCapNotice(scale), scales.Counts.Notice ?? "", StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Long_series_keeps_a_swing_before_the_minor_cap()
+    {
+        Bar[] bars = LongSwingBars();
+        var request = new AnalysisRequest(14, 1.5, 2000, 5, 3, Degree.Minute);
+        AnalysisRun run = ElliottWaveAnalyzer.Run(bars, request);
+        IReadOnlyList<Swing> minor = ElliottWaveAnalyzer.RetainRecent(run.Swings);
+        Assert.True(run.Swings.Count > ImpulseScanner.DefaultMaxSwings);
+        Assert.NotNull(run.Scales);
+        int oldestKept = minor[0].BarIndex;
+        HashSet<int> coarseBars = run.Scales.Skip(1).SelectMany(scale => scale).Select(swing => swing.BarIndex).ToHashSet();
+        Swing older = Assert.Single(run.Swings.Where(swing => swing.BarIndex < oldestKept && coarseBars.Contains(swing.BarIndex)).Take(1));
+
+        Assert.NotNull(run.Counts.Primary);
+        bool olderEndpoint = EndpointBars(run.Counts.Primary).Any(bar => bar < oldestKept)
+            || (run.Counts.Alternate is Pattern alternate && EndpointBars(alternate).Any(bar => bar < oldestKept))
+            || (run.Counts.Context is Pattern context && EndpointBars(context).Any(bar => bar < oldestKept));
+        CountSet pinned = ElliottWaveAnalyzer.Analyze(bars, request with { PinnedOriginUtc = older.TimeUtc });
+        Assert.DoesNotContain("outside the last 64 swings", pinned.Notice ?? "", StringComparison.Ordinal);
+        Assert.True(olderEndpoint || pinned.Primary is not null);
+    }
+
+    private static IEnumerable<int> EndpointBars(Pattern pattern)
+    {
+        yield return pattern.Origin.BarIndex;
+        yield return pattern.End.BarIndex;
+        foreach (Pattern child in pattern.Children)
+        {
+            foreach (int bar in EndpointBars(child))
+                yield return bar;
+        }
+    }
+
+    private static Bar[] LongSwingBars()
+    {
+        var bars = new Bar[2000];
+        for (int i = 0; i < bars.Length; i++)
+        {
+            double price = 100 + Math.Sin(i / 3.0) * 8 + (i % 17) * 0.15;
+            bars[i] = Bar.Point(i, price);
+        }
+
+        return bars;
     }
 
     [Fact]
