@@ -66,6 +66,8 @@ public class ElwaveLockTests
     public void Corpus_baseline_primary_is_locked(string name)
     {
         Dictionary<string, string> reading = ReadReading(name);
+        foreach (string field in new[] { "baseline.family", "baseline.degree", "baseline.origin", "baseline.end", "baseline.invalidation", "baseline.next" })
+            Assert.False(string.IsNullOrWhiteSpace(reading[field]), field);
         double[] prices = ReadBars(name);
         int gapAfter = reading.TryGetValue("gapAfter", out string? gap) ? int.Parse(gap, CultureInfo.InvariantCulture) : -1;
         int depth = int.Parse(reading["depth"], CultureInfo.InvariantCulture);
@@ -79,6 +81,11 @@ public class ElwaveLockTests
         if (name == "NestedImpulse")
         {
             Assert.Equal("Impulse", reading["intended.family"]);
+            Assert.Equal("Minuette", reading["intended.degree"]);
+            Assert.Equal("0", reading["intended.origin"]);
+            Assert.Equal("21", reading["intended.end"]);
+            Assert.Equal("100", reading["intended.invalidation"]);
+            Assert.Equal("the pattern is complete, and the next structure is a bearish correction", reading["intended.next"]);
             Assert.NotEqual(reading["intended.family"], reading["baseline.family"]);
         }
     }
