@@ -15,16 +15,16 @@ public class ElwaveLockTests
         CountSet counts = ElliottWaveAnalyzer.Analyze(Points(NestedImpulse), Depth3());
 
         Assert.NotNull(counts.Primary);
-        Assert.Equal(PatternFamily.DoubleZigzag, counts.Primary.Family);
+        Assert.Equal(PatternFamily.Impulse, counts.Primary.Family);
         Assert.Equal("Minuette", counts.Primary.Degree);
         Assert.Equal(0, counts.Primary.Origin.BarIndex);
         Assert.Equal(21, counts.Primary.End.BarIndex);
         Assert.Equal(
-            [0, 3, 4, 5, 8, 13, 16, 21],
+            [0, 5, 8, 13, 16, 21],
             counts.Primary.Pivots.Select(pivot => pivot.BarIndex).ToArray());
         Assert.NotEmpty(counts.Primary.Children);
         Assert.NotNull(counts.Alternate);
-        Assert.Equal(PatternFamily.Zigzag, counts.Alternate.Family);
+        Assert.Equal(PatternFamily.DoubleZigzag, counts.Alternate.Family);
     }
 
     [Fact]
@@ -84,9 +84,11 @@ public class ElwaveLockTests
             Assert.Equal("Minuette", reading["intended.degree"]);
             Assert.Equal("0", reading["intended.origin"]);
             Assert.Equal("21", reading["intended.end"]);
-            Assert.Equal("100", reading["intended.invalidation"]);
+            Assert.Equal("190", reading["intended.invalidation"]);
             Assert.Equal("the pattern is complete, and the next structure is a bearish correction", reading["intended.next"]);
-            Assert.NotEqual(reading["intended.family"], reading["baseline.family"]);
+            Assert.Equal(reading["intended.family"], reading["baseline.family"]);
+            Assert.Equal(reading["intended.origin"], reading["baseline.origin"]);
+            Assert.Equal(reading["intended.end"], reading["baseline.end"]);
         }
     }
 

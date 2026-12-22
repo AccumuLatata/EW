@@ -10,7 +10,7 @@ public class CoverageRankingTests
         CountSet counts = ElliottWaveAnalyzer.Analyze(Points(NestedImpulse), Depth3());
 
         Assert.NotNull(counts.Primary);
-        Assert.Equal(PatternFamily.DoubleZigzag, counts.Primary.Family);
+        Assert.Equal(PatternFamily.Impulse, counts.Primary.Family);
         Assert.Equal(0, counts.Primary.Origin.BarIndex);
         Assert.Equal(21, counts.Primary.End.BarIndex);
         Assert.True(NestedImpulseScore() >= PatternRank.CoverageScoreFloor);

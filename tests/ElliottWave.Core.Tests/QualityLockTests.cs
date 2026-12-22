@@ -15,13 +15,13 @@ public class QualityLockTests
         CountSet counts = ElliottWaveAnalyzer.Analyze(Points(NestedImpulse), Depth3());
 
         Assert.NotNull(counts.Primary);
-        Assert.Equal(PatternFamily.DoubleZigzag, counts.Primary.Family);
+        Assert.Equal(PatternFamily.Impulse, counts.Primary.Family);
         Assert.Equal("Minuette", counts.Primary.Degree);
         Assert.Equal(0, counts.Primary.Origin.BarIndex);
         Assert.Equal(21, counts.Primary.End.BarIndex);
         Assert.NotEmpty(counts.Primary.Children);
         Assert.NotNull(counts.Alternate);
-        Assert.Equal(PatternFamily.Zigzag, counts.Alternate.Family);
+        Assert.Equal(PatternFamily.DoubleZigzag, counts.Alternate.Family);
     }
 
     // Q-02 updated the primary family and the alternate family. The covering impulse scored at least 40.

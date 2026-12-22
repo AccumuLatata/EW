@@ -10,18 +10,18 @@ public class DegreeNoticeTests
         CountSet counts = ElliottWaveAnalyzer.Analyze(Points(NestedImpulse), new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute));
 
         Assert.NotNull(counts.Primary);
-        Assert.Equal(PatternFamily.DoubleZigzag, counts.Primary.Family);
+        Assert.Equal(PatternFamily.Impulse, counts.Primary.Family);
         Assert.Equal("Minuette", counts.Primary.Degree);
         Assert.Equal(0, counts.Primary.Origin.BarIndex);
         Assert.Equal(21, counts.Primary.End.BarIndex);
         Assert.Equal(
-            [0, 3, 4, 5, 8, 13, 16, 21],
+            [0, 5, 8, 13, 16, 21],
             counts.Primary.Pivots.Select(pivot => pivot.BarIndex).ToArray());
 
         ChartScene scene = SceneBuilder.Build(counts.Primary, new SceneOptions(false, false, true));
-        Assert.Contains(scene.Labels, label => label.Text == Degree.Letter(counts.Primary.Degree, 'W'));
-        Assert.Contains(scene.Labels, label => label.Text == Degree.Letter(counts.Primary.Degree, 'Y'));
-        Assert.DoesNotContain(scene.Labels, label => label.Text == Degree.Letter(Degree.Minute, 'W'));
+        Assert.Contains(scene.Labels, label => label.Text == "(i)");
+        Assert.Contains(scene.Labels, label => label.Text == "(v)");
+        Assert.DoesNotContain(scene.Labels, label => label.Text == "((i))");
 
         Assert.Contains("Anchor Minute was not assembled", counts.Notice ?? "", StringComparison.Ordinal);
         Assert.Contains(counts.Primary.Degree, counts.Notice ?? "", StringComparison.Ordinal);
