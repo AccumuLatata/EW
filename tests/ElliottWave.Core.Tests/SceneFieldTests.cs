@@ -51,8 +51,9 @@ public class SceneFieldTests
         Assert.NotNull(counts.Primary);
         ChartScene scene = SceneBuilder.Build(counts.Primary, Intraday(), context: counts.Context);
         ChartLine[] channels = scene.Lines.Where(line => line.Kind == StrokeKind.Channel).ToArray();
-        Assert.Equal(4, channels.Length);
-        Assert.All(channels, line => Assert.Equal("Subminuette", line.Degree));
+        Assert.Equal(34, channels.Length);
+        Assert.Contains(channels, line => line.Degree == "Minuette");
+        Assert.Contains(channels, line => line.Degree == "Subminuette");
     }
 
     [Fact]

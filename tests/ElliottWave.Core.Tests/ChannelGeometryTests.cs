@@ -88,7 +88,7 @@ public class ChannelGeometryTests
         int alternateParentChannels = counts.Alternate.Channels.Count * 2;
         ChartScene alternateShown = SceneBuilder.Build(counts.Alternate, new SceneOptions(false, true, false));
         ChartScene alternateHidden = SceneBuilder.Build(counts.Alternate, new SceneOptions(false, false, false));
-        Assert.True(alternateShown.Lines.Count(line => line.Kind == StrokeKind.Channel) > alternateParentChannels);
+        Assert.Equal(alternateParentChannels, alternateShown.Lines.Count(line => line.Kind == StrokeKind.Channel));
         Assert.DoesNotContain(alternateHidden.Lines, line => line.Kind == StrokeKind.Channel);
     }
 

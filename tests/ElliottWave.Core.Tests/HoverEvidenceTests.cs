@@ -29,10 +29,10 @@ public class HoverEvidenceTests
     {
         CountSet counts = ElliottWaveAnalyzer.Analyze(Points(NestedImpulse), Depth3());
         Assert.NotNull(counts.Primary);
-        Pattern child = counts.Primary.Children.Single(pattern => pattern.Origin.BarIndex == 0 && pattern.End.BarIndex == 5);
+        Pattern child = counts.Primary.Children.Single(pattern => pattern.Origin.BarIndex == 5 && pattern.End.BarIndex == 8);
         Assert.Equal(PatternFamily.Zigzag, child.Family);
         Assert.Contains(child.Fibs, fib => fib.Name == "C of A");
-        var hit = new HoverHit(true, 0, "Subminuette", false, 5);
+        var hit = new HoverHit(true, 0, "Subminuette", false, 8);
         IReadOnlyList<ChartLine> selected = HoverEvidence.Select(counts.Primary, hit, channelHit: false);
         Assert.NotEmpty(selected);
         Assert.All(selected, line => Assert.StartsWith("C of A ", line.Label, StringComparison.Ordinal));

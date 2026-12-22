@@ -176,12 +176,17 @@ public static class PatternRank
                 .First();
     }
 
-    // COUNT-6. A corrective that is only the tail of a motive on the same latest swing drops out.
+    // COUNT-6. A corrective covered by a motive on the same latest swing drops out.
     // COUNT-1 then decides among what remains. A motive below the floor does not suppress anything.
     private static List<Pattern> PreferCoveringMotive(IReadOnlyList<Pattern> candidates)
     {
+        List<Pattern> sameSpan = candidates
+            .Where(motive => candidates.Any(corrective => SameSpanCovers(motive, corrective)))
+            .ToList();
         List<Pattern> kept = candidates
-            .Where(corrective => !candidates.Any(motive => Covers(motive, corrective)))
+            .Where(candidate => IsMotive(candidate.Family) || !candidates.Any(motive => Covers(motive, candidate)))
+            .Where(candidate => IsMotive(candidate.Family) || !sameSpan.Any(motive =>
+                motive.End.BarIndex == candidate.End.BarIndex && motive.Origin.BarIndex <= candidate.Origin.BarIndex))
             .ToList();
         return kept.Count == 0 ? candidates.ToList() : kept;
     }
@@ -192,9 +197,13 @@ public static class PatternRank
             return false;
         if (motive.NormalizedScore < CoverageScoreFloor)
             return false;
-        if (motive.Origin.BarIndex >= corrective.Origin.BarIndex)
-            return false;
         if (motive.End.BarIndex != corrective.End.BarIndex)
+            return false;
+
+        if (SameSpanCovers(motive, corrective))
+            return true;
+
+        if (motive.Origin.BarIndex >= corrective.Origin.BarIndex)
             return false;
 
         foreach (Swing pivot in corrective.Pivots)
@@ -204,6 +213,16 @@ public static class PatternRank
         }
 
         return true;
+    }
+
+    private static bool SameSpanCovers(Pattern motive, Pattern corrective)
+    {
+        if (!IsMotive(motive.Family) || IsMotive(corrective.Family))
+            return false;
+        if (motive.NormalizedScore < CoverageScoreFloor || motive.Children.Count == 0)
+            return false;
+        return corrective.Origin.BarIndex == motive.Origin.BarIndex
+            && corrective.End.BarIndex == motive.End.BarIndex;
     }
 
     private static bool IsMotive(PatternFamily family) =>

@@ -10,24 +10,17 @@ public class ChannelDegreeTests
         CountSet counts = ElliottWaveAnalyzer.Analyze(Points(NestedImpulse), Depth3());
         Assert.NotNull(counts.Primary);
         Assert.NotNull(counts.Alternate);
-        Assert.Equal(2, counts.Primary.Channels.Count);
-        Assert.All(counts.Primary.Channels, channel =>
-            Assert.Contains(counts.Primary.Children, child => child.Channels.Any(owned =>
-                owned.Name == channel.Name
-                && owned.Base.Bar1 == channel.Base.Bar1
-                && owned.Base.Bar2 == channel.Base.Bar2)));
+        Assert.Equal(3, counts.Primary.Channels.Count);
 
         ChartScene primary = SceneBuilder.Build(counts.Primary, Intraday(ChannelDegree.Top));
-        Assert.DoesNotContain(primary.Lines, line => line.Kind == StrokeKind.Channel);
+        Assert.Equal(6, primary.Lines.Count(line => line.Kind == StrokeKind.Channel));
 
-        Assert.Equal(PatternFamily.Zigzag, counts.Alternate.Family);
-        Assert.Equal(8, counts.Alternate.Origin.BarIndex);
+        Assert.Equal(PatternFamily.DoubleZigzag, counts.Alternate.Family);
+        Assert.Equal(0, counts.Alternate.Origin.BarIndex);
         Assert.Equal(21, counts.Alternate.End.BarIndex);
-        Assert.Single(counts.Alternate.Channels);
+        Assert.Equal(2, counts.Alternate.Channels.Count);
         ChartScene alternate = SceneBuilder.Build(counts.Alternate, Intraday(ChannelDegree.Top));
-        ChartLine[] channels = alternate.Lines.Where(line => line.Kind == StrokeKind.Channel).ToArray();
-        Assert.Equal(2, channels.Length);
-        Assert.All(channels, line => Assert.Equal("Minuette", line.Degree));
+        Assert.DoesNotContain(alternate.Lines, line => line.Kind == StrokeKind.Channel);
     }
 
     [Fact]
@@ -44,7 +37,7 @@ public class ChannelDegreeTests
             counts.Primary,
             new SceneOptions(false, true, false, ShowInvalidation: true, ShowTargets: false, VisibleDegrees: Visible(), ShowContext: true),
             context: counts.Context);
-        Assert.Equal(4, omitted.Lines.Count(line => line.Kind == StrokeKind.Channel));
+        Assert.Equal(34, omitted.Lines.Count(line => line.Kind == StrokeKind.Channel));
     }
 
     [Fact]

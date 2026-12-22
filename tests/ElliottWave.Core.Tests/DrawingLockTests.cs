@@ -15,35 +15,79 @@ public class DrawingLockTests
         CountSet counts = ElliottWaveAnalyzer.Analyze(Points(NestedImpulse), Depth3());
 
         Assert.NotNull(counts.Primary);
-        Assert.Equal(PatternFamily.DoubleZigzag, counts.Primary.Family);
+        Assert.Equal(PatternFamily.Impulse, counts.Primary.Family);
         Assert.Equal("Minuette", counts.Primary.Degree);
         Assert.Equal(0, counts.Primary.Origin.BarIndex);
         Assert.Equal(21, counts.Primary.End.BarIndex);
 
         ChartScene scene = SceneBuilder.Build(counts.Primary, Intraday(), context: counts.Context);
-        Assert.Equal(13, scene.Lines.Count(line => line.Kind == StrokeKind.Impulse));
-        Assert.Equal(4, scene.Lines.Count(line => line.Kind == StrokeKind.Channel));
-        Assert.Equal(9, scene.Labels.Count);
-        Assert.DoesNotContain(scene.Lines, line => line.Kind == StrokeKind.Invalidation);
+        Assert.Equal(26, scene.Lines.Count(line => line.Kind == StrokeKind.Impulse));
+        Assert.Equal(34, scene.Lines.Count(line => line.Kind == StrokeKind.Channel));
+        Assert.Equal(26, scene.Labels.Count);
+        Assert.Contains(scene.Lines, line => line.Kind == StrokeKind.Invalidation);
         Assert.Equal(
             [
-                "Impulse 0-3 100-170",
-                "Impulse 3-4 170-140",
-                "Impulse 4-5 140-190",
+                "Impulse 0-5 100-190",
                 "Impulse 5-8 190-150",
                 "Impulse 8-13 150-300",
                 "Impulse 13-16 300-240",
                 "Impulse 16-21 240-400",
-                "Channel 0-5 100-150",
-                "Channel 3-5 170-190",
+                "Invalidation - 190-190",
+                "Channel 0-21 100-231.25",
+                "Channel 5-21 190-290",
+                "Channel 5-21 190-410",
+                "Channel 8-21 150-328.75",
                 "Channel 8-21 150-296.25",
                 "Channel 13-21 300-390",
-                "Impulse 0-3 100-170",
+                "Impulse 0-1 100-130",
+                "Impulse 1-2 130-110",
+                "Impulse 2-3 110-170",
                 "Impulse 3-4 170-140",
                 "Impulse 4-5 140-190",
-                "Impulse 8-13 150-300",
-                "Impulse 13-16 300-240",
-                "Impulse 16-21 240-400",
+                "Channel 0-5 100-125",
+                "Channel 1-5 130-150",
+                "Channel 1-5 130-210",
+                "Channel 2-5 110-170",
+                "Channel 2-5 110-155",
+                "Channel 3-5 170-200",
+                "Channel 2-5 110-155",
+                "Channel 1-5 130-190",
+                "Impulse 5-6 190-170",
+                "Impulse 6-7 170-180",
+                "Impulse 7-8 180-150",
+                "Channel 5-8 190-175",
+                "Channel 6-8 170-160",
+                "Impulse 8-9 150-180",
+                "Impulse 9-10 180-160",
+                "Impulse 10-11 160-250",
+                "Impulse 11-12 250-200",
+                "Impulse 12-13 200-300",
+                "Channel 8-13 150-175",
+                "Channel 9-13 180-200",
+                "Channel 9-13 180-320",
+                "Channel 10-13 160-265",
+                "Channel 10-13 160-220",
+                "Channel 11-13 250-290",
+                "Channel 10-13 160-220",
+                "Channel 9-13 180-260",
+                "Impulse 13-14 300-270",
+                "Impulse 14-15 270-285",
+                "Impulse 15-16 285-240",
+                "Channel 13-16 300-277.5",
+                "Channel 14-16 270-255",
+                "Impulse 16-17 240-280",
+                "Impulse 17-18 280-250",
+                "Impulse 18-19 250-360",
+                "Impulse 19-20 360-310",
+                "Impulse 20-21 310-400",
+                "Channel 16-21 240-265",
+                "Channel 17-21 280-300",
+                "Channel 17-21 280-440",
+                "Channel 18-21 250-370",
+                "Channel 18-21 250-340",
+                "Channel 19-21 360-420",
+                "Channel 18-21 250-340",
+                "Channel 17-21 280-400",
             ],
             scene.Lines.Select(LineKey).ToArray());
     }
@@ -57,15 +101,32 @@ public class DrawingLockTests
         ChartScene scene = SceneBuilder.Build(counts.Primary, Intraday(), context: counts.Context);
         Assert.Equal(
             [
-                "14:05 190 (w) Minuette 0",
-                "14:08 150 (x) Minuette 0",
-                "14:21 400 (y) Minuette 0",
-                "14:03 170 a Subminuette 0",
-                "14:04 140 b Subminuette 0",
-                "14:05 190 c Subminuette 1",
-                "14:13 300 a Subminuette 0",
-                "14:16 240 b Subminuette 0",
-                "14:21 400 c Subminuette 1",
+                "14:05 190 (i) Minuette 0",
+                "14:08 150 (ii) Minuette 0",
+                "14:13 300 (iii) Minuette 0",
+                "14:16 240 (iv) Minuette 0",
+                "14:21 400 (v) Minuette 0",
+                "14:01 130 i Subminuette 0",
+                "14:02 110 ii Subminuette 0",
+                "14:03 170 iii Subminuette 0",
+                "14:04 140 iv Subminuette 0",
+                "14:05 190 v Subminuette 1",
+                "14:06 170 a Subminuette 0",
+                "14:07 180 b Subminuette 0",
+                "14:08 150 c Subminuette 1",
+                "14:09 180 i Subminuette 0",
+                "14:10 160 ii Subminuette 0",
+                "14:11 250 iii Subminuette 0",
+                "14:12 200 iv Subminuette 0",
+                "14:13 300 v Subminuette 1",
+                "14:14 270 a Subminuette 0",
+                "14:15 285 b Subminuette 0",
+                "14:16 240 c Subminuette 1",
+                "14:17 280 i Subminuette 0",
+                "14:18 250 ii Subminuette 0",
+                "14:19 360 iii Subminuette 0",
+                "14:20 310 iv Subminuette 0",
+                "14:21 400 v Subminuette 1",
             ],
             scene.Labels.Select(label => $"{label.Time:HH:mm} {label.Price:0.##} {label.Text} {label.Degree} {label.Stack}").ToArray());
 
@@ -73,7 +134,7 @@ public class DrawingLockTests
             .GroupBy(label => (label.Time, label.Price))
             .Where(group => group.Select(label => label.Degree).Distinct().Count() > 1)
             .ToArray();
-        Assert.Equal(2, shared.Length);
+        Assert.Equal(5, shared.Length);
         foreach (IGrouping<(DateTime Time, double Price), ChartLabel> group in shared)
         {
             ChartLabel parent = Assert.Single(group, label => label.Degree == "Minuette");
@@ -82,8 +143,8 @@ public class DrawingLockTests
             Assert.Equal(1, child.Stack);
         }
 
-        Assert.Contains(scene.Labels, label => label.Text == "(w)" && label.Degree == "Minuette" && label.Stack == 0);
-        Assert.Contains(scene.Labels, label => label.Text == "(y)" && label.Degree == "Minuette" && label.Stack == 0);
+        Assert.Contains(scene.Labels, label => label.Text == "(i)" && label.Degree == "Minuette" && label.Stack == 0);
+        Assert.Contains(scene.Labels, label => label.Text == "(v)" && label.Degree == "Minuette" && label.Stack == 0);
         Assert.Equal(2, scene.Labels.Count(label => label.Text == "c" && label.Degree == "Subminuette" && label.Stack == 1));
     }
 

@@ -10,7 +10,7 @@ public class CoverageRankingTests
         CountSet counts = ElliottWaveAnalyzer.Analyze(Points(NestedImpulse), Depth3());
 
         Assert.NotNull(counts.Primary);
-        Assert.Equal(PatternFamily.DoubleZigzag, counts.Primary.Family);
+        Assert.Equal(PatternFamily.Impulse, counts.Primary.Family);
         Assert.Equal(0, counts.Primary.Origin.BarIndex);
         Assert.Equal(21, counts.Primary.End.BarIndex);
         Assert.True(NestedImpulseScore() >= PatternRank.CoverageScoreFloor);
@@ -154,9 +154,13 @@ public class CoverageRankingTests
             return false;
         if (motive.NormalizedScore < PatternRank.CoverageScoreFloor)
             return false;
-        if (motive.Origin.BarIndex >= corrective.Origin.BarIndex)
-            return false;
         if (motive.End.BarIndex != corrective.End.BarIndex)
+            return false;
+        if (motive.Children.Count > 0
+            && corrective.Origin.BarIndex == motive.Origin.BarIndex
+            && corrective.End.BarIndex == motive.End.BarIndex)
+            return true;
+        if (motive.Origin.BarIndex >= corrective.Origin.BarIndex)
             return false;
         return corrective.Pivots.All(pivot => motive.Pivots.Any(item => item.BarIndex == pivot.BarIndex && item.Price == pivot.Price));
     }
