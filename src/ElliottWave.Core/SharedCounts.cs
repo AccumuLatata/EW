@@ -50,6 +50,17 @@ public static class SharedCounts
             return Find(symbol, period);
     }
 
+    public static IReadOnlyList<SharedCount> PublishedCounts()
+    {
+        lock (Gate)
+        {
+            return slots.Values
+                .OrderBy(slot => slot.Symbol, StringComparer.Ordinal)
+                .ThenBy(slot => slot.Period, StringComparer.Ordinal)
+                .ToArray();
+        }
+    }
+
     public static IReadOnlyList<string> Published()
     {
         lock (Gate)

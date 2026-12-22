@@ -2,7 +2,7 @@
 
 Elliott Wave indicator for Quantower (.NET 10, Quantower 1.146.1 or later). The finished build contract is [docs/implementation-plan.md](docs/implementation-plan.md). Count quality is [docs/quality-plan.md](docs/quality-plan.md). Chart drawing is [docs/drawing-plan.md](docs/drawing-plan.md). Learner use is [docs/learner-plan.md](docs/learner-plan.md). Label and panel readability is [docs/readability-plan.md](docs/readability-plan.md). The next contract, toward ELWAVE Pro’s chart reading, is [docs/elwave-plan.md](docs/elwave-plan.md). The rule catalog is [docs/rules.md](docs/rules.md).
 
-The counting engine is in `src/ElliottWave.Core`. It has no Quantower reference, so the rules can be tested on their own. `src/ElliottWave.Quantower` is the chart indicator. `src/ElliottWave.Quantower.Panel` is the reasoning panel. Both read the same cached count. The panel reads the chart whose symbol and period match its settings. One published chart needs no typing.
+The counting engine is in `src/ElliottWave.Core`. It has no Quantower reference, so the rules can be tested on their own. `src/ElliottWave.Quantower` is the chart indicator. `src/ElliottWave.Quantower.Panel` is the reasoning panel. Both read the same cached count. The panel reads the chart whose symbol and period match its settings. One published chart needs no typing. The Elliott Wave screener lists published symbols and periods from the stored DAY-28 summary. It does not call Analyze. A symbol with no published count stays empty.
 
 ```bash
 dotnet test ElliottWave.sln
@@ -79,6 +79,7 @@ These are the reading steps the finished indicator supports. They do not change 
 - Leave Analyst mode Off unless a marked count needs a catalog check. Mark analyst pivot records a bar high or low. The panel shows pass, fail, stored targets, and invalidation. A failed check stays off the drawn primary, and the notice names the rule.
 - Leave Deepen selected wave Off unless one wave needs one more nested degree. The action searches that wave on the shown count and leaves the other count unchanged.
 - Open the panel for the alternate sentence and the rule checklist. Match the panel symbol and period to the chart, or leave both blank when only one chart is published. The panel lists each wave of the selected count. Click or hover a wave to filter the checklist to that wave and emphasize that leg on the chart.
+- Open the Elliott Wave screener to rank published charts by the stored summary. Sort reads those published values. An unpublished symbol stays empty.
 
 Window mode is Chart, Last N bars, or Regular session. Chart is capped at 5,000 bars. Preset is Intraday, Swing, All, or Custom. Profile Orthodox ignores the Strict switches. Profile Strict drops a count that fails a switch that is on.
 
