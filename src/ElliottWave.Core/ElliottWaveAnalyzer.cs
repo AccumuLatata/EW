@@ -133,6 +133,8 @@ public static class ElliottWaveAnalyzer
             if (pattern.End.BarIndex >= windowStart)
                 contextPool.Add(pattern);
         }
+
+        contextPool = StrictProfile.Apply(contextPool, request);
         List<Pattern> found = KeepMajorEndpoints([.. accepted], anchor, majorBars, kept, scales);
         string? depthNotice = null;
         if (allowShallowFallback && request.ClampedDepth > 1 && found.Count == 0)
@@ -150,7 +152,7 @@ public static class ElliottWaveAnalyzer
             found.Clear();
 
         // Pinning keeps counts that start at the pin. A context wave ends at that origin and starts earlier,
-        // so context is chosen from the accepted set before this filter.
+        // so context is chosen from the pool built before this filter.
         if (pinnedSwing is Swing pin)
         {
             List<Pattern> atPin = found.Where(pattern => pattern.Origin.TimeUtc == pin.TimeUtc).ToList();
@@ -391,7 +393,7 @@ public static class ElliottWaveAnalyzer
         var degrees = new Dictionary<Pattern, string>();
         var chain = new List<Pattern>();
         Pattern next = primary;
-        for (int step = 0; step < 16; step++)
+        for (int step = 0; step < found.Count; step++)
         {
             Pattern? prior = ContextBefore(byEnd, next, measured, higher, degrees, tick, latestBar);
             if (prior is null || prior.Origin.BarIndex >= next.Origin.BarIndex)

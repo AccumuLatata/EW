@@ -136,7 +136,8 @@ public class ContextTests
         {
             Pattern link = counts.ContextChain[i];
             Assert.Equal(PatternPhase.Complete, link.Phase);
-            Assert.True(link.Degree == counts.Primary.Degree || link.Degree == Degree.SmallestToLargest[Array.IndexOf(Degree.SmallestToLargest, counts.Primary.Degree) + 1]);
+            int primaryIndex = Array.IndexOf(Degree.SmallestToLargest, counts.Primary.Degree);
+            Assert.True(link.Degree == counts.Primary.Degree || (primaryIndex + 1 < Degree.SmallestToLargest.Length && link.Degree == Degree.SmallestToLargest[primaryIndex + 1]));
             if (i > 0)
                 Assert.Equal(counts.ContextChain[i - 1].End.BarIndex, link.Origin.BarIndex);
         }
