@@ -666,7 +666,7 @@ Only these existing tests may change assertions, and only in the pull request na
 | `Nested_impulse_primary_is_locked` | E-03 only if NestedImpulse flips, otherwise E-04. E-09 if the measured degree changes | Primary family Impulse, origin 0, end 21. Alternate family as recorded. E-09 may change degree only |
 | `Nested_impulse_baseline_is_locked` | Same as the primary lock | Same |
 | `Coverage_prefers_the_motive_that_contains_the_corrective` | E-04 | Primary becomes Impulse |
-| `Anchor_miss_keeps_the_built_degree` | E-04 for family and pivots. E-09 for notice text and degree | Family, pivots, then notice and measured degree |
+| `Anchor_miss_keeps_the_built_degree` | E-04 for family, pivots, and glyphs. E-09 for notice text and degree | Family, pivots, and impulse glyphs, then notice and measured degree |
 | `Nested_impulse_scene_is_locked` | E-04, then E-09 if the measured degree changes, then E-10 for context counts only | New recorded scene |
 | `Nested_impulse_default_scene_stays_locked` | E-04, then E-09 if the measured degree changes, then E-10 for context counts only | New recorded counts |
 | `Nested_impulse_scene_stays_locked` | E-04, then E-09 if the measured degree changes, then E-10 for context counts only | New recorded counts |
@@ -698,6 +698,7 @@ Only these existing tests may change assertions, and only in the pull request na
 | `Panel_learner_rows_follow_the_narrative` | E-14 | Row indexes may move because summary rows are inserted. Learner row text stays |
 | `Panel_rows_keep_the_checklist` | E-14 | Row indexes may move because summary rows are inserted. Checklist text stays |
 | Tests that call `ImpulseScanner.Select` | E-06 | Only if the raw-score path was the reason for that primary |
+| Any existing test that asserts the NestedImpulse depth-3 primary family, pivots, glyphs, channel count, or label stacks | E-04 | Only the assertions that fail because the primary changed from the double zigzag to the nested impulse |
 | `Primary_is_the_best_current_hypothesis` | E-03 | Only if the hand patterns have children. Patterns with no children still rank on normalized score, which equals ranking score |
 
 ## Regression gate for every pull request
