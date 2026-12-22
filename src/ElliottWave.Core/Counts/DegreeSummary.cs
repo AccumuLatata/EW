@@ -69,7 +69,7 @@ public static class DegreeSummary
             ImpliedTrend wanted = trend == "Up" ? ImpliedTrend.Up : ImpliedTrend.Down;
             double[] prices = members
                 .Where(member => member.Trend == wanted)
-                .Select(member => NearTarget(member.Count, latestAtr, lastPrice))
+                .Select(member => NearTarget(member.Count, latestAtr))
                 .Where(double.IsFinite)
                 .OrderBy(price => price)
                 .ToArray();
@@ -111,7 +111,7 @@ public static class DegreeSummary
             .Count;
     }
 
-    private static double NearTarget(Pattern count, double latestAtr, double lastPrice)
+    private static double NearTarget(Pattern count, double latestAtr)
     {
         IReadOnlyList<ChartLine> targets = SceneBuilder.Targets(count, latestAtr);
         if (targets.Count == 0)
@@ -120,13 +120,7 @@ public static class DegreeSummary
         ChartLine zone = targets[0];
         double low = Math.Min(zone.Price1, zone.Price2);
         double high = Math.Max(zone.Price1, zone.Price2);
-        if (!double.IsFinite(lastPrice))
-            return (low + high) / 2;
-        if (lastPrice < low)
-            return low;
-        if (lastPrice > high)
-            return high;
-        return lastPrice;
+        return Math.Abs(low - count.End.Price) <= Math.Abs(high - count.End.Price) ? low : high;
     }
 
     private static double Median(double[] sorted)

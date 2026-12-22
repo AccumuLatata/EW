@@ -33,6 +33,21 @@ public class SummaryTests
         SharedCounts.Publish("TEST", "1m", split, CountSlot.Primary, 1, "0.##", 100);
         PanelRow splitPanel = PanelChecklist.Rows(SharedCounts.Read("TEST", "1m")!).Single(row => row.Kind == "SummaryDegree");
         Assert.Contains("Split", splitPanel.Text, StringComparison.Ordinal);
+
+        Pattern zoned = Count(WaveDirection.Bullish, PatternPhase.Wave3, 90, 0) with
+        {
+            Fibs =
+            [
+                new FibEvidence("Fib cluster", DateTime.UnixEpoch, DateTime.UnixEpoch.AddMinutes(1), 130, 140, 130, 140, 0),
+            ],
+        };
+        CountSet zonedLattice = Lattice(zoned, null, [zoned]);
+        DegreeSummaryRow inside = DegreeSummary.Rows(zonedLattice, 135, 1).Single();
+        DegreeSummaryRow outside = DegreeSummary.Rows(zonedLattice, 100, 1).Single();
+        Assert.Equal(130, inside.NearTarget);
+        Assert.Equal(130, outside.NearTarget);
+        Assert.Equal(90, inside.Exit);
+        Assert.True(inside.NearTarget != 135);
     }
 
     private static CountSet Lattice(Pattern primary, Pattern? alternate, Pattern[] members) =>
