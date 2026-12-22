@@ -22,6 +22,7 @@ public sealed class ElliottWaveRenderer : Renderer
         : base(native)
     {
         native.MouseDownNative += OnMouseDown;
+        native.MouseMoveNative += OnMouseMove;
         bufferedGraphic = new BufferedGraphic(Draw, Refresh, native.DisposeImage, native.IsDisplayed, BufferedGraphicRequiredThreadType.LowPriority);
     }
 
@@ -102,27 +103,43 @@ public sealed class ElliottWaveRenderer : Renderer
         }
     }
 
-    private void OnMouseDown(NativeMouseEventArgs args)
+    private void OnMouseDown(NativeMouseEventArgs args) => OpenRow(args.Y);
+
+    private void OnMouseMove(NativeMouseEventArgs args)
     {
-        PanelRow? row;
+        PanelRow? row = RowAt(args.Y);
+        if (row?.Kind != WaveTree.Kind || row.Selection is null)
+            return;
+        OpenRow(args.Y);
+    }
+
+    private void OpenRow(int y)
+    {
+        PanelRow? row = RowAt(y);
+        if (row?.Selection is null)
+            return;
+        if (SharedCounts.Read(symbol, period)?.Selection == row.Selection)
+            return;
+
+        SharedCounts.Select(symbol, period, row.Selection);
+        bufferedGraphic.IsDirty = true;
+    }
+
+    private PanelRow? RowAt(int y)
+    {
         lock (rows)
         {
             int index = -1;
             for (int i = 0; i < rowTops.Count - 1; i++)
             {
-                if (args.Y >= rowTops[i] && args.Y < rowTops[i + 1])
+                if (y >= rowTops[i] && y < rowTops[i + 1])
                 {
                     index = i;
                     break;
                 }
             }
 
-            row = index >= 0 && index < rows.Count ? rows[index] : null;
+            return index >= 0 && index < rows.Count ? rows[index] : null;
         }
-        if (row?.Selection is null)
-            return;
-
-        SharedCounts.Select(symbol, period, row.Selection);
-        bufferedGraphic.IsDirty = true;
     }
 }

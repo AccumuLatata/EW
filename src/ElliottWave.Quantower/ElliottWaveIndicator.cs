@@ -237,6 +237,8 @@ public sealed class ElliottWaveIndicator : Indicator
     private bool mouseHooked;
     private bool hoverActive;
     private float hoverX;
+    private IReadOnlyList<HoverLabel> lastHoverLabels = [];
+    private IReadOnlyList<HoverLine> lastHoverLines = [];
     private float hoverY;
 
     public ElliottWaveIndicator()
@@ -578,6 +580,8 @@ public sealed class ElliottWaveIndicator : Indicator
                     }
                 }
 
+                lastHoverLabels = hoverLabels;
+                lastHoverLines = hoverLines;
                 DrawHover(graphics, converter, window, hoverLabels, hoverLines);
 
                 Rectangle area = window.ClientRectangle;
@@ -1139,6 +1143,7 @@ public sealed class ElliottWaveIndicator : Indicator
         hoverActive = true;
         hoverX = args.Location.X;
         hoverY = args.Location.Y;
+        OpenHoveredWave(lastHoverLabels, lastHoverLines);
         if (HoverEvidence)
             CurrentChart?.RedrawBuffer();
     }
@@ -1146,6 +1151,34 @@ public sealed class ElliottWaveIndicator : Indicator
     private void OnChartMouseLeave(object? sender, ChartMouseNativeEventArgs args)
     {
         hoverActive = false;
+        CurrentChart?.RedrawBuffer();
+    }
+
+    private void OpenHoveredWave(IReadOnlyList<HoverLabel> labels, IReadOnlyList<HoverLine> lines)
+    {
+        if (!hoverActive)
+            return;
+
+        HoverHit? hit = HoverHitTest.Find(hoverX, hoverY, labels, lines);
+        if (hit is not HoverHit found || found.Context)
+            return;
+        if (!found.Label && (found.Index < 0 || found.Index >= lines.Count || lines[found.Index].Kind != StrokeKind.Impulse))
+            return;
+
+        Pattern? shown = cache.Counts.Choose(ShownChoice());
+        if (shown is null)
+            return;
+
+        int? wave = WaveTree.WaveAtBar(shown, found.BarIndex);
+        if (wave is not int selected)
+            return;
+
+        EvidenceSelection next = WaveTree.Select(selected);
+        EvidenceSelection? current = SharedCounts.Read(SymbolName(), PeriodName())?.Selection;
+        if (current == next)
+            return;
+
+        SharedCounts.Select(SymbolName(), PeriodName(), next);
         CurrentChart?.RedrawBuffer();
     }
 

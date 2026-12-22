@@ -99,6 +99,7 @@ public static class SceneBuilder
                     count.Family == PatternFamily.Impulse
                         ? (i + 1).ToString(CultureInfo.InvariantCulture)
                         : "",
+                    shownRoot && Emphasized(emphasis, StrokeKind.Impulse, "Wave " + (i + 1).ToString(CultureInfo.InvariantCulture), i + 1),
                     Bar1: from.BarIndex,
                     Bar2: to.BarIndex,
                     Degree: count.Degree,
