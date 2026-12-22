@@ -249,7 +249,7 @@ public static class ElliottWaveAnalyzer
                 if (coarse.Count < 2 || coarse.All(swing => swing.BarIndex >= oldestMinor))
                     continue;
                 HashSet<int> coarseBars = coarse.Select(swing => swing.BarIndex).ToHashSet();
-                List<Pattern> coarseFound = MajorNested(bars, kept, scanned, coarse, request, anchor, Math.Min(depth, 2), coarseBars, found);
+                List<Pattern> coarseFound = MajorNested(bars, kept, scanned, coarse, request, anchor, 1, coarseBars, found);
                 found.AddRange(coarseFound.Where(pattern =>
                     pattern.Origin.BarIndex < oldestMinor || pattern.End.BarIndex < oldestMinor));
             }
