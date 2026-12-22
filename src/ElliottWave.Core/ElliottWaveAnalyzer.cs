@@ -253,7 +253,8 @@ public static class ElliottWaveAnalyzer
                 coarseScanned.AddRange(CorrectiveScanner.Find(bars, recovery, request.ClampedSwingStep));
                 coarseScanned.AddRange(TriangleScanner.Find(recovery, request.ClampedSwingStep, coarseScanned));
                 coarseScanned.AddRange(DiagonalScanner.Find(recovery, request.ClampedSwingStep));
-                found.AddRange(coarseScanned.Where(pattern =>
+                List<Pattern> coarseFound = NestedSearch.Complete(bars, recovery, coarseScanned, 1, Degree.Child(anchor));
+                found.AddRange(coarseFound.Where(pattern =>
                     pattern.Origin.BarIndex < oldestMinor || pattern.End.BarIndex < oldestMinor));
             }
         }

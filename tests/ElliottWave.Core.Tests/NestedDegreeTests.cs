@@ -446,6 +446,8 @@ public class NestedDegreeTests
         Assert.DoesNotContain("outside the last 64 swings", pinned.Notice ?? "", StringComparison.Ordinal);
         Assert.NotNull(pinned.Primary);
         Assert.Equal(older.BarIndex, pinned.Primary.Origin.BarIndex);
+        Assert.NotEqual("Unassigned", pinned.Primary.Degree);
+        Assert.DoesNotContain("Showing Unassigned.", pinned.Notice ?? "", StringComparison.Ordinal);
         Assert.True(olderEndpoint || pinned.Primary.Origin.BarIndex < oldestKept);
     }
 
