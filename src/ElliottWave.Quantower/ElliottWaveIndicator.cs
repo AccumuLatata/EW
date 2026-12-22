@@ -585,9 +585,9 @@ public sealed class ElliottWaveIndicator : Indicator
     {
         Pattern? count = cache.Counts.Choose(Shown);
         if (count is null)
-            return "Elliott Wave: " + EmptyStatus();
+            return "Elliott Wave: " + EmptyStatus() + (LogScale ? ", Log" : "");
         if (scene is null || (scene.Lines.Count == 0 && scene.Labels.Count == 0))
-            return "Elliott Wave: " + EmptyStatus();
+            return "Elliott Wave: " + EmptyStatus() + (LogScale ? ", Log" : "");
 
         string fibs = ShowFibs ? "fibs on" : "fibs off";
         string channels = ShowChannels ? "channels on" : "channels off";
