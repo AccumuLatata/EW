@@ -3,6 +3,17 @@ namespace ElliottWave;
 public static class PatternRank
 {
     public const double CoverageScoreFloor = 40;
+    public const double ChildScoreShare = 0.30;
+
+    public static double RankingScore(Pattern pattern)
+    {
+        ArgumentNullException.ThrowIfNull(pattern);
+        if (pattern.Children.Count == 0)
+            return pattern.NormalizedScore;
+
+        double childAverage = pattern.Children.Average(child => child.NormalizedScore);
+        return ((1 - ChildScoreShare) * pattern.NormalizedScore) + (ChildScoreShare * childAverage);
+    }
 
     public static int FamilyOrder(PatternFamily family) => family switch
     {
@@ -27,7 +38,7 @@ public static class PatternRank
 
         return patterns
             .GroupBy(pattern => (pattern.Origin.Sequence, pattern.End.Sequence, pattern.Family))
-            .SelectMany(group => group.OrderByDescending(pattern => pattern.NormalizedScore).Take(width))
+            .SelectMany(group => group.OrderByDescending(RankingScore).Take(width))
             .ToList();
     }
 
@@ -101,7 +112,7 @@ public static class PatternRank
         Pattern? alternate = alive
             .Where(count => StructurallyDifferent(count, primary))
             .OrderByDescending(count => count.End.BarIndex == latest)
-            .ThenByDescending(count => count.NormalizedScore)
+            .ThenByDescending(RankingScore)
             .ThenBy(count => count.Origin.BarIndex)
             .ThenBy(count => FamilyOrder(count.Family))
             .FirstOrDefault();
@@ -154,12 +165,12 @@ public static class PatternRank
         return latestEndFirst
             ? ranked
                 .OrderByDescending(count => count.End.BarIndex)
-                .ThenByDescending(count => count.NormalizedScore)
+                .ThenByDescending(RankingScore)
                 .ThenBy(count => count.Origin.BarIndex)
                 .ThenBy(count => FamilyOrder(count.Family))
                 .First()
             : ranked
-                .OrderByDescending(count => count.NormalizedScore)
+                .OrderByDescending(RankingScore)
                 .ThenBy(count => count.Origin.BarIndex)
                 .ThenBy(count => FamilyOrder(count.Family))
                 .First();

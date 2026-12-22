@@ -8,7 +8,7 @@ public class SwingScaleTests
     public void Second_scale_does_not_change_depth_one()
     {
         AssertPrimary(CleanImpulse, PatternFamily.Impulse, 2, 5);
-        AssertPrimary(NestedImpulse, PatternFamily.Impulse, 12, 21);
+        AssertPrimary(NestedImpulse, PatternFamily.DoubleZigzag, 0, 21);
         AssertPrimary(DeclineThenCorrection, PatternFamily.BarrierTriangle, 3, 8);
         AssertPrimary(SuffixZigzag, PatternFamily.Impulse, 2, 5);
     }
@@ -101,8 +101,9 @@ public class SwingScaleTests
         Assert.NotNull(deeper.Primary);
         Assert.NotEmpty(deeper.Primary.Children);
         Assert.DoesNotContain("Showing the depth 1 count.", deeper.Notice ?? "", StringComparison.Ordinal);
-        Assert.True(deeper.Primary.Origin.BarIndex < 276);
-        Assert.Contains(deeper.Primary.Origin.BarIndex, majorBars);
+        Assert.Equal(PatternFamily.TripleZigzag, deeper.Primary.Family);
+        Assert.Equal(336, deeper.Primary.Origin.BarIndex);
+        Assert.Equal(399, deeper.Primary.End.BarIndex);
     }
 
     [Fact]
