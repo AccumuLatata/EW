@@ -563,6 +563,9 @@ public class NestedDegreeTests
         Assert.Equal(baseline.Primary.End.BarIndex, deepened.Primary.End.BarIndex);
         Assert.Equal(primaryPivots, deepened.Primary.Pivots.Select(pivot => pivot.BarIndex).ToArray());
         Assert.True(TreeDepth(deepened.Primary) > selectedDepth);
+        AssertSingleGuidelinePass(deepened.Primary);
+        Assert.Equal(baseline.Primary.GuidelineDenominator, deepened.Primary.GuidelineDenominator);
+        Assert.Equal(baseline.Primary.NormalizedScore, deepened.Primary.NormalizedScore);
         if (alternatePivots is not null)
         {
             Assert.NotNull(deepened.Alternate);
@@ -587,7 +590,10 @@ public class NestedDegreeTests
         Pattern deepenedSelected = deepenedChild.Primary.Children.Single(item =>
             item.Origin.BarIndex == child.Origin.BarIndex && item.End.BarIndex == child.End.BarIndex);
         Assert.True(TreeDepth(deepenedSelected) > TreeDepth(child));
-        Assert.NotEqual(baseline.Primary.NormalizedScore, deepenedChild.Primary.NormalizedScore);
+        AssertSingleGuidelinePass(deepenedChild.Primary);
+        Assert.Equal(1, deepenedChild.Primary.Fibs.Count(fib => fib.Name == "Fib cluster"));
+        Assert.Equal(baseline.Primary.GuidelineDenominator, deepenedChild.Primary.GuidelineDenominator);
+        Assert.Equal(baseline.Primary.NormalizedScore, deepenedChild.Primary.NormalizedScore);
         if (alternatePivots is not null)
         {
             Assert.NotNull(deepenedChild.Alternate);
@@ -638,6 +644,9 @@ public class NestedDegreeTests
         Assert.Equal(nestedPrimaryDepth, TreeDepth(deepenedAlternate.Primary));
         Assert.Equal(nestedAlternatePivots, deepenedAlternate.Alternate.Pivots.Select(pivot => pivot.BarIndex).ToArray());
         Assert.True(TreeDepth(deepenedAlternate.Alternate) > nestedAlternateDepth);
+        AssertSingleGuidelinePass(deepenedAlternate.Alternate);
+        Assert.Equal(nested.Alternate.GuidelineDenominator, deepenedAlternate.Alternate.GuidelineDenominator);
+        Assert.Equal(nested.Alternate.NormalizedScore, deepenedAlternate.Alternate.NormalizedScore);
 
         Bar[] earlier = bars.Take(12).ToArray();
         CountSet developing = ElliottWaveAnalyzer.Analyze(earlier, request);
@@ -675,7 +684,6 @@ public class NestedDegreeTests
         }
 
         var session = new AnalysisRequest(14, 1.5, 2000, 5, 3, Degree.Minute);
-        ElliottWaveAnalyzer.Analyze(bars, session);
         AssertBudget(bars, session, "2000 bars depth 3");
 
         Bar[] longer = LongSwingBars(5000);
@@ -888,6 +896,17 @@ public class NestedDegreeTests
             [],
             running,
             style);
+
+    private static void AssertSingleGuidelinePass(Pattern pattern)
+    {
+        Assert.True(pattern.Fibs.Count(fib => fib.Name == "Fib cluster") <= 1);
+        Assert.True(pattern.Fibs.Count(fib => fib.Name == "Alternation of mode") <= 1);
+        Assert.True(pattern.Fibs.Count(fib => fib.Name == "Prior fourth") <= 1);
+        Assert.True(pattern.Fibs.Count(fib => fib.Name == "Corrective alternation") <= 1);
+        Assert.True(pattern.Fibs.Count(fib => fib.Name == "Extended fifth retrace") <= 1);
+        foreach (Pattern child in pattern.Children)
+            AssertSingleGuidelinePass(child);
+    }
 
     private static int TreeDepth(Pattern pattern)
     {

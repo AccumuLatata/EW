@@ -481,7 +481,10 @@ public static class ElliottWaveAnalyzer
 
     private static Pattern? RescoreDeepened(Pattern pattern, AnalysisRequest request, double lastAtr, int latestBar)
     {
-        Pattern scored = GuidelinePass.Apply([pattern], request.TickSize, lastAtr)[0];
+        Pattern scored = GuidelinePass.Apply(
+            [GuidelinePass.WithoutPassDecorations(pattern)],
+            request.TickSize,
+            lastAtr)[0];
         scored = LiveRules.Apply(scored, request.TickSize, latestBar);
         List<Pattern> kept = StrictProfile.Apply([scored], request);
         return kept.Count == 0 ? null : kept[0];
