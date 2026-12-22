@@ -219,6 +219,8 @@ In scope:
 - `Rare_family_penalty_changes_ranking_only` uses two hand patterns that end on the same latest swing: a rare family at ranking score 50 and a common family at ranking score 47. After the penalty the common family is primary. The rare family’s normalized score stays 50.
 - Re-run the E-01 rare-family baseline series. The pull request body reprints family and score. If the primary family changes, the body says so. CleanImpulse stays Impulse. NestedImpulse stays the E-04 impulse. DeclineThenCorrection still ends on the last bar.
 - If the E-01 baseline never produced a rare-family primary, COUNT-8 still lands. The hand fixture is the lock.
+- COUNT-1 still named the COUNT-7 ranking score as the primary comparison, and COUNT-6 still said ranking comparisons after coverage use the COUNT-7 ranking score. Those two sentences now name the ranking score after COUNT-7 and COUNT-8, so the catalog does not rank on the score before the rare-family penalty. The COUNT-7 formula itself does not change.
+- The coarse fixture in `Major_endpoints_still_assemble_when_the_minor_cap_drops_them` is re-run. COUNT-8 can change its depth-3 primary because that primary was TripleZigzag. The test keeps the nested-count and no-fallback assertions, keeps the depth-2 major-endpoint assertions, and replaces the depth-3 family, origin, and end with the new recorded values. The pull request body prints the old and new family, origin, and end. This amendment is required because the E-03 lock recorded a rare-family primary, and E-05 is the pull request that penalizes that family.
 
 Out of scope: guideline-weight changes, dropping a rare family from the catalog, Strict-profile changes.
 
@@ -687,7 +689,7 @@ Only these existing tests may change assertions, and only in the pull request na
 | `Pr03_zigzag_still_counts` | E-04 | Same condition |
 | `Search_keeps_the_last_64_swings` | E-08 | Becomes a per-scale cap. Scale 0 still keeps the last 64 |
 | `Second_scale_does_not_change_depth_one` | E-03, then E-08 | E-03 may change only the NestedImpulse depth-1 primary that COUNT-7 reorders. Depth 1 still builds no major swings. E-08 may change the scale-list wording |
-| `Major_endpoints_still_assemble_when_the_minor_cap_drops_them` | E-03 | Only the depth-3 primary assertions that fail because COUNT-7 changes that fixture’s primary. Nested children and the no-fallback notice stay |
+| `Major_endpoints_still_assemble_when_the_minor_cap_drops_them` | E-03, then E-05 | E-03 may replace the depth-3 primary assertions that fail because COUNT-7 changes that fixture’s primary. E-05 may replace the depth-3 family, origin, and end when COUNT-8 penalizes a TripleZigzag primary. Nested children, the no-fallback notice, and the depth-2 major-endpoint assertions stay |
 | `Session_window_does_not_change_a_rule` | E-07 | Adds that the visit window’s bar count uses the session-filtered series. Existing rule assertions stay |
 | `Pinned_origin_is_respected` | E-08 | Only if DAY-8’s cap sentence changes |
 | `Degree_is_relative_to_the_anchor` | E-09 | Measured degree assertions |

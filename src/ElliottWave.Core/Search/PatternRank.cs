@@ -4,16 +4,19 @@ public static class PatternRank
 {
     public const double CoverageScoreFloor = 40;
     public const double ChildScoreShare = 0.30;
+    public const double FrequencyPenalty = 4;
 
     public static double RankingScore(Pattern pattern)
     {
         ArgumentNullException.ThrowIfNull(pattern);
-        if (pattern.Children.Count == 0)
-            return pattern.NormalizedScore;
-
-        double childAverage = pattern.Children.Average(child => child.NormalizedScore);
-        return ((1 - ChildScoreShare) * pattern.NormalizedScore) + (ChildScoreShare * childAverage);
+        double score = pattern.Children.Count == 0
+            ? pattern.NormalizedScore
+            : ((1 - ChildScoreShare) * pattern.NormalizedScore) + (ChildScoreShare * pattern.Children.Average(child => child.NormalizedScore));
+        return IsRare(pattern.Family) ? score - FrequencyPenalty : score;
     }
+
+    private static bool IsRare(PatternFamily family) =>
+        family is PatternFamily.TripleZigzag or PatternFamily.ExpandingTriangle or PatternFamily.ExpandingDiagonal or PatternFamily.TripleThree;
 
     public static int FamilyOrder(PatternFamily family) => family switch
     {
