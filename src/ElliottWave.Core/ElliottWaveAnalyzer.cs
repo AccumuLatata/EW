@@ -273,6 +273,7 @@ public static class ElliottWaveAnalyzer
 
             chosen = PatternRank.AttachLattice(chosen, found, bars[^1].Close, latestSwing, latestPrice);
         }
+        chosen = SpanAlternatives.Attach(chosen, bars, kept, found, request.ClampedSwingStep);
         return new AnalysisRun(chosen, swings, major, lastAtr, scales);
     }
 

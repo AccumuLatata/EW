@@ -6,11 +6,14 @@ public sealed record CountSet(
     string? Notice = null,
     Pattern? Context = null,
     IReadOnlyList<Pattern>? ContextChain = null,
-    IReadOnlyList<LatticeMember>? Lattice = null)
+    IReadOnlyList<LatticeMember>? Lattice = null,
+    IReadOnlyList<FamilyVerdict>? Alternatives = null)
 {
     public static CountSet Empty { get; } = new(null, null);
 
     public IReadOnlyList<LatticeMember> Members => Lattice ?? [];
+
+    public IReadOnlyList<FamilyVerdict> SpanFamilies => Alternatives ?? [];
 
     public Pattern? Choose(CountSlot slot) => slot switch
     {
