@@ -146,9 +146,28 @@ public class SessionChartTests
         Assert.Equal(calls, cache.AnalyzeCalls);
         Assert.Equal(primary, cache.Counts.Primary);
         Assert.NotEmpty(cache.Counts.Members);
-        LatticeMember other = cache.Counts.Members[^1];
+        string? primaryId = cache.Counts.Primary is null ? null : LatticeMember.StableId(cache.Counts.Primary);
+        string? alternateId = cache.Counts.Alternate is null ? null : LatticeMember.StableId(cache.Counts.Alternate);
+        LatticeMember other = cache.Counts.Members.First(member => member.Id != primaryId && member.Id != alternateId);
         Assert.Equal(other.Count, cache.Counts.Find(other.Id)?.Count);
         Assert.Equal(calls, cache.AnalyzeCalls);
+        ChartScene third = cache.Scene(other.Id, SceneOptions.LabelsOnly);
+        Assert.Equal(calls, cache.AnalyzeCalls);
+        Assert.Equal(other.Count, cache.Counts.Choose(other.Id));
+        Assert.Contains(third.Labels, label => label.BarIndex == other.Count.End.BarIndex && label.Degree == other.Count.Degree);
+        Assert.Equal("Preferred", CountPicker.Choices(cache.Counts)[0]);
+        Assert.Equal("Alternate", CountPicker.Choices(cache.Counts)[1]);
+        Assert.Contains(CountPicker.Name(other), CountPicker.Choices(cache.Counts));
+        Assert.Equal(cache.Counts.Primary, cache.Counts.Choose("Primary"));
+        Assert.Equal(cache.Counts.Primary, cache.Counts.Choose("Preferred"));
+        Assert.Equal(cache.Counts.Alternate, cache.Counts.Choose("Alternate"));
+        IReadOnlyList<string> sentences = CountNarrative.SentencesFor(cache.Counts, CountSlot.Primary, other.Id, "0.##");
+        Assert.StartsWith("Selected reading:", sentences[0], StringComparison.Ordinal);
+        SharedCounts.Clear();
+        SharedCounts.Publish("TEST", "1m", cache.Counts, CountSlot.Primary, cache.LastAtr, "0.##", cache.LastPrice, other.Id);
+        Assert.Equal(other.Count, CountShare.ForPanel("TEST", "1m", [], new AnalysisRequest(3, 0.4, 50, 5, 1), out int panelCalls));
+        Assert.Equal(0, panelCalls);
+        Assert.Contains(PanelChecklist.Rows(SharedCounts.Read("TEST", "1m")!), row => row.Kind == "Narrative" && row.Text.StartsWith("Selected reading:", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -7,17 +7,25 @@ namespace ElliottWave;
 /// </summary>
 public static class CountNarrative
 {
-    public static IReadOnlyList<string> Sentences(CountSet counts, CountSlot slot, string priceFormat = "0.########")
+    public static IReadOnlyList<string> Sentences(CountSet counts, CountSlot slot, string priceFormat = "0.########") =>
+        SentencesFor(counts, slot, latticeId: null, priceFormat);
+
+    public static IReadOnlyList<string> SentencesFor(CountSet counts, CountSlot slot, string? latticeId, string priceFormat = "0.########")
     {
         ArgumentNullException.ThrowIfNull(counts);
-        Pattern? selected = counts.Choose(slot);
+        Pattern? selected = string.IsNullOrWhiteSpace(latticeId) ? counts.Choose(slot) : counts.Choose(latticeId);
         if (selected is null)
             return [];
 
+        bool preferred = string.IsNullOrWhiteSpace(latticeId)
+            ? slot != CountSlot.Alternate
+            : latticeId is "Primary" or "Preferred" || (counts.Primary is not null && LatticeMember.StableId(counts.Primary) == latticeId);
+        bool alternate = !preferred && (slot == CountSlot.Alternate || latticeId == "Alternate" || (counts.Alternate is not null && LatticeMember.StableId(counts.Alternate) == latticeId));
+        string label = preferred ? "Preferred reading" : alternate ? "Alternate reading" : "Selected reading";
         return
         [
-            slot == CountSlot.Alternate ? Reading("Alternate reading", selected) : Reading("Preferred reading", selected),
-            OtherReading(counts, slot),
+            Reading(label, selected),
+            OtherReading(counts, preferred ? CountSlot.Primary : alternate ? CountSlot.Alternate : CountSlot.Primary),
             Invalidation(selected, priceFormat),
             NextWave(selected),
         ];

@@ -19,6 +19,21 @@ public sealed record CountSet(
         _ => Primary,
     };
 
+    public Pattern? Choose(string? choice)
+    {
+        if (string.IsNullOrWhiteSpace(choice) || choice is "Primary" or "Preferred")
+            return Primary;
+        if (choice == "Alternate")
+            return Alternate;
+        LatticeMember? byId = Find(choice);
+        if (byId is not null)
+            return byId.Count;
+        return Members.FirstOrDefault(member => string.Equals(CountPicker.Name(member), choice, StringComparison.Ordinal))?.Count;
+    }
+
+    public CountSlot SlotOf(string? choice) =>
+        choice == "Alternate" ? CountSlot.Alternate : CountSlot.Primary;
+
     public LatticeMember? Find(string id)
     {
         if (string.IsNullOrEmpty(id))

@@ -9,7 +9,8 @@ public sealed record SharedCount(
     long Version,
     double LastAtr = double.NaN,
     string PriceFormat = "0.########",
-    double LastPrice = double.NaN);
+    double LastPrice = double.NaN,
+    string? LatticeId = null);
 
 /// <summary>
 /// One result for one symbol and period, shared by the indicator and the panel in this process.
@@ -22,7 +23,7 @@ public static class SharedCounts
 
     public static string Key(string symbol, string period) => symbol + "|" + period;
 
-    public static void Publish(string symbol, string period, CountSet counts, CountSlot slot, double lastAtr = double.NaN, string priceFormat = "0.########", double lastPrice = double.NaN)
+    public static void Publish(string symbol, string period, CountSet counts, CountSlot slot, double lastAtr = double.NaN, string priceFormat = "0.########", double lastPrice = double.NaN, string? latticeId = null)
     {
         ArgumentNullException.ThrowIfNull(counts);
         lock (Gate)
@@ -33,12 +34,12 @@ public static class SharedCounts
             if (slots.TryGetValue(key, out SharedCount? existing))
             {
                 selection = existing.Selection;
-                if (ReferenceEquals(existing.Counts, counts) && existing.Slot == slot && existing.LastAtr == lastAtr && existing.PriceFormat == priceFormat && existing.LastPrice == lastPrice)
+                if (ReferenceEquals(existing.Counts, counts) && existing.Slot == slot && existing.LastAtr == lastAtr && existing.PriceFormat == priceFormat && existing.LastPrice == lastPrice && existing.LatticeId == latticeId)
                     return;
                 version = existing.Version + 1;
             }
 
-            slots[key] = new SharedCount(symbol, period, counts, slot, selection, version, lastAtr, priceFormat, lastPrice);
+            slots[key] = new SharedCount(symbol, period, counts, slot, selection, version, lastAtr, priceFormat, lastPrice, latticeId);
             latestKey = key;
         }
     }
@@ -116,6 +117,8 @@ public static class CountShare
         _ = request;
         analyzeCalls = 0;
         SharedCount? shared = SharedCounts.Read(symbol, period);
-        return shared is null ? null : shared.Counts.Choose(shared.Slot);
+        if (shared is null)
+            return null;
+        return string.IsNullOrWhiteSpace(shared.LatticeId) ? shared.Counts.Choose(shared.Slot) : shared.Counts.Choose(shared.LatticeId);
     }
 }

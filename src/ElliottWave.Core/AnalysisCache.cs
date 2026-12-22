@@ -34,15 +34,20 @@ public sealed class AnalysisCache
 
     public void ReplaceNotice(string notice) => Counts = Counts with { Notice = notice };
 
-    public ChartScene Scene(CountSlot slot, SceneOptions options, string? emptyReason = null, EvidenceSelection? emphasis = null)
+    public ChartScene Scene(CountSlot slot, SceneOptions options, string? emptyReason = null, EvidenceSelection? emphasis = null) =>
+        Scene(slot == CountSlot.Alternate ? "Alternate" : "Primary", options, emptyReason, emphasis);
+
+    public ChartScene Scene(string choice, SceneOptions options, string? emptyReason = null, EvidenceSelection? emphasis = null)
     {
-        Pattern? count = Counts.Choose(slot);
-        string? empty = slot == CountSlot.Alternate && count is null
+        Pattern? count = Counts.Choose(choice);
+        CountSlot slot = Counts.SlotOf(choice);
+        string? empty = choice == "Alternate" && count is null
             ? emptyReason ?? "No diverse alternate in this window."
             : null;
-        Pattern? context = slot == CountSlot.Primary ? Counts.Context : null;
-        CountSet? sceneCounts = slot == CountSlot.Primary ? Counts : Counts with { Context = null, ContextChain = null };
-        return SceneBuilder.Build(count, options, empty, Counts.Notice, emphasis, context, LastAtr, sceneCounts, slot, Bars, LastTick);
+        bool primary = choice is "Primary" or "Preferred" || string.IsNullOrWhiteSpace(choice);
+        Pattern? context = primary ? Counts.Context : null;
+        CountSet? sceneCounts = primary ? Counts : Counts with { Context = null, ContextChain = null };
+        return SceneBuilder.Build(count, options, empty, Counts.Notice, emphasis, context, LastAtr, sceneCounts, slot, Bars, LastTick, choice);
     }
 
     public void OnTick(double price, string symbol, string period)

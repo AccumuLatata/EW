@@ -33,6 +33,7 @@ public class SummaryTests
         SharedCounts.Publish("TEST", "1m", split, CountSlot.Primary, 1, "0.##", 100);
         PanelRow splitPanel = PanelChecklist.Rows(SharedCounts.Read("TEST", "1m")!).Single(row => row.Kind == "SummaryDegree");
         Assert.Contains("Split", splitPanel.Text, StringComparison.Ordinal);
+        Assert.Contains("Split", CountPicker.ConsensusStatus(split, splitUp, 100, 1), StringComparison.Ordinal);
 
         Pattern zoned = Count(WaveDirection.Bullish, PatternPhase.Wave3, 90, 0) with
         {

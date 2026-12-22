@@ -100,15 +100,15 @@ public static class PanelChecklist
     {
         ArgumentNullException.ThrowIfNull(shared);
         var rows = new List<PanelRow>();
-        foreach (string sentence in CountNarrative.Sentences(shared.Counts, shared.Slot, shared.PriceFormat))
+        foreach (string sentence in CountNarrative.SentencesFor(shared.Counts, shared.Slot, shared.LatticeId, shared.PriceFormat))
             rows.Add(new PanelRow("Narrative", sentence, null));
         rows.Add(new PanelRow("Series", shared.Symbol + " " + shared.Period, null));
         foreach (DegreeSummaryRow summary in DegreeSummary.Rows(shared.Counts, shared.LastPrice, shared.LastAtr))
             rows.Add(new PanelRow("SummaryDegree", DegreeSummary.Format(summary, shared.PriceFormat), null));
-        Pattern? count = shared.Counts.Choose(shared.Slot);
+        Pattern? count = string.IsNullOrWhiteSpace(shared.LatticeId) ? shared.Counts.Choose(shared.Slot) : shared.Counts.Choose(shared.LatticeId);
         if (count is not null)
         {
-            IReadOnlyList<string> sentences = CountNarrative.Sentences(shared.Counts, shared.Slot, shared.PriceFormat);
+            IReadOnlyList<string> sentences = CountNarrative.SentencesFor(shared.Counts, shared.Slot, shared.LatticeId, shared.PriceFormat);
             rows.Add(new PanelRow("Phase", $"{count.Degree} {count.Family}, phase {count.Phase}.", null));
             rows.Add(new PanelRow("LearnerInvalidation", sentences.Count == 4 ? sentences[2] : "Invalidation: none stored.", null));
             rows.Add(new PanelRow("NextWave", sentences.Count == 4 ? sentences[3] : "", null));
