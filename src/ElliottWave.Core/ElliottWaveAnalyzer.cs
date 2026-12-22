@@ -424,19 +424,24 @@ public static class ElliottWaveAnalyzer
             scanned.AddRange(CorrectiveScanner.Find(bars, span, request.ClampedSwingStep));
             scanned.AddRange(TriangleScanner.Find(span, request.ClampedSwingStep, scanned));
             scanned.AddRange(DiagonalScanner.Find(span, request.ClampedSwingStep));
-            List<Pattern> rebuilt = NestedSearch.Complete(bars, span, scanned, deeper, parent.Degree);
+            List<Pattern> rebuilt = GuidelinePass.Apply(
+                NestedSearch.Complete(bars, span, scanned, deeper, parent.Degree),
+                request.TickSize,
+                lastAtr);
             Pattern? match = rebuilt
                 .Where(pattern =>
                     pattern.Family == parent.Family
                     && SamePivotBars(pattern, parent)
                     && SubtreeDepth(pattern) > SubtreeDepth(parent))
-                .OrderByDescending(pattern => pattern.Score)
+                .OrderByDescending(PatternRank.RankingScore)
+                .ThenBy(pattern => pattern.Origin.BarIndex)
+                .ThenBy(pattern => PatternRank.FamilyOrder(pattern.Family))
                 .FirstOrDefault();
             if (match is not null)
             {
-                Pattern rescored = RescoreDeepened(parent with { Children = match.Children }, request, lastAtr, latestBar);
-                if (rescored.Family == parent.Family && SamePivotBars(rescored, parent))
-                    return DegreeMeasure.Assign(rescored);
+                Pattern? rescored = RescoreDeepened(parent with { Children = match.Children }, request, lastAtr, latestBar);
+                if (rescored is Pattern accepted && accepted.Family == parent.Family && SamePivotBars(accepted, parent))
+                    return DegreeMeasure.Assign(accepted);
             }
         }
 
@@ -448,15 +453,18 @@ public static class ElliottWaveAnalyzer
             .ToArray();
         if (children.SequenceEqual(parent.Children))
             return parent;
-        return DegreeMeasure.Assign(RescoreDeepened(parent with { Children = children }, request, lastAtr, latestBar));
+        Pattern? rescoredChildren = RescoreDeepened(parent with { Children = children }, request, lastAtr, latestBar);
+        return rescoredChildren is Pattern acceptedChildren
+            ? DegreeMeasure.Assign(acceptedChildren)
+            : parent;
     }
 
-    private static Pattern RescoreDeepened(Pattern pattern, AnalysisRequest request, double lastAtr, int latestBar)
+    private static Pattern? RescoreDeepened(Pattern pattern, AnalysisRequest request, double lastAtr, int latestBar)
     {
         Pattern scored = GuidelinePass.Apply([pattern], request.TickSize, lastAtr)[0];
         scored = LiveRules.Apply(scored, request.TickSize, latestBar);
         List<Pattern> kept = StrictProfile.Apply([scored], request);
-        return kept.Count == 0 ? pattern : kept[0];
+        return kept.Count == 0 ? null : kept[0];
     }
 
     private static Swing[] SpanSwings(IReadOnlyList<Swing> swings, Pattern parent)
