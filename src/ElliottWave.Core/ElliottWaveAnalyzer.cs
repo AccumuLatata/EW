@@ -249,7 +249,7 @@ public static class ElliottWaveAnalyzer
                 if (coarse.Count < 2 || coarse.All(swing => swing.BarIndex >= oldestMinor))
                     continue;
                 HashSet<int> coarseBars = coarse.Select(swing => swing.BarIndex).ToHashSet();
-                List<Pattern> coarseFound = MajorNested(bars, kept, scanned, coarse, request, anchor, depth, coarseBars);
+                List<Pattern> coarseFound = MajorNested(bars, kept, scanned, coarse, request, anchor, Math.Min(depth, 2), coarseBars, found);
                 found.AddRange(coarseFound.Where(pattern =>
                     pattern.Origin.BarIndex < oldestMinor || pattern.End.BarIndex < oldestMinor));
             }
@@ -297,14 +297,15 @@ public static class ElliottWaveAnalyzer
         AnalysisRequest request,
         string anchor,
         int depth,
-        HashSet<int>? majorBars)
+        HashSet<int>? majorBars,
+        List<Pattern>? minorChildren = null)
     {
         var scanned = ImpulseScanner.Find(bars, major, request.ClampedSwingStep);
         scanned.AddRange(CorrectiveScanner.Find(bars, major, request.ClampedSwingStep));
         scanned.AddRange(TriangleScanner.Find(major, request.ClampedSwingStep, scanned));
         scanned.AddRange(DiagonalScanner.Find(major, request.ClampedSwingStep));
         List<Pattern> found = NestedSearch.Complete(bars, major, scanned, depth, anchor, majorBars);
-        List<Pattern> minorChildren = NestedSearch.Complete(bars, kept, minorScanned, Math.Max(1, depth - 1), Degree.Child(anchor));
+        minorChildren ??= NestedSearch.Complete(bars, kept, minorScanned, Math.Max(1, depth - 1), Degree.Child(anchor));
         for (int i = 0; i < found.Count; i++)
             found[i] = Subdivide(found[i], minorChildren);
         return found;

@@ -444,7 +444,9 @@ public class NestedDegreeTests
             || (run.Counts.Context is Pattern context && EndpointBars(context).Any(bar => bar < oldestKept));
         CountSet pinned = ElliottWaveAnalyzer.Analyze(bars, request with { PinnedOriginUtc = older.TimeUtc });
         Assert.DoesNotContain("outside the last 64 swings", pinned.Notice ?? "", StringComparison.Ordinal);
-        Assert.True(olderEndpoint || pinned.Primary is not null);
+        Assert.NotNull(pinned.Primary);
+        Assert.Equal(older.BarIndex, pinned.Primary.Origin.BarIndex);
+        Assert.True(olderEndpoint || pinned.Primary.Origin.BarIndex < oldestKept);
     }
 
     private static IEnumerable<int> EndpointBars(Pattern pattern)
