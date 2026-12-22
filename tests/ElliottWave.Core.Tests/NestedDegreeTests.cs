@@ -279,6 +279,9 @@ public class NestedDegreeTests
             Assert.NotEmpty(child.Children);
             Assert.False(PatternPositions.IsTriangle(child));
         });
+        Pattern measured = DegreeMeasure.Assign(nested);
+        Assert.Equal(DegreeMeasure.Of(nested), measured.Degree);
+        Assert.All(measured.Children, child => Assert.Equal(Degree.Child(measured.Degree), child.Degree));
         Assert.Null(NestedTripleZigzag(3, triangleOnFirstX: true));
         Assert.NotNull(NestedTripleZigzag(3, triangleOnFinalX: true));
     }
@@ -295,7 +298,7 @@ public class NestedDegreeTests
         int smallIndex = Array.IndexOf(Degree.SmallestToLargest, smallCounts.Primary.Degree);
         int largeIndex = Array.IndexOf(Degree.SmallestToLargest, largeCounts.Primary.Degree);
         Assert.True(largeIndex >= smallIndex + 1);
-        Assert.True(DegreeMeasure.LargestPercent(largeCounts.Primary) > DegreeMeasure.LargestPercent(smallCounts.Primary) * 5);
+        Assert.True(DegreeMeasure.LargestPercent(largeCounts.Primary) > DegreeMeasure.LargestPercent(smallCounts.Primary) * 9);
     }
 
     [Fact]

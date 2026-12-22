@@ -77,9 +77,16 @@ public static class DegreeMeasure
                 yield break;
             }
 
-            // Depth 1 combinations can arrive without children. The outer pivots are the only legs left to measure.
-            if (pivots.Count >= 2) yield return (pivots[0].Price, pivots[1].Price);
-            if (pivots.Count >= 4) yield return (pivots[2].Price, pivots[3].Price);
+            // Depth 1 combinations can arrive without children. Legs in the pattern direction are the actionary travel.
+            for (int i = 1; i < pivots.Count; i++)
+            {
+                bool withDirection = pattern.Direction == WaveDirection.Bullish
+                    ? pivots[i].Price > pivots[i - 1].Price
+                    : pivots[i].Price < pivots[i - 1].Price;
+                if (withDirection)
+                    yield return (pivots[i - 1].Price, pivots[i].Price);
+            }
+
             yield break;
         }
 

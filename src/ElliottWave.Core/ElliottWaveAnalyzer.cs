@@ -348,11 +348,12 @@ public static class ElliottWaveAnalyzer
 
     private static Pattern? ContextFor(IReadOnlyList<Pattern> found, Pattern primary)
     {
-        string? higher = HigherDegree(primary.Degree);
+        string measured = DegreeMeasure.Of(primary);
+        string? higher = HigherDegree(measured);
         return found
             .Where(pattern => pattern.Phase == PatternPhase.Complete)
             .Where(pattern => pattern.End.BarIndex == primary.Origin.BarIndex)
-            .Where(pattern => pattern.Degree == primary.Degree || pattern.Degree == higher)
+            .Where(pattern => DegreeMeasure.Of(pattern) == measured || DegreeMeasure.Of(pattern) == higher)
             .Where(pattern => !pattern.Rules.Any(rule => rule.Required && !rule.Passed))
             .Where(pattern => PatternRank.StructurallyDifferent(pattern, primary))
             .OrderByDescending(pattern => pattern.NormalizedScore)
