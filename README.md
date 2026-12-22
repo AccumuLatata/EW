@@ -41,6 +41,8 @@ dotnet build src\ElliottWave.Quantower.Panel\ElliottWave.Quantower.Panel.csproj 
 | Analyst mode | Off |
 | Analyst family | Impulse |
 | Analyst pivots UTC | empty |
+| Span start UTC | empty, current window |
+| Span end UTC | empty, current window |
 | Show invalidation | On |
 | Show targets | Off. Modes Off, Selected, Clusters, Both |
 | Font size | 14 |

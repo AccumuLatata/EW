@@ -193,6 +193,12 @@ public sealed class ElliottWaveIndicator : Indicator
     [InputParameter("Analyst pivots UTC", 163)]
     public string AnalystPivotsUtc { get; set; } = "";
 
+    [InputParameter("Span start UTC", 164)]
+    public string SpanStartUtc { get; set; } = "";
+
+    [InputParameter("Span end UTC", 165)]
+    public string SpanEndUtc { get; set; } = "";
+
     [InputParameter("Deepen selected wave", 156)]
     public bool DeepenSelectedWave { get; set; }
 
@@ -438,7 +444,9 @@ public sealed class ElliottWaveIndicator : Indicator
             LogScale,
             AnalystMode,
             AnalystMode ? AnalystFamily : "",
-            AnalystMode ? AnalystPivotsUtc : "");
+            AnalystMode ? AnalystPivotsUtc : "",
+            SpanStartUtc,
+            SpanEndUtc);
         EvidenceSelection? emphasis = SharedCounts.Read(SymbolName(), PeriodName())?.Selection;
         string display = $"{Shown}|{LatticeCount}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}|{LabelPlate.ToArgb()}|{LabelText.ToArgb()}";
         bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis);
@@ -896,7 +904,9 @@ public sealed class ElliottWaveIndicator : Indicator
                 LogScale: LogScale,
                 AnalystMode: AnalystMode,
                 AnalystFamily: ParseFamily(AnalystFamily) ?? PatternFamily.Impulse,
-                AnalystPivots: AnalystMode ? ParseAnalystPivots(AnalystPivotsUtc) : null),
+                AnalystPivots: AnalystMode ? ParseAnalystPivots(AnalystPivotsUtc) : null,
+                SpanStartUtc: ParseTime(SpanStartUtc),
+                SpanEndUtc: ParseTime(SpanEndUtc)),
             SymbolName(),
             PeriodName());
         if (!string.IsNullOrEmpty(sessionNotice))
