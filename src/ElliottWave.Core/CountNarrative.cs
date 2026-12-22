@@ -54,6 +54,8 @@ public static class CountNarrative
         return $"Invalidation {price}: {rule}.";
     }
 
+    public static string NextWaveSentence(Pattern count) => NextWave(count);
+
     private static string NextWave(Pattern count)
     {
         if (count.Phase != PatternPhase.Complete)

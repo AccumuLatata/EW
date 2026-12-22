@@ -5,6 +5,7 @@ public static class PatternRank
     public const double CoverageScoreFloor = 40;
     public const double ChildScoreShare = 0.30;
     public const double FrequencyPenalty = 4;
+    public const int LatticeCap = 12;
 
     public static double RankingScore(Pattern pattern)
     {
@@ -83,7 +84,7 @@ public static class PatternRank
             : opposite.Any(count => EndsOn(count, latest, latestSwingPrice))
                 ? Best(opposite.Where(count => EndsOn(count, latest, latestSwingPrice)).ToList(), latestEndFirst: false)
                 : Best(opposite, latestEndFirst: true);
-        return new CountSet(primary, alternate, plain.Notice);
+        return WithLattice(new CountSet(primary, alternate, plain.Notice), found, lastPrice, latestSwingBar, latestSwingPrice);
     }
 
     private static CountSet Directional(
@@ -96,7 +97,7 @@ public static class PatternRank
         int latest = latestSwingBar >= 0 ? latestSwingBar : alive.Max(count => count.End.BarIndex);
         List<Pattern> current = directional.Where(count => EndsOn(count, latest, latestSwingPrice)).ToList();
         Pattern primary = current.Count > 0 ? Best(current, latestEndFirst: false) : Best(directional, latestEndFirst: true);
-        return new CountSet(primary, null, notice);
+        return WithLattice(new CountSet(primary, null, notice), alive, double.NaN, latestSwingBar, latestSwingPrice);
     }
 
     public static CountSet Choose(IReadOnlyList<Pattern> found, double lastPrice, int latestSwingBar, double latestSwingPrice = double.NaN)
@@ -120,8 +121,16 @@ public static class PatternRank
             .ThenBy(count => FamilyOrder(count.Family))
             .FirstOrDefault();
 
-        return new CountSet(primary, alternate);
+        return WithLattice(new CountSet(primary, alternate), found, lastPrice, latestSwingBar, latestSwingPrice);
     }
+
+    public static CountSet AttachLattice(
+        CountSet chosen,
+        IReadOnlyList<Pattern> found,
+        double lastPrice,
+        int latestSwingBar,
+        double latestSwingPrice = double.NaN) =>
+        WithLattice(chosen, found, lastPrice, latestSwingBar, latestSwingPrice);
 
     public static bool StructurallyDifferent(Pattern candidate, Pattern primary)
     {
@@ -234,6 +243,82 @@ public static class PatternRank
     private static bool SamePivot(Swing left, Swing right) =>
         left.BarIndex == right.BarIndex
         && Math.Abs(left.Price - right.Price) <= PriceMath.Epsilon(right.Price);
+
+    private static CountSet WithLattice(
+        CountSet chosen,
+        IReadOnlyList<Pattern> found,
+        double lastPrice,
+        int latestSwingBar,
+        double latestSwingPrice)
+    {
+        if (chosen.Primary is null)
+            return chosen with { Lattice = [] };
+
+        List<Pattern> alive = found
+            .Where(count => !FailedHard(count) && !LiveRules.Touched(count, lastPrice))
+            .ToList();
+        return chosen with { Lattice = BuildLattice(alive, chosen.Primary, chosen.Alternate, latestSwingBar, latestSwingPrice) };
+    }
+
+    public static IReadOnlyList<LatticeMember> BuildLattice(
+        IReadOnlyList<Pattern> alive,
+        Pattern primary,
+        Pattern? alternate,
+        int latestSwingBar,
+        double latestSwingPrice)
+    {
+        var picked = new List<Pattern>();
+        AddLattice(picked, primary);
+        if (alternate is not null)
+            AddLattice(picked, alternate);
+
+        int latest = latestSwingBar >= 0
+            ? latestSwingBar
+            : alive.Count == 0 ? -1 : alive.Max(count => count.End.BarIndex);
+        foreach (Pattern candidate in Ranked(alive.Where(count => EndsOn(count, latest, latestSwingPrice))))
+            AddLattice(picked, candidate);
+
+        foreach (string degree in alive.Select(count => count.Degree).Distinct(StringComparer.Ordinal).OrderBy(DegreeIndex).ThenBy(degree => degree, StringComparer.Ordinal))
+        {
+            Pattern? best = Ranked(alive.Where(count =>
+                    count.Phase == PatternPhase.Complete
+                    && string.Equals(count.Degree, degree, StringComparison.Ordinal)))
+                .FirstOrDefault();
+            if (best is not null)
+                AddLattice(picked, best);
+        }
+
+        return picked.Select(LatticeMember.From).ToArray();
+    }
+
+    private static IEnumerable<Pattern> Ranked(IEnumerable<Pattern> patterns) =>
+        patterns
+            .OrderByDescending(RankingScore)
+            .ThenBy(count => count.Origin.BarIndex)
+            .ThenBy(count => FamilyOrder(count.Family))
+            .ThenBy(count => count.End.BarIndex)
+            .ThenBy(LatticeMember.StableId, StringComparer.Ordinal);
+
+    private static void AddLattice(List<Pattern> picked, Pattern candidate)
+    {
+        if (picked.Any(existing => SameLatticeCount(existing, candidate)))
+            return;
+        if (picked.Count >= LatticeCap)
+            return;
+        picked.Add(candidate);
+    }
+
+    private static bool SameLatticeCount(Pattern left, Pattern right) =>
+        left.Family == right.Family
+        && left.Origin.BarIndex == right.Origin.BarIndex
+        && left.End.BarIndex == right.End.BarIndex
+        && left.SamePivots(right);
+
+    private static int DegreeIndex(string degree)
+    {
+        int index = Array.IndexOf(Degree.SmallestToLargest, degree);
+        return index < 0 ? int.MaxValue : index;
+    }
 
     private static bool FailedHard(Pattern pattern) =>
         pattern.Rules.Any(rule => rule.Required && !rule.Passed)
