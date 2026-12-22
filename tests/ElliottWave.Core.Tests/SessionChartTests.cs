@@ -86,12 +86,15 @@ public class SessionChartTests
             new(6, monday.AddMinutes(3), 135, 135, 135, 135, 1),
             new(7, monday.AddMinutes(4), 150, 150, 150, 150, 1),
         ];
-        IReadOnlyList<Bar> filtered = SessionWindow.InSession(gapped, new TimeOnly(9, 30), new TimeOnly(16, 0), "America/New_York");
+        IReadOnlyList<Bar> filtered = SessionWindow.Select(gapped, WindowMode.RegularSession, new TimeOnly(9, 30), new TimeOnly(16, 0), "America/New_York", out _);
         Assert.DoesNotContain(filtered, bar => bar.TimeUtc == overnight);
+        Assert.Equal(Enumerable.Range(0, filtered.Count), filtered.Select(bar => bar.Index));
         Pattern timed = VisitFixture(filtered, developing: false);
         Assert.True(VisitWindow.TryProject(timed, filtered, out DateTime start, out DateTime end, out int windowBars));
         int wave1 = timed.Pivots[1].BarIndex - timed.Pivots[0].BarIndex;
+        int wave2 = timed.Pivots[2].BarIndex - timed.Pivots[1].BarIndex;
         int projected = new[] { 0.618, 1.0, 1.618 }.Max(ratio => (int)Math.Round(wave1 * ratio, MidpointRounding.AwayFromZero));
+        Assert.Equal(1, wave2);
         Assert.Equal(projected, windowBars);
         Assert.Equal(filtered.Single(bar => bar.Index == timed.End.BarIndex).TimeUtc, start);
         Assert.True(end > start);

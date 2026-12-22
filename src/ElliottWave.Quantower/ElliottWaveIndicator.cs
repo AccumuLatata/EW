@@ -854,7 +854,9 @@ public sealed class ElliottWaveIndicator : Indicator
             right = area.Right - 4;
         }
 
-        if (right - left < 8)
+        if (line.Time2 == line.Time1 && right - left < 8)
+            return;
+        if (right <= left)
             return;
 
         float y1 = (float)converter.GetChartY(line.Price1);
