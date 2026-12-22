@@ -130,11 +130,21 @@ public static class VisitWindow
         if (barIndex <= last.Index)
             return fallback;
 
-        TimeSpan step = bars.Count >= 2
-            ? bars[^1].TimeUtc - bars[^2].TimeUtc
-            : TimeSpan.FromMinutes(1);
-        if (step <= TimeSpan.Zero)
-            step = TimeSpan.FromMinutes(1);
-        return last.TimeUtc + (step * (barIndex - last.Index));
+        return last.TimeUtc + (BarStep(bars) * (barIndex - last.Index));
+    }
+
+    private static TimeSpan BarStep(IReadOnlyList<Bar> bars)
+    {
+        TimeSpan? shortest = null;
+        for (int i = 1; i < bars.Count; i++)
+        {
+            TimeSpan step = bars[i].TimeUtc - bars[i - 1].TimeUtc;
+            if (step <= TimeSpan.Zero)
+                continue;
+            if (shortest is null || step < shortest)
+                shortest = step;
+        }
+
+        return shortest ?? TimeSpan.FromMinutes(1);
     }
 }

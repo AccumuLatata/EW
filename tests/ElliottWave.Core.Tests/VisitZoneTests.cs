@@ -46,6 +46,39 @@ public class VisitZoneTests
     }
 
     [Fact]
+    public void Visit_window_past_the_last_bar_uses_the_session_bar_step()
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+        DateTime friday = TimeZoneInfo.ConvertTimeToUtc(new DateTime(2026, 6, 5, 15, 57, 0), zone);
+        DateTime monday = TimeZoneInfo.ConvertTimeToUtc(new DateTime(2026, 6, 8, 9, 30, 0), zone);
+        Bar[] bars =
+        [
+            new(0, friday, 100, 100, 100, 100, 1),
+            new(1, friday.AddMinutes(1), 120, 120, 120, 120, 1),
+            new(2, friday.AddMinutes(2), 110, 110, 110, 110, 1),
+            new(3, friday.AddMinutes(3), 160, 160, 160, 160, 1),
+            new(4, monday, 145, 145, 145, 145, 1),
+        ];
+        Swing[] pivots =
+        [
+            new(0, 0, bars[0].TimeUtc, 100, SwingKind.Low, false),
+            new(1, 1, bars[1].TimeUtc, 120, SwingKind.High, false),
+            new(2, 2, bars[2].TimeUtc, 110, SwingKind.Low, false),
+            new(3, 3, bars[3].TimeUtc, 160, SwingKind.High, false),
+            new(4, 3, bars[3].TimeUtc, 145, SwingKind.Low, false),
+            new(5, 4, bars[4].TimeUtc, 170, SwingKind.High, true),
+        ];
+        Pattern impulse = Hand(Points(12), developing: true) with { Pivots = pivots };
+
+        Assert.True(VisitWindow.TryProject(impulse, bars, out DateTime start, out DateTime end, out int windowBars));
+        Assert.Equal(bars[3].TimeUtc, start);
+        Assert.True(windowBars > bars[^1].Index - impulse.Pivots[3].BarIndex);
+        int past = impulse.Pivots[3].BarIndex + windowBars - bars[^1].Index;
+        Assert.Equal(monday.AddMinutes(past), end);
+        Assert.NotEqual(monday + ((monday - bars[3].TimeUtc) * past), end);
+    }
+
+    [Fact]
     public void Count_without_stored_duration_keeps_the_right_edge_zone()
     {
         Bar[] bars = Points([100, 120, 110, 160, 145, 175]);
@@ -89,6 +122,8 @@ public class VisitZoneTests
             ],
             []);
     }
+
+    private static Bar[] Points(int count) => Bars(count);
 
     private static Bar[] Points(double[] prices)
     {
