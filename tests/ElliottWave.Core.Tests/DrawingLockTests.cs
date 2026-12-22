@@ -20,7 +20,7 @@ public class DrawingLockTests
         Assert.Equal(0, counts.Primary.Origin.BarIndex);
         Assert.Equal(21, counts.Primary.End.BarIndex);
 
-        ChartScene scene = SceneBuilder.Build(counts.Primary, Intraday(), context: counts.Context);
+        ChartScene scene = SceneBuilder.Build(counts.Primary, Intraday(), context: counts.Context, counts: counts);
         Assert.Equal(26, scene.Lines.Count(line => line.Kind == StrokeKind.Impulse));
         Assert.Equal(34, scene.Lines.Count(line => line.Kind == StrokeKind.Channel));
         Assert.Equal(26, scene.Labels.Count);
@@ -98,7 +98,7 @@ public class DrawingLockTests
     {
         CountSet counts = ElliottWaveAnalyzer.Analyze(Points(NestedImpulse), Depth3());
         Assert.NotNull(counts.Primary);
-        ChartScene scene = SceneBuilder.Build(counts.Primary, Intraday(), context: counts.Context);
+        ChartScene scene = SceneBuilder.Build(counts.Primary, Intraday(), context: counts.Context, counts: counts);
         Assert.Equal(
             [
                 "14:05 190 (i) Minuette 0",
@@ -199,8 +199,8 @@ public class DrawingLockTests
 
         var hidden = new SceneOptions(true, true, false, ShowInvalidation: true, ShowTargets: true, ShowContext: false);
         var shown = hidden with { ShowContext = true };
-        ChartScene without = SceneBuilder.Build(counts.Primary, hidden, context: counts.Context);
-        ChartScene with = SceneBuilder.Build(counts.Primary, shown, context: counts.Context);
+        ChartScene without = SceneBuilder.Build(counts.Primary, hidden, context: counts.Context, counts: counts);
+        ChartScene with = SceneBuilder.Build(counts.Primary, shown, context: counts.Context, counts: counts);
 
         Assert.Equal(5, without.Lines.Count(line => line.Kind == StrokeKind.Impulse));
         Assert.Equal(8, with.Lines.Count(line => line.Kind == StrokeKind.Impulse));

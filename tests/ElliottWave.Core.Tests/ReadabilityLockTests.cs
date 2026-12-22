@@ -192,7 +192,7 @@ public class ReadabilityLockTests
     {
         CountSet counts = ElliottWaveAnalyzer.Analyze(Points(NestedImpulse), Depth3());
         Assert.NotNull(counts.Primary);
-        ChartScene scene = SceneBuilder.Build(counts.Primary, Intraday(), context: counts.Context);
+        ChartScene scene = SceneBuilder.Build(counts.Primary, Intraday(), context: counts.Context, counts: counts);
         Assert.Equal(26, scene.Lines.Count(line => line.Kind == StrokeKind.Impulse));
         Assert.Equal(34, scene.Lines.Count(line => line.Kind == StrokeKind.Channel));
         Assert.Equal(26, scene.Labels.Count);

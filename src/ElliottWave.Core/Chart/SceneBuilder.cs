@@ -41,8 +41,14 @@ public static class SceneBuilder
 
         var lines = new List<ChartLine>();
         var labels = new List<ChartLabel>();
-        if (options.ShowContext && context is not null)
-            AddPattern(context, options, lines, labels, emphasis: null, evidence: false, channels: false, latestAtr, context: true, shownRoot: false);
+        if (options.ShowContext)
+        {
+            IReadOnlyList<Pattern> chain = counts?.ContextChain is { Count: > 0 } stored
+                ? stored
+                : context is null ? [] : [context];
+            foreach (Pattern prior in chain)
+                AddPattern(prior, options, lines, labels, emphasis: null, evidence: false, channels: false, latestAtr, context: true, shownRoot: false);
+        }
         AddPattern(count, options, lines, labels, emphasis, evidence: true, channels: true, latestAtr, context: false, shownRoot: true, bars);
         StackLabels(labels);
         string text = Describe(count, options.PriceFormat);
