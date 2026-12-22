@@ -123,6 +123,36 @@ public static class PanelChecklist
             rows.AddRange(WaveTree.Rows(count));
         if (checklist is not null)
             rows.AddRange(SpanAlternatives.Rows(shared.Counts, checklist));
+        if (shared.Counts.Manual is ManualCheck manual)
+        {
+            rows.Add(new PanelRow(
+                "ManualCheck",
+                manual.Passed ? "Manual count check pass " + manual.Family : "Manual count check fail " + manual.FailedRule,
+                null));
+            if (manual.Count is Pattern checkedCount)
+            {
+                foreach (RuleCheck rule in checkedCount.Rules.Where(rule => rule.Required))
+                    rows.Add(new PanelRow("ManualRule", rule.Rule + (rule.Passed ? " pass" : " fail"), null));
+                if (double.IsFinite(checkedCount.InvalidationPrice))
+                {
+                    rows.Add(new PanelRow(
+                        "ManualInvalidation",
+                        string.Create(CultureInfo.InvariantCulture, $"{checkedCount.InvalidationRule} {checkedCount.InvalidationPrice:0.########}"),
+                        null));
+                }
+
+                foreach (ChartLine target in SceneBuilder.Targets(checkedCount, shared.LastAtr))
+                {
+                    double low = Math.Min(target.Price1, target.Price2);
+                    double high = Math.Max(target.Price1, target.Price2);
+                    rows.Add(new PanelRow(
+                        "ManualTarget",
+                        string.Create(CultureInfo.InvariantCulture, $"{target.Label} {low:0.########} to {high:0.########}"),
+                        null));
+                }
+            }
+        }
+
         return rows;
     }
 
