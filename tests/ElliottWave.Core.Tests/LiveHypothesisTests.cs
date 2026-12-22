@@ -357,6 +357,25 @@ public class LiveHypothesisTests
             && selection.Primary.Pivots[4].Price == 115);
         Assert.False(selection.Alternate?.Family == PatternFamily.Impulse && selection.Alternate.Pivots.Count == 6
             && selection.Alternate.Pivots[4].Price == 115);
+
+        Pattern failedChild = valid with
+        {
+            Family = PatternFamily.Zigzag,
+            NormalizedScore = 20,
+            Rules = [new RuleCheck("ZIG-2", false, true, "Wave B passed the start of wave A.")],
+        };
+        Pattern parent = valid with
+        {
+            Family = PatternFamily.Impulse,
+            NormalizedScore = 90,
+            Children = [failedChild],
+            Rules = [new RuleCheck("fixture", true, true, "fixture")],
+        };
+        CountSet nested = PatternRank.Choose([parent, valid], lastPrice: 200, latestSwingBar: 6);
+        Assert.Equal(PatternFamily.Zigzag, nested.Primary!.Family);
+        Assert.NotSame(parent, nested.Primary);
+        Assert.NotSame(parent, nested.Alternate);
+        Assert.Null(nested.Alternate);
     }
 
     [Fact]

@@ -20,7 +20,7 @@ public static class ImpulseScanner
             ? swings
             : swings.Skip(swings.Count - maxSwings).ToArray();
 
-        return Choose(Find(bars, window, maxSwingStep));
+        return PatternRank.Choose(Find(bars, window, maxSwingStep));
     }
 
     public static List<Pattern> Find(IReadOnlyList<Bar> bars, IReadOnlyList<Swing> swings, int maxSwingStep)
@@ -233,29 +233,6 @@ public static class ImpulseScanner
             scored.Channels,
             GuidelineDenominator: scored.Denominator,
             GuidelinePenalty: scored.Penalty);
-    }
-
-    private static CountSet Choose(List<Pattern> found)
-    {
-        if (found.Count == 0)
-            return CountSet.Empty;
-
-        Pattern primary = found
-            .OrderByDescending(count => count.End.BarIndex)
-            .ThenByDescending(count => count.Score)
-            .ThenBy(count => count.Origin.BarIndex)
-            .ThenBy(count => PatternRank.FamilyOrder(count.Family))
-            .First();
-
-        Pattern? alternate = found
-            .Where(count => !count.SamePivots(primary))
-            .OrderByDescending(count => count.End.BarIndex == primary.End.BarIndex)
-            .ThenByDescending(count => count.Score)
-            .ThenByDescending(count => count.End.BarIndex)
-            .ThenBy(count => PatternRank.FamilyOrder(count.Family))
-            .FirstOrDefault();
-
-        return new CountSet(primary, alternate);
     }
 
     private static double NormalizeImpulse(ScoredImpulse scored)

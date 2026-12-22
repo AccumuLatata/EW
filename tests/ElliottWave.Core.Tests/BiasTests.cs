@@ -47,6 +47,22 @@ public class BiasTests
     }
 
     [Fact]
+    public void Diagonal_implies_its_own_direction()
+    {
+        Pattern bullContracting = Count(PatternFamily.ContractingDiagonal, WaveDirection.Bullish, 70, 0);
+        Pattern bearContracting = Count(PatternFamily.ContractingDiagonal, WaveDirection.Bearish, 70, 0);
+        Pattern bullExpanding = Count(PatternFamily.ExpandingDiagonal, WaveDirection.Bullish, 70, 0);
+        Pattern bearExpanding = Count(PatternFamily.ExpandingDiagonal, WaveDirection.Bearish, 70, 0);
+
+        Assert.Equal(ImpliedTrend.Up, Trend.Of(bullContracting));
+        Assert.Equal(ImpliedTrend.Down, Trend.Of(bearContracting));
+        Assert.Equal(ImpliedTrend.Up, Trend.Of(bullExpanding));
+        Assert.Equal(ImpliedTrend.Down, Trend.Of(bearExpanding));
+        Assert.Equal(ImpliedTrend.Neutral, Trend.Of(Count(PatternFamily.ContractingTriangle, WaveDirection.Bullish, 70, 0)));
+        Assert.Equal(ImpliedTrend.Neutral, Trend.Of(Count(PatternFamily.DoubleThree, WaveDirection.Bullish, 70, 0)));
+    }
+
+    [Fact]
     public void Downward_double_zigzag_implies_up()
     {
         Pattern sharp = Count(PatternFamily.DoubleZigzag, WaveDirection.Bearish, 70, 0);

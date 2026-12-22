@@ -236,7 +236,8 @@ public static class PatternRank
         && Math.Abs(left.Price - right.Price) <= PriceMath.Epsilon(right.Price);
 
     private static bool FailedHard(Pattern pattern) =>
-        pattern.Rules.Any(rule => rule.Required && !rule.Passed);
+        pattern.Rules.Any(rule => rule.Required && !rule.Passed)
+        || pattern.Children.Any(FailedHard);
 
     private static int PivotChanges(Pattern candidate, Pattern primary)
     {
