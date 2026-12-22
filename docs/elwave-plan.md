@@ -162,6 +162,8 @@ In scope:
 - NestedImpulse at depth 3 is re-run. The pull request body prints the impulse ranking score, the double-zigzag ranking score, and the primary family. If the primary is still the double zigzag, that is an allowed result. E-04 owns the NestedImpulse primary.
 - CleanImpulse, DeclineThenCorrection, and SuffixZigzag keep their current primary family, origin, and end.
 - `Analysis_is_deterministic` still passes.
+- COUNT-7 also applies at depth 1 when a combination already stores children. NestedImpulse at depth 1 changes from Impulse, origin 12, end 21, to the COUNT-7 primary recorded in the pull request body. `Second_scale_does_not_change_depth_one` updates only that NestedImpulse assertion. Depth 1 still builds no major swings. The CleanImpulse, DeclineThenCorrection, and SuffixZigzag assertions in that test stay.
+- The coarse fixture in `Major_endpoints_still_assemble_when_the_minor_cap_drops_them` is re-run. If COUNT-7 changes its primary, the pull request body prints the old and new family, origin, and end. The test keeps the nested-count and no-fallback assertions, keeps the depth-2 major-endpoint assertions when they still hold, and replaces the depth-3 origin assertions with the new recorded family, origin, and end.
 
 Out of scope: COUNT-6 amendment, frequency penalty, NestedImpulse scene rewrite, visit zones, weight changes.
 
@@ -682,7 +684,8 @@ Only these existing tests may change assertions, and only in the pull request na
 | `Textbook_zigzag_outranks_a_weak_impulse_on_the_same_end` | E-04 | Only if a covering nested motive scores at least 40 |
 | `Pr03_zigzag_still_counts` | E-04 | Same condition |
 | `Search_keeps_the_last_64_swings` | E-08 | Becomes a per-scale cap. Scale 0 still keeps the last 64 |
-| `Second_scale_does_not_change_depth_one` | E-08 | Depth 1 still ignores coarser scales. The scale-list wording may change |
+| `Second_scale_does_not_change_depth_one` | E-03, then E-08 | E-03 may change only the NestedImpulse depth-1 primary that COUNT-7 reorders. Depth 1 still builds no major swings. E-08 may change the scale-list wording |
+| `Major_endpoints_still_assemble_when_the_minor_cap_drops_them` | E-03 | Only the depth-3 primary assertions that fail because COUNT-7 changes that fixture’s primary. Nested children and the no-fallback notice stay |
 | `Session_window_does_not_change_a_rule` | E-07 | Adds that the visit window’s bar count uses the session-filtered series. Existing rule assertions stay |
 | `Pinned_origin_is_respected` | E-08 | Only if DAY-8’s cap sentence changes |
 | `Degree_is_relative_to_the_anchor` | E-09 | Measured degree assertions |

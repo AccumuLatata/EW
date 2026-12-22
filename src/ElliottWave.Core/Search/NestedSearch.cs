@@ -470,7 +470,7 @@ public static class NestedSearch
         patterns
             .GroupBy(pattern => (pattern.Origin.Sequence, pattern.Family))
             .SelectMany(group => group
-                .OrderByDescending(pattern => pattern.NormalizedScore)
+                .OrderByDescending(PatternRank.RankingScore)
                 .ThenByDescending(pattern => pattern.End.BarIndex)
                 .Take(width))
             .ToList();
@@ -548,7 +548,7 @@ public static class NestedSearch
             Count = 1;
             Origin = origin;
             At = at;
-            Score = first.NormalizedScore;
+            Score = PatternRank.RankingScore(first);
             Direction = first.Direction;
         }
 
@@ -576,7 +576,7 @@ public static class NestedSearch
         public Pattern[] Legs => legs;
 
         public Node Extend(Pattern child, int at) =>
-            new(legs, Count, child, at, Score + child.NormalizedScore, Direction, Origin);
+            new(legs, Count, child, at, Score + PatternRank.RankingScore(child), Direction, Origin);
     }
 
 }
