@@ -205,6 +205,24 @@ public static class ImpulseScanner
         return Accept(bars, direction, pivots);
     }
 
+    internal static string? FailedRule(IReadOnlyList<Bar> bars, WaveDirection direction, IReadOnlyList<Swing> pivots)
+    {
+        if (pivots.Count != 6)
+            return "Pivot sequence";
+
+        ImpulseInspection inspection = Impulse.Inspect(direction, pivots);
+        RuleCheck? failed = inspection.Rules.FirstOrDefault(rule => rule.Required && !rule.Passed);
+        if (failed is not null)
+            return failed.Rule;
+        if (!inspection.IsValid)
+            return "Pivot sequence";
+        if (!OriginHolds(bars, direction, pivots))
+            return "Wave 2 never passes the start of wave 1";
+        if (!Wave4Holds(bars, direction, pivots))
+            return "Wave 4 does not enter wave 1 price territory";
+        return null;
+    }
+
     internal static Pattern? Accept(IReadOnlyList<Bar> bars, WaveDirection direction, IReadOnlyList<Swing> pivots)
     {
         if (pivots.Count != 6)

@@ -121,6 +121,8 @@ public static class PanelChecklist
         rows.AddRange(Rows(checklist, shared.LastAtr));
         if (count is not null)
             rows.AddRange(WaveTree.Rows(count));
+        if (checklist is not null)
+            rows.AddRange(SpanAlternatives.Rows(shared.Counts, checklist));
         return rows;
     }
 
