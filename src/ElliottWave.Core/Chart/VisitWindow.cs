@@ -27,6 +27,8 @@ public static class VisitWindow
         return end > start;
     }
 
+    public static int StartBar(Pattern count) => LastConfirmed(count).BarIndex;
+
     private static bool TryDuration(Pattern count, out int duration)
     {
         duration = 0;

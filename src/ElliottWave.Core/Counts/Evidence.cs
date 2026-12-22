@@ -48,7 +48,8 @@ public sealed record ChartLine(
     int? Bar1 = null,
     int? Bar2 = null,
     string Degree = "",
-    bool Context = false);
+    bool Context = false,
+    bool Cluster = false);
 
 public sealed record ChartLabel(DateTime Time, double Price, string Text, bool Above, bool Hollow = false, string Degree = "", int Stack = 0, int BarIndex = -1, bool Context = false);
 
