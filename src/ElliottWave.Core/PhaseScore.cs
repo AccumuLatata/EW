@@ -131,12 +131,14 @@ public static class PhaseScore
         if (wave <= 0)
             return;
 
-        double actual = ((end.Price - retrace.Price) * sign) / wave;
+        double actual = MeasureScale.Log
+            ? PriceMath.Retrace(origin.Price, end.Price, retrace.Price)
+            : ((end.Price - retrace.Price) * sign) / wave;
         (double ideal, double deviation) = GuidelineMath.Nearest(actual, ideals);
         double credit = GuidelineMath.Proximity(deviation);
         earned += credit * weight;
         denom += weight;
-        double level = end.Price - (sign * ideal * wave);
+        double level = PriceMath.RetraceLevel(origin.Price, end.Price, ideal);
         fibs.Add(new FibEvidence(name, origin.TimeUtc, retrace.TimeUtc, end.Price, level, ideal, actual, deviation));
     }
 
@@ -156,12 +158,14 @@ public static class PhaseScore
         if (wave <= 0)
             return;
 
-        double actual = ((finish.Price - start.Price) * sign) / wave;
+        double actual = MeasureScale.Log
+            ? PriceMath.Multiple(start.Price, finish.Price, origin.Price, end.Price)
+            : ((finish.Price - start.Price) * sign) / wave;
         (double ideal, double deviation) = GuidelineMath.Nearest(actual, 0.618, 1.000, 1.618, 2.618);
         double credit = GuidelineMath.Proximity(deviation);
         earned += credit * weight;
         denom += weight;
-        double level = start.Price + (sign * ideal * wave);
+        double level = PriceMath.ExtensionLevel(start.Price, origin.Price, end.Price, ideal);
         fibs.Add(new FibEvidence(name, start.TimeUtc, finish.TimeUtc, start.Price, level, ideal, actual, deviation));
     }
 }

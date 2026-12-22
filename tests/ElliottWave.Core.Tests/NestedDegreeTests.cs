@@ -689,6 +689,12 @@ public class NestedDegreeTests
         Bar[] longer = LongSwingBars(5000);
         AssertBudget(longer, new AnalysisRequest(14, 1.5, 5000, 5, 3, Degree.Minute), "5000 bars depth 3");
         AssertBudget(longer, new AnalysisRequest(14, 1.5, 5000, 5, 4, Degree.Minute), "5000 bars depth 4");
+
+        double logElapsed = TimeAnalyze(bars, session with { LogScale = true });
+        Console.WriteLine($"DAY-11 2000 bars depth 3 log on: {logElapsed:0} ms");
+        Assert.True(double.IsFinite(logElapsed));
+        CountSet logCounts = ElliottWaveAnalyzer.Analyze(bars, session with { LogScale = true });
+        Assert.NotNull(logCounts.Primary);
     }
 
     private static void AssertBudget(Bar[] bars, AnalysisRequest request, string label)

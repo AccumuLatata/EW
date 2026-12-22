@@ -5,6 +5,39 @@ namespace ElliottWave.Tests;
 public class GuidelineTests
 {
     [Fact]
+    public void Log_scale_equates_equal_percent_moves()
+    {
+        double earlyLinear = GuidelineMath.Length(50, 100, logScale: false);
+        double laterLinear = GuidelineMath.Length(500, 1000, logScale: false);
+        double earlyLog = GuidelineMath.Length(50, 100, logScale: true);
+        double laterLog = GuidelineMath.Length(500, 1000, logScale: true);
+
+        Assert.NotEqual(earlyLinear, laterLinear);
+        Assert.Equal(earlyLog, laterLog, 12);
+        Assert.Equal(Math.Log(2), earlyLog, 12);
+
+        double[] prices =
+        [
+            100, 130, 110, 170, 140, 190,
+            170, 180, 150,
+            180, 160, 250, 200, 300,
+            270, 285, 240,
+            280, 250, 360, 310, 400,
+        ];
+        Bar[] bars = prices.Select((price, index) => Bar.Point(index, price)).ToArray();
+        var linear = new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute);
+        CountSet nested = ElliottWaveAnalyzer.Analyze(bars, linear);
+        Assert.NotNull(nested.Primary);
+        Assert.Equal(PatternFamily.Impulse, nested.Primary.Family);
+        Assert.Equal(0, nested.Primary.Origin.BarIndex);
+        Assert.Equal(21, nested.Primary.End.BarIndex);
+
+        CountSet logged = ElliottWaveAnalyzer.Analyze(bars, linear with { LogScale = true });
+        Assert.NotNull(logged.Primary);
+        Assert.False(linear.LogScale);
+    }
+
+    [Fact]
     public void Extension_raises_the_guideline_score()
     {
         ScoredImpulse extended = Score(Pivots(

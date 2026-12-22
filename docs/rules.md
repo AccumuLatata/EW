@@ -193,16 +193,18 @@ Until PR-03, impulses rank on the raw PR-01 score. From PR-03 on, every family u
 
 Proximity for price fibs is the PR-01 function: full credit at an absolute ratio gap of 0.03 or less, none at 0.12 or more, linear between. Channel proximity is full at 0.02 of the channel scale and none at 0.15. These bands stay absolute. A large ideal such as 4.236 is a tighter relative fit than a small ideal such as 0.382, and the catalog accepts that.
 
+`Log scale` defaults Off. When it is on, wave length is `abs(log(end) - log(start))` for a positive start and end. A non-positive price keeps the linear length. GDE-5, GDE-6, GDE-7, GDE-8, GDE-17, GDE-18, GDE-21, and GDE-22 use that length, and their stored fib prices use the matching log projection. Hard rules that are about order and overlap stay price-order rules. IMP-4 still uses wick price territory. IMP-3 stays a percent rule. Linear fixtures keep their linear guideline scores. Changing Log scale calls `Analyze`. The status names Log when the flag is on. `Log_scale_equates_equal_percent_moves` covers the length lock.
+
 | ID | Rule | Class | Profile | PR | Status | Test |
 | --- | --- | --- | --- | --- | --- | --- |
 | GDE-1 | If wave 2 is a zigzag, wave 4 scores higher as a flat, triangle, or combination, and the reverse. | Guideline | Orthodox | PR-07 | Implemented | `Alternation_of_corrective_mode_scores` |
 | GDE-2 | Wave 2 and wave 4 alternate in depth. PR-01 already adds its weight from the absolute gap between the two retracements. | Guideline | Orthodox | PR-07 | Implemented | `Alternation_of_depth_scores` |
 | GDE-3 | When wave 3 is extended, waves 1 and 5 are scored toward equality in price. | Guideline | Orthodox | PR-07 | Implemented | `Equality_of_wave1_and_wave5_when_wave3_extends` |
 | GDE-4 | When wave 1 is extended, waves 3 and 5 are scored toward equality in price. | Guideline | Orthodox | PR-07 | Implemented | `Equality_of_wave3_and_wave5_when_wave1_extends` |
-| GDE-5 | Wave 2 depth is scored against 38.2%, 50%, 61.8%, and 78.6% of wave 1. PR-01 scores 50%, 61.8%, and 78.6%. PR-07 adds 38.2% to the same weight. | Guideline | Orthodox | PR-07 | Implemented | `Wave2_fib_is_evidence` |
-| GDE-6 | Wave 4 depth is scored against 23.6% and 38.2% of wave 3. A retrace past 50% lowers the score and does not invalidate. | Guideline | Orthodox | PR-07 | Implemented | `Wave4_past_50_percent_is_penalized_not_invalid` |
-| GDE-7 | Wave 3 is scored against 1.618, 2.618, and 4.236 times wave 1. | Guideline | Orthodox | PR-07 | Implemented | `Wave3_extension_is_evidence` |
-| GDE-8 | Wave 5 is scored against equality with wave 1, 0.618 of wave 1, 1.618 of wave 1, and 0.618 of the net travel from the origin through the end of wave 3. The nearest ideal takes the single weight. PR-01 scores only the three multiples of wave 1. PR-07 adds the net-travel ideal. | Guideline | Orthodox | PR-07 | Implemented | `Wave5_relations_are_evidence` |
+| GDE-5 | Wave 2 depth is scored against 38.2%, 50%, 61.8%, and 78.6% of wave 1. PR-01 scores 50%, 61.8%, and 78.6%. PR-07 adds 38.2% to the same weight. When Log scale is on, the depth uses log length. | Guideline | Orthodox | PR-07 | Implemented | `Wave2_fib_is_evidence` |
+| GDE-6 | Wave 4 depth is scored against 23.6% and 38.2% of wave 3. A retrace past 50% lowers the score and does not invalidate. When Log scale is on, the depth and the 50% penalty use log length. | Guideline | Orthodox | PR-07 | Implemented | `Wave4_past_50_percent_is_penalized_not_invalid` |
+| GDE-7 | Wave 3 is scored against 1.618, 2.618, and 4.236 times wave 1. When Log scale is on, the multiple uses log length. | Guideline | Orthodox | PR-07 | Implemented | `Wave3_extension_is_evidence` |
+| GDE-8 | Wave 5 is scored against equality with wave 1, 0.618 of wave 1, 1.618 of wave 1, and 0.618 of the net travel from the origin through the end of wave 3. The nearest ideal takes the single weight. PR-01 scores only the three multiples of wave 1. PR-07 adds the net-travel ideal. When Log scale is on, those lengths are log lengths. | Guideline | Orthodox | PR-07 | Implemented | `Wave5_relations_are_evidence` |
 | GDE-9 | The wave-3 base channel is the trendline from the origin through wave 2, with a parallel through wave 1. It frames wave 3. Wave 4 is scored against a separate line from wave 1 through wave 3, with a parallel through wave 2. PR-01 scores wave 4 against the 0–2 line. PR-07 replaces that measurement. | Guideline | Orthodox | PR-07 | Implemented | `Base_channel_is_evidence` |
 | GDE-10 | Elliott channel: trendline from wave 2 through wave 4, parallel through wave 3. Wave 5 is scored against the parallel. When wave 3's slope is at least twice the slope of wave 1, a second parallel through wave 1 is also scored, and the better of the two takes the single channel weight. | Guideline | Orthodox | PR-07 | Implemented | `Elliott_channel_is_evidence` |
 | GDE-11 | Zigzag or flat channel: trendline from the origin through B, parallel through A. C is scored against the parallel. | Guideline | Orthodox | PR-03 | Implemented | `Zigzag_channel_is_evidence` |
@@ -211,12 +213,12 @@ Proximity for price fibs is the PR-01 function: full credit at an absolute ratio
 | GDE-14 | When volume exists, an impulse scores higher when the summed volume of wave 3 is the greatest of waves 1, 3, and 5. A leg's volume is the sum from the bar after its start pivot through its end pivot. | Guideline | Orthodox | PR-07 | Implemented | `Wave3_volume_peak_scores` |
 | GDE-15 | The close-to-close slope of wave 5 is compared with the slope of wave 3. A new price extreme on a smaller slope scores. A wave with fewer than 3 bars omits this item from the denominator. | Guideline | Orthodox | PR-07 | Implemented | `Wave5_momentum_divergence_scores` |
 | GDE-16 | A leg whose price length is more than 2.618 times the median actionary leg in that pattern, and which is not the longest actionary leg, takes the right-look penalty, up to the cap. | Guideline | Orthodox | PR-07 | Implemented | `Right_look_penalty_has_a_cap` |
-| GDE-17 | Zigzag C is scored against 0.618, 1, and 1.618 of A. | Guideline | Orthodox | PR-03 | Implemented | `Zigzag_c_fib_is_evidence` |
-| GDE-18 | Flat C is scored against 1 and 1.618 of A. | Guideline | Orthodox | PR-03 | Implemented | `Flat_c_fib_is_evidence` |
+| GDE-17 | Zigzag C is scored against 0.618, 1, and 1.618 of A. When Log scale is on, the multiple uses log length. | Guideline | Orthodox | PR-03 | Implemented | `Zigzag_c_fib_is_evidence` |
+| GDE-18 | Flat C is scored against 1 and 1.618 of A. When Log scale is on, the multiple uses log length. | Guideline | Orthodox | PR-03 | Implemented | `Flat_c_fib_is_evidence` |
 | GDE-19 | A fourth wave scores higher when it ends inside the price span of wave 4 of the previous impulse of one lesser degree, when that lesser fourth exists. | Guideline | Orthodox | PR-07 | Implemented | `Fourth_wave_inside_prior_fourth_scores` |
 | GDE-20 | When wave 5 is extended under IMP-13, the following corrective scores higher if its price range reaches the price span of wave 2 of that impulse. | Guideline | Orthodox | PR-07 | Implemented | `Extended_fifth_retrace_reaches_wave2_span` |
-| GDE-21 | Expanded-flat B is scored against 1.236 and 1.382 of A. | Guideline | Orthodox | PR-07 | Implemented | `Expanded_flat_b_fib_is_evidence` |
-| GDE-22 | In a double zigzag, Y is scored against 0.618 and 1 times W, in price. | Guideline | Orthodox | PR-07 | Implemented | `Double_zigzag_y_relates_to_w` |
+| GDE-21 | Expanded-flat B is scored against 1.236 and 1.382 of A. When Log scale is on, the multiple uses log length. | Guideline | Orthodox | PR-07 | Implemented | `Expanded_flat_b_fib_is_evidence` |
+| GDE-22 | In a double zigzag, Y is scored against 0.618 and 1 times W, in price. When Log scale is on, the multiple uses log length. | Guideline | Orthodox | PR-07 | Implemented | `Double_zigzag_y_relates_to_w` |
 | GDE-23 | When A and B are both subdivided, a flat A with a zigzag B, or a zigzag A with a flat B, scores corrective alternation. | Guideline | Orthodox | PR-07 | Implemented | `Corrective_mode_alternation_scores` |
 
 ## Invalidation
@@ -351,6 +353,8 @@ Each swing scale keeps at most 64 swings of that scale. `Search_keeps_the_last_6
 Max swing step is clamped to the inclusive range 1..11 inside the analyzer from PR-02. The scanner still walks odd index steps, as PR-01 does.
 
 `Deepen selected wave` defaults Off. When it is on, the analyzer rescoring-searches one selected parent one degree deeper and stores the deeper children on that count. The selected parent is identified by count slot, family, origin, and end. It does not deepen the whole chart on every bar close. The action is an analysis request change, so it may call `Analyze`. Display toggles still do not. Deepening one wave leaves an unrelated count unchanged. Rescoring removes the previous guideline-pass credits and applies that pass once, so the stored normalized score and Fib cluster stay a single reading. `Deepen_selected_wave_keeps_unrelated_pivots` covers that lock.
+
+`Log scale` defaults Off. When it is on, the analyzer measures GDE-5 through GDE-8, GDE-17, GDE-18, GDE-21, and GDE-22 on log length. The action is an analysis request change, so it may call `Analyze`. Display toggles still do not.
 
 ## Product constants
 

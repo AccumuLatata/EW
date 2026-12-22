@@ -25,11 +25,12 @@ public static class CorrectiveScorer
     {
         int sign = PriceMath.Sign(w.Direction);
         double waveW = (w.End.Price - w.Origin.Price) * sign;
-        double waveY = (y.End.Price - y.Origin.Price) * sign;
-        double ratio = waveW > 0 ? waveY / waveW : double.NaN;
+        double ratio = MeasureScale.Log
+            ? PriceMath.Multiple(y.Origin.Price, y.End.Price, w.Origin.Price, w.End.Price)
+            : waveW > 0 ? ((y.End.Price - y.Origin.Price) * sign) / waveW : double.NaN;
         var fibs = new List<FibEvidence>();
         double denominator = 0;
-        double earned = Fib(fibs, "Y of W", y.Origin, y.End, waveW, ratio, sign, Weights.YVersusW, ref denominator, 0.618, 1.0);
+        double earned = Fib(fibs, "Y of W", y.Origin, y.End, w.Origin.Price, w.End.Price, waveW, ratio, sign, Weights.YVersusW, ref denominator, 0.618, 1.0);
         return new Scored(earned, denominator, fibs, []);
     }
 
@@ -42,7 +43,9 @@ public static class CorrectiveScorer
         Swing endC = pivots[3];
         double waveA = (endA.Price - origin.Price) * sign;
         double waveC = (endC.Price - endB.Price) * sign;
-        double ratio = waveA > 0 ? waveC / waveA : double.NaN;
+        double ratio = MeasureScale.Log
+            ? PriceMath.Multiple(endB.Price, endC.Price, origin.Price, endA.Price)
+            : waveA > 0 ? waveC / waveA : double.NaN;
         bool cBeyondA = direction == WaveDirection.Bullish
             ? PriceMath.Greater(endC.Price, endA.Price)
             : PriceMath.Less(endC.Price, endA.Price);
@@ -56,13 +59,13 @@ public static class CorrectiveScorer
         {
             denominator += Weights.CBeyondA;
             earned += cBeyondA ? Weights.CBeyondA : 0;
-            earned += Fib(fibs, "C of A", endB, endC, waveA, ratio, sign, Weights.CorrectiveC, ref denominator, 0.618, 1.0, 1.618);
+            earned += Fib(fibs, "C of A", endB, endC, origin.Price, endA.Price, waveA, ratio, sign, Weights.CorrectiveC, ref denominator, 0.618, 1.0, 1.618);
         }
         else if (family is PatternFamily.RegularFlat or PatternFamily.ExpandedFlat or PatternFamily.RunningFlat)
         {
-            earned += Fib(fibs, "C of A", endB, endC, waveA, ratio, sign, Weights.CorrectiveC, ref denominator, 1.0, 1.618);
+            earned += Fib(fibs, "C of A", endB, endC, origin.Price, endA.Price, waveA, ratio, sign, Weights.CorrectiveC, ref denominator, 1.0, 1.618);
             if (family == PatternFamily.ExpandedFlat)
-                earned += ExpandedB(fibs, endA, endB, waveA, sign, ref denominator);
+                earned += ExpandedB(fibs, origin, endA, endB, waveA, sign, ref denominator);
         }
 
         earned += Time(fibs, origin, endA, endB, endC, ref denominator);
@@ -77,6 +80,8 @@ public static class CorrectiveScorer
         string name,
         Swing from,
         Swing to,
+        double baseFrom,
+        double baseTo,
         double waveA,
         double actual,
         int sign,
@@ -90,12 +95,15 @@ public static class CorrectiveScorer
             : double.PositiveInfinity;
         foreach (double ideal in ideals)
         {
+            double level = MeasureScale.Log
+                ? PriceMath.ExtensionLevel(from.Price, baseFrom, baseTo, ideal)
+                : from.Price + (waveA * ideal * sign);
             fibs.Add(new FibEvidence(
                 name,
                 from.TimeUtc,
                 to.TimeUtc,
                 from.Price,
-                from.Price + (waveA * ideal * sign),
+                level,
                 ideal,
                 actual,
                 Math.Abs(actual - ideal)));
@@ -106,6 +114,7 @@ public static class CorrectiveScorer
 
     private static double ExpandedB(
         List<FibEvidence> fibs,
+        Swing origin,
         Swing endA,
         Swing endB,
         double waveA,
@@ -113,8 +122,10 @@ public static class CorrectiveScorer
         ref double denominator)
     {
         double waveB = (endA.Price - endB.Price) * sign;
-        double ratio = waveA > 0 ? waveB / waveA : double.NaN;
-        return Fib(fibs, "B of A", endA, endB, waveA, ratio, -sign, Weights.ExpandedFlatB, ref denominator, 1.236, 1.382);
+        double ratio = MeasureScale.Log
+            ? PriceMath.Multiple(endA.Price, endB.Price, origin.Price, endA.Price)
+            : waveA > 0 ? waveB / waveA : double.NaN;
+        return Fib(fibs, "B of A", endA, endB, endA.Price, origin.Price, waveA, ratio, -sign, Weights.ExpandedFlatB, ref denominator, 1.236, 1.382);
     }
 
     private static double Time(List<FibEvidence> fibs, Swing origin, Swing endA, Swing endB, Swing endC, ref double denominator)

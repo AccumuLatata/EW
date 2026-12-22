@@ -37,6 +37,7 @@ dotnet build src\ElliottWave.Quantower.Panel\ElliottWave.Quantower.Panel.csproj 
 | Anchor degree | Minute |
 | Depth | 3 |
 | Deepen selected wave | Off |
+| Log scale | Off |
 | Show invalidation | On |
 | Show targets | Off |
 | Font size | 14 |
@@ -59,7 +60,7 @@ dotnet build src\ElliottWave.Quantower.Panel\ElliottWave.Quantower.Panel.csproj 
 | Panel Background | (28, 28, 30) |
 | Panel Text | (245, 245, 245) |
 
-Finished defaults: Show channels On, Channel degree Top, Show wave lines On, Minimum wave pixels 28, Show context On, Show fibs Off, Show reasoning Off, Show targets Off, Hover evidence On, Label plate charcoal at alpha 230, Label text `(245, 245, 245)`, panel Font size 12, panel Background `(28, 28, 30)`, panel Text `(245, 245, 245)`. The wave-label plate stays. The chart always shows the selected reading, the invalidation, and the next wave. The status, the legend, the reading, and the hover explanation use the label plate and the label text color. The live chart script in the learner plan stays unmarked until a Quantower terminal is available. The readability check script stays unmarked for the same reason.
+Finished defaults: Show channels On, Channel degree Top, Show wave lines On, Minimum wave pixels 28, Show context On, Show fibs Off, Show reasoning Off, Show targets Off, Log scale Off, Hover evidence On, Label plate charcoal at alpha 230, Label text `(245, 245, 245)`, panel Font size 12, panel Background `(28, 28, 30)`, panel Text `(245, 245, 245)`. The wave-label plate stays. The chart always shows the selected reading, the invalidation, and the next wave. The status, the legend, the reading, and the hover explanation use the label plate and the label text color. The live chart script in the learner plan stays unmarked until a Quantower terminal is available. The readability check script stays unmarked for the same reason.
 
 ## Reading the chart
 

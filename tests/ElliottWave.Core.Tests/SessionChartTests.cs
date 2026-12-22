@@ -173,6 +173,7 @@ public class SessionChartTests
         string analysis = AnalysisSignature.Build(14, 1.5, 400, 5, Degree.Minute, 3, ChartPreset.Intraday, WindowMode.LastNBars, "09:30", "16:00", "America/New_York", 0.01, 100);
         Assert.False(AnalysisSignature.Changed(analysis, AnalysisSignature.Build(14, 1.5, 400, 5, Degree.Minute, 3, ChartPreset.Intraday, WindowMode.LastNBars, "09:30", "16:00", "America/New_York", 0.01, 100)));
         Assert.True(AnalysisSignature.Changed(analysis, AnalysisSignature.Build(15, 1.5, 400, 5, Degree.Minute, 3, ChartPreset.Intraday, WindowMode.LastNBars, "09:30", "16:00", "America/New_York", 0.01, 100)));
+        Assert.True(AnalysisSignature.Changed(analysis, AnalysisSignature.Build(14, 1.5, 400, 5, Degree.Minute, 3, ChartPreset.Intraday, WindowMode.LastNBars, "09:30", "16:00", "America/New_York", 0.01, 100, logScale: true)));
         string indicator = File.ReadAllText(System.IO.Path.GetFullPath(System.IO.Path.Combine(
             AppContext.BaseDirectory,
             "..", "..", "..", "..", "..",
