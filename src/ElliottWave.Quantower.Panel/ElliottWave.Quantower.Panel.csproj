@@ -22,6 +22,8 @@
   <ItemGroup Condition="'$(QuantowerAvailable)' != 'true'">
     <Compile Remove="ElliottWavePanel.cs" />
     <Compile Remove="ElliottWaveRenderer.cs" />
+    <Compile Remove="ElliottWaveScreener.cs" />
+    <Compile Remove="ScreenerRenderer.cs" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(QuantowerAvailable)' == 'true'">
