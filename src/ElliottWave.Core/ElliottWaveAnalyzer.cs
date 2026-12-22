@@ -248,9 +248,12 @@ public static class ElliottWaveAnalyzer
                 IReadOnlyList<Swing> coarse = scales[scale];
                 if (coarse.Count < 2 || coarse.All(swing => swing.BarIndex >= oldestMinor))
                     continue;
-                HashSet<int> coarseBars = coarse.Select(swing => swing.BarIndex).ToHashSet();
-                List<Pattern> coarseFound = MajorNested(bars, kept, scanned, coarse, request, anchor, 1, coarseBars, found);
-                found.AddRange(coarseFound.Where(pattern =>
+                IReadOnlyList<Swing> recovery = RecoverySwings(coarse, oldestMinor);
+                var coarseScanned = ImpulseScanner.Find(bars, recovery, request.ClampedSwingStep);
+                coarseScanned.AddRange(CorrectiveScanner.Find(bars, recovery, request.ClampedSwingStep));
+                coarseScanned.AddRange(TriangleScanner.Find(recovery, request.ClampedSwingStep, coarseScanned));
+                coarseScanned.AddRange(DiagonalScanner.Find(recovery, request.ClampedSwingStep));
+                found.AddRange(coarseScanned.Where(pattern =>
                     pattern.Origin.BarIndex < oldestMinor || pattern.End.BarIndex < oldestMinor));
             }
         }
@@ -393,6 +396,24 @@ public static class ElliottWaveAnalyzer
 
         notice = "Pinned origin moved to the swing at " + nearest.TimeUtc.ToString("o", System.Globalization.CultureInfo.InvariantCulture) + ".";
         return nearest;
+    }
+
+    private static IReadOnlyList<Swing> RecoverySwings(IReadOnlyList<Swing> coarse, int oldestMinor)
+    {
+        int lastOlder = -1;
+        for (int i = 0; i < coarse.Count; i++)
+        {
+            if (coarse[i].BarIndex < oldestMinor)
+                lastOlder = i;
+        }
+
+        if (lastOlder < 0)
+            return [];
+        int end = Math.Min(coarse.Count, lastOlder + 1 + ImpulseScanner.DefaultMaxSwingStep);
+        var recovery = new Swing[end];
+        for (int i = 0; i < end; i++)
+            recovery[i] = coarse[i];
+        return recovery;
     }
 
     private static bool PinOutsideCap(
