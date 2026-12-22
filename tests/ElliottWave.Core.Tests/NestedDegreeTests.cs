@@ -284,29 +284,53 @@ public class NestedDegreeTests
     }
 
     [Fact]
+    public void Measured_degree_follows_percent_travel()
+    {
+        double[] small = [100, 101, 100.4, 102, 101.2, 103];
+        double[] large = [100, 110, 104, 120, 112, 130];
+        CountSet smallCounts = ElliottWaveAnalyzer.Analyze(small.Select((price, index) => Bar.Point(index, price)).ToArray(), new AnalysisRequest(3, 0.05, 400, 5, 1, Degree.Minute));
+        CountSet largeCounts = ElliottWaveAnalyzer.Analyze(large.Select((price, index) => Bar.Point(index, price)).ToArray(), new AnalysisRequest(3, 0.05, 400, 5, 1, Degree.Minute));
+        Assert.NotNull(smallCounts.Primary);
+        Assert.NotNull(largeCounts.Primary);
+        int smallIndex = Array.IndexOf(Degree.SmallestToLargest, smallCounts.Primary.Degree);
+        int largeIndex = Array.IndexOf(Degree.SmallestToLargest, largeCounts.Primary.Degree);
+        Assert.True(largeIndex >= smallIndex + 1);
+        Assert.True(DegreeMeasure.LargestPercent(largeCounts.Primary) > DegreeMeasure.LargestPercent(smallCounts.Primary) * 5);
+    }
+
+    [Fact]
     public void Degree_is_relative_to_the_anchor()
     {
-        Pattern nested = NestedImpulse(NestedImpulsePrices, 2, "Primary");
-        Assert.Equal("Primary", nested.Degree);
-        Assert.All(nested.Children, child => Assert.Equal("Intermediate", child.Degree));
+        CountSet nestedCounts = ElliottWaveAnalyzer.Analyze(
+            NestedImpulsePrices.Select((price, index) => Bar.Point(index, price)).ToArray(),
+            new AnalysisRequest(3, 0.05, 400, 5, 3, "Primary"));
+        Assert.NotNull(nestedCounts.Primary);
+        Assert.Equal("Minuette", nestedCounts.Primary.Degree);
+        Assert.All(nestedCounts.Primary.Children, child => Assert.Equal("Subminuette", child.Degree));
         Assert.Equal("Minuette", Degree.Child(Degree.Minute));
         Assert.Equal("Submicro", Degree.Child("Submicro"));
 
-        Pattern minute = Search([100, 120, 110, 160, 145, 175], 1).First(pattern => pattern.Family == PatternFamily.Impulse);
-        ChartScene scene = SceneBuilder.Build(minute, SceneOptions.LabelsOnly);
-        Assert.Equal(["((i))", "((ii))", "((iii))", "((iv))", "((v))"], scene.Labels.Select(label => label.Text).ToArray());
+        CountSet clean = ElliottWaveAnalyzer.Analyze(
+            new double[] { 100, 120, 110, 160, 145, 175 }.Select((price, index) => Bar.Point(index, price)).ToArray(),
+            new AnalysisRequest(3, 0.05, 400, 5, 1, Degree.Minute));
+        Assert.NotNull(clean.Primary);
+        ChartScene scene = SceneBuilder.Build(clean.Primary, SceneOptions.LabelsOnly);
+        Assert.Equal(["(i)", "(ii)", "(iii)"], scene.Labels.Select(label => label.Text).ToArray());
 
-        Pattern nestedCount = NestedImpulse(NestedImpulsePrices, 2);
+        CountSet nestedCount = ElliottWaveAnalyzer.Analyze(
+            NestedImpulsePrices.Select((price, index) => Bar.Point(index, price)).ToArray(),
+            new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute));
+        Assert.NotNull(nestedCount.Primary);
         ChartScene nestedScene = SceneBuilder.Build(
-            nestedCount,
-            new SceneOptions(false, false, false, VisibleDegrees: new HashSet<string> { "Minuette", "Minute" }));
-        Assert.Contains(nestedScene.Labels, label => label.Degree == "Minute");
+            nestedCount.Primary,
+            new SceneOptions(false, false, false, VisibleDegrees: new HashSet<string> { "Subminuette", "Minuette" }));
         Assert.Contains(nestedScene.Labels, label => label.Degree == "Minuette");
+        Assert.Contains(nestedScene.Labels, label => label.Degree == "Subminuette");
         ChartScene childOnly = SceneBuilder.Build(
-            nestedCount,
-            new SceneOptions(false, false, false, VisibleDegrees: new HashSet<string> { "Minuette" }));
-        Assert.DoesNotContain(childOnly.Labels, label => label.Degree == "Minute");
-        Assert.Contains(childOnly.Labels, label => label.Degree == "Minuette");
+            nestedCount.Primary,
+            new SceneOptions(false, false, false, VisibleDegrees: new HashSet<string> { "Subminuette" }));
+        Assert.DoesNotContain(childOnly.Labels, label => label.Degree == "Minuette");
+        Assert.Contains(childOnly.Labels, label => label.Degree == "Subminuette");
         Assert.NotEmpty(childOnly.Lines);
 
         Swing[] wPivots = [SwingAt(0, 100, SwingKind.Low), SwingAt(1, 140, SwingKind.High), SwingAt(2, 110, SwingKind.Low), SwingAt(3, 160, SwingKind.High)];
@@ -314,10 +338,9 @@ public class NestedDegreeTests
         Pattern w = PatternOf(PatternFamily.Zigzag, WaveDirection.Bullish, wPivots);
         Pattern y = PatternOf(PatternFamily.Zigzag, WaveDirection.Bullish, yPivots);
         Pattern combo = PatternOf(PatternFamily.DoubleZigzag, WaveDirection.Bullish, wPivots.Concat(yPivots).ToArray()) with { Children = [w, y] };
-        Bar[] bars = wPivots.Concat(yPivots).Select(swing => Bar.Point(swing.BarIndex, swing.Price)).ToArray();
-        Pattern labeled = NestedSearch.Complete(bars, wPivots.Concat(yPivots).ToArray(), [combo], 1, "Primary").Single();
-        Assert.Equal("Primary", labeled.Degree);
-        Assert.All(labeled.Children, child => Assert.Equal("Intermediate", child.Degree));
+        Pattern labeled = DegreeMeasure.Assign(combo);
+        Assert.Equal("Minuette", labeled.Degree);
+        Assert.All(labeled.Children, child => Assert.Equal("Subminuette", child.Degree));
     }
 
     [Fact]

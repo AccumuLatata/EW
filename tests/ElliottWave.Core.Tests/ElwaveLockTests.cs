@@ -39,7 +39,7 @@ public class ElwaveLockTests
         Assert.Equal(PatternFamily.ContractingTriangle, counts.Primary.Family);
         Assert.Equal(1598, counts.Primary.Origin.BarIndex);
         Assert.Equal(1999, counts.Primary.End.BarIndex);
-        Assert.Equal("Minuette", counts.Primary.Degree);
+        Assert.Equal("Subminuette", counts.Primary.Degree);
         Assert.Contains(NestedSearch.SwingCapNotice, counts.Notice ?? "", StringComparison.Ordinal);
     }
 

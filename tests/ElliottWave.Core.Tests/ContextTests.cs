@@ -14,7 +14,7 @@ public class ContextTests
         Assert.Equal(bars[^1].Index, counts.Primary.End.BarIndex);
         Assert.NotNull(counts.Context);
         Assert.Equal(PatternFamily.Zigzag, counts.Context.Family);
-        Assert.Equal(Degree.Minute, counts.Context.Degree);
+        Assert.Equal("Subminuette", counts.Context.Degree);
         Assert.Equal(0, counts.Context.Origin.BarIndex);
         Assert.Equal(3, counts.Context.End.BarIndex);
         Assert.Equal(counts.Primary.Origin.BarIndex, counts.Context.End.BarIndex);

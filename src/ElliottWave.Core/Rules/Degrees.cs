@@ -1,7 +1,7 @@
 namespace ElliottWave;
 
 /// <summary>
-/// Orthodox degree names, smallest first. The anchor is the top pattern.
+/// Orthodox degree names, smallest first. The measured degree is the top pattern.
 /// Child degrees walk down this list and stop at Submicro.
 /// </summary>
 public static class Degree

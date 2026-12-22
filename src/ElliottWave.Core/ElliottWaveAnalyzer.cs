@@ -202,8 +202,8 @@ public static class ElliottWaveAnalyzer
             notice = Join(notice, "Origin pinned at " + pinnedAt.TimeUtc.ToString("o", System.Globalization.CultureInfo.InvariantCulture) + ".");
         if (chosen.Primary is Pattern primary && latestSwing >= 0 && primary.End.BarIndex != latestSwing)
             notice = Join(notice, "The count ends before the latest swing.");
-        if (chosen.Primary is Pattern built && !string.Equals(built.Degree, anchor, StringComparison.Ordinal))
-            notice = Join(notice, "Anchor " + anchor + " was not assembled. Showing " + built.Degree + ".");
+        if (chosen.Primary is Pattern built && !string.Equals(DegreeMeasure.Of(built), anchor, StringComparison.Ordinal))
+            notice = Join(notice, "Measured degree " + DegreeMeasure.Of(built) + ". Requested anchor " + anchor + ".");
         if (request.Bias != BiasMode.Off)
             notice = Join(notice, BiasSentence(request.Bias, higher));
         if (!string.IsNullOrEmpty(forcedNotice))
@@ -212,6 +212,12 @@ public static class ElliottWaveAnalyzer
             chosen = chosen with { Notice = notice };
         if (chosen.Primary is Pattern selected)
             chosen = chosen with { Context = ContextFor(contextPool, selected) };
+        if (chosen.Primary is Pattern measuredPrimary)
+            chosen = chosen with { Primary = DegreeMeasure.Assign(measuredPrimary) };
+        if (chosen.Alternate is Pattern measuredAlternate)
+            chosen = chosen with { Alternate = DegreeMeasure.Assign(measuredAlternate) };
+        if (chosen.Context is Pattern measuredContext)
+            chosen = chosen with { Context = DegreeMeasure.Assign(measuredContext) };
         return new AnalysisRun(chosen, swings, major, lastAtr, scales);
     }
 

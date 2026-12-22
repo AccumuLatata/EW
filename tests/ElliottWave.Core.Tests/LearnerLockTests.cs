@@ -36,8 +36,8 @@ public class LearnerLockTests
         IReadOnlyList<string> sentences = CountNarrative.Sentences(counts, CountSlot.Primary);
         Assert.Equal(
             [
-                "Preferred reading: Minute barrier triangle, bullish, phase Complete.",
-                "Alternate reading: Minute barrier triangle, bullish, phase Complete.",
+                "Preferred reading: Subminuette barrier triangle, bullish, phase Complete.",
+                "Alternate reading: Subminuette barrier triangle, bullish, phase Complete.",
                 "Invalidation 262.5: B-D boundary.",
                 "Next: the pattern is complete, and the next structure is a bearish motive wave in the direction of the larger trend.",
             ],
