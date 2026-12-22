@@ -106,7 +106,7 @@ public class HoverEvidenceTests
         Assert.NotNull(counts.Primary);
         Assert.True(counts.Primary.End.IsDeveloping || counts.Primary.Status == PivotStatus.Developing);
         var hit = new HoverHit(true, 0, counts.Primary.Degree, false, counts.Primary.End.BarIndex);
-        IReadOnlyList<ChartLine> selected = HoverEvidence.Select(counts.Primary, hit, channelHit: false);
+        IReadOnlyList<ChartLine> selected = HoverEvidence.Select(counts.Primary, hit, channelHit: false, bars: Points(CleanImpulse));
         Assert.Contains(selected, line => line.Kind == StrokeKind.Target);
     }
 

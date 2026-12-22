@@ -164,6 +164,27 @@ public class LiveHypothesisTests
         ChartLine level = Assert.Single(fallback.Lines, line => line.Kind == StrokeKind.Target);
         Assert.Equal(188, level.Price1);
         Assert.Equal("Wave 5 versus wave 1", level.Label);
+        Assert.Equal(level.Time1, level.Time2);
+
+        double[] nestedPrices =
+        [
+            100, 130, 110, 170, 140, 190,
+            170, 180, 150,
+            180, 160, 250, 200, 300,
+            270, 285, 240,
+            280, 250, 360, 310, 400,
+        ];
+        Bar[] nestedBars = nestedPrices.Select((price, index) =>
+        {
+            DateTime time = new DateTime(2026, 6, 1, 14, 0, 0, DateTimeKind.Utc).AddMinutes(index);
+            return new Bar(index, time, price, price, price, price, 1);
+        }).ToArray();
+        CountSet nested = ElliottWaveAnalyzer.Analyze(nestedBars, new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute));
+        Assert.NotNull(nested.Primary);
+        Assert.Contains(nested.Primary.Fibs, fib => fib.Name == "Time of waves 1 and 5");
+        ChartScene timed = SceneBuilder.Build(nested.Primary, new SceneOptions(false, false, false, ShowTargets: true), latestAtr: 40, bars: nestedBars);
+        ChartLine window = Assert.Single(timed.Lines, line => line.Kind == StrokeKind.Target);
+        Assert.True(window.Time2 > window.Time1);
 
         Pattern distant = impulse with
         {

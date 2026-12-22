@@ -839,8 +839,21 @@ public sealed class ElliottWaveIndicator : Indicator
         var converter = window.CoordinatesConverter;
         Rectangle area = window.ClientRectangle;
         float lastX = (float)converter.GetChartX(last.TimeLeft);
-        float left = Math.Max(lastX + 6, area.Left);
-        float right = area.Right - 4;
+        float left;
+        float right;
+        if (line.Time2 != line.Time1)
+        {
+            left = (float)converter.GetChartX(line.Time1);
+            right = (float)converter.GetChartX(line.Time2);
+            if (right < left)
+                (left, right) = (right, left);
+        }
+        else
+        {
+            left = Math.Max(lastX + 6, area.Left);
+            right = area.Right - 4;
+        }
+
         if (right - left < 8)
             return;
 
@@ -861,9 +874,11 @@ public sealed class ElliottWaveIndicator : Indicator
         double low = Math.Min(line.Price1, line.Price2);
         double high = Math.Max(line.Price1, line.Price2);
         string format = PriceFormat();
-        string text = low == high
-            ? $"{line.Label} {low.ToString(format, CultureInfo.InvariantCulture)}"
-            : $"{line.Label} {low.ToString(format, CultureInfo.InvariantCulture)} to {high.ToString(format, CultureInfo.InvariantCulture)}";
+        string text = line.Time2 != line.Time1
+            ? line.Label
+            : low == high
+                ? $"{line.Label} {low.ToString(format, CultureInfo.InvariantCulture)}"
+                : $"{line.Label} {low.ToString(format, CultureInfo.InvariantCulture)} to {high.ToString(format, CultureInfo.InvariantCulture)}";
         DrawPlatedText(graphics, text, font, left + 4, top - drawnFontSize - 2);
     }
 
@@ -1042,7 +1057,7 @@ public sealed class ElliottWaveIndicator : Indicator
 
         HoverHit? hit = HoverHitTest.Find(hoverX, hoverY, labels, lines);
         bool channelHit = hit is HoverHit found && !found.Label && found.Index >= 0 && found.Index < lines.Count && lines[found.Index].Kind == StrokeKind.Channel;
-        IReadOnlyList<ChartLine> hover = ElliottWave.HoverEvidence.Select(cache.Counts.Choose(Shown), hit, channelHit, cache.LastAtr);
+        IReadOnlyList<ChartLine> hover = ElliottWave.HoverEvidence.Select(cache.Counts.Choose(Shown), hit, channelHit, cache.LastAtr, cache.Bars);
         foreach (ChartLine line in hover)
         {
             if (line.Kind == StrokeKind.Target)

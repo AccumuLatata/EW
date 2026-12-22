@@ -74,6 +74,60 @@ public class SessionChartTests
         Assert.False(SessionWindow.LastBarIsForming(sessionBars, closed));
         Assert.Contains(ZigZag.Detect(closed, 10, lastBarConfirms: true), swing => swing.Kind == SwingKind.High && !swing.IsDeveloping);
         Assert.DoesNotContain(ZigZag.Detect(closed, 10, lastBarConfirms: false), swing => swing.Kind == SwingKind.High && !swing.IsDeveloping);
+
+        Bar[] gapped =
+        [
+            new(0, friday, 100, 100, 100, 100, 1),
+            new(1, close, 110, 110, 110, 110, 1),
+            new(2, overnight, 120, 120, 120, 120, 1),
+            new(3, monday, 130, 130, 130, 130, 1),
+            new(4, monday.AddMinutes(1), 125, 125, 125, 125, 1),
+            new(5, monday.AddMinutes(2), 140, 140, 140, 140, 1),
+            new(6, monday.AddMinutes(3), 135, 135, 135, 135, 1),
+            new(7, monday.AddMinutes(4), 150, 150, 150, 150, 1),
+        ];
+        IReadOnlyList<Bar> filtered = SessionWindow.InSession(gapped, new TimeOnly(9, 30), new TimeOnly(16, 0), "America/New_York");
+        Assert.DoesNotContain(filtered, bar => bar.TimeUtc == overnight);
+        Pattern timed = VisitFixture(filtered, developing: false);
+        Assert.True(VisitWindow.TryProject(timed, filtered, out DateTime start, out DateTime end, out int windowBars));
+        int wave1 = timed.Pivots[1].BarIndex - timed.Pivots[0].BarIndex;
+        int projected = new[] { 0.618, 1.0, 1.618 }.Max(ratio => (int)Math.Round(wave1 * ratio, MidpointRounding.AwayFromZero));
+        Assert.Equal(projected, windowBars);
+        Assert.Equal(filtered.Single(bar => bar.Index == timed.End.BarIndex).TimeUtc, start);
+        Assert.True(end > start);
+        Assert.NotEqual(start.AddMinutes(windowBars * 60), end);
+    }
+
+    private static Pattern VisitFixture(IReadOnlyList<Bar> bars, bool developing)
+    {
+        Swing[] pivots =
+        [
+            new(0, bars[0].Index, bars[0].TimeUtc, 100, SwingKind.Low, false),
+            new(1, bars[1].Index, bars[1].TimeUtc, 120, SwingKind.High, false),
+            new(2, bars[2].Index, bars[2].TimeUtc, 110, SwingKind.Low, false),
+            new(3, bars[3].Index, bars[3].TimeUtc, 160, SwingKind.High, false),
+            new(4, bars[4].Index, bars[4].TimeUtc, 145, SwingKind.Low, false),
+            new(5, bars[5].Index, bars[5].TimeUtc, 175, SwingKind.High, developing),
+        ];
+        return new Pattern(
+            PatternFamily.Impulse,
+            WaveDirection.Bullish,
+            Degree.Minute,
+            pivots,
+            [],
+            developing ? PatternPhase.Wave5 : PatternPhase.Complete,
+            developing ? PivotStatus.Developing : PivotStatus.Confirmed,
+            false,
+            70,
+            70,
+            145,
+            "fixture",
+            [new RuleCheck("fixture", true, true, "fixture")],
+            [
+                new FibEvidence("Time of waves 1 and 5", pivots[0].TimeUtc, pivots[5].TimeUtc, 100, 175, 1, 1, 0),
+                new FibEvidence("Wave 5 versus wave 1", pivots[4].TimeUtc, pivots[5].TimeUtc, 145, 180, 1, 1, 0),
+            ],
+            []);
     }
 
     [Fact]

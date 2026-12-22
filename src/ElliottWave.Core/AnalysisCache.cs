@@ -24,6 +24,8 @@ public sealed class AnalysisCache
 
     public double LastAtr { get; private set; }
 
+    public IReadOnlyList<Bar> Bars { get; private set; } = [];
+
     public IReadOnlyList<Swing> ConfirmedPivots => confirmed;
 
     public IReadOnlyList<AlertFlag> Pending { get; private set; } = [];
@@ -37,7 +39,7 @@ public sealed class AnalysisCache
             ? emptyReason ?? "No diverse alternate in this window."
             : null;
         Pattern? context = slot == CountSlot.Primary ? Counts.Context : null;
-        return SceneBuilder.Build(count, options, empty, Counts.Notice, emphasis, context, LastAtr, Counts, slot);
+        return SceneBuilder.Build(count, options, empty, Counts.Notice, emphasis, context, LastAtr, Counts, slot, Bars);
     }
 
     public void OnTick(double price, string symbol, string period)
@@ -66,6 +68,7 @@ public sealed class AnalysisCache
         Dirty = false;
         Counts = run.Counts;
         LastAtr = run.LastAtr;
+        Bars = bars;
         LastPrice = bars.Count == 0 ? LastPrice : bars[^1].Close;
         DrawnInvalidation = run.Counts.Primary is null ? double.NaN : run.Counts.Primary.InvalidationPrice;
 
