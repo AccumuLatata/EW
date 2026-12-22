@@ -409,7 +409,19 @@ public static class ElliottWaveAnalyzer
             || (SamePivots(deepened, parent) && SubtreeDepth(deepened) <= SubtreeDepth(parent)))
             return count;
 
-        return ReplaceSpan(count, parent, deepened);
+        Pattern replaced = ReplaceSpan(count, parent, deepened);
+        if (ReferenceEquals(replaced, count))
+            return count;
+        if (parent.Origin.TimeUtc == count.Origin.TimeUtc
+            && parent.End.TimeUtc == count.End.TimeUtc
+            && parent.Family == count.Family)
+            return replaced;
+
+        Pattern? rescored = RescoreDeepened(replaced, request, lastAtr, latestBar);
+        if (rescored is not Pattern accepted || accepted.Family != count.Family || !SamePivotBars(accepted, count))
+            return count;
+
+        return DegreeMeasure.Assign(accepted);
     }
 
     private static Pattern DeepenParent(

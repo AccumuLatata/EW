@@ -91,10 +91,17 @@ public static class TriangleScanner
 
     private static List<Pattern> Link(IReadOnlyList<Pattern> parts, int maxSwingStep)
     {
-        var byOrigin = parts
-            .GroupBy(pattern => pattern.Origin.Sequence)
-            .ToDictionary(group => group.Key, group => (IReadOnlyList<Pattern>)group.ToList());
-        var scored = new Dictionary<Pattern, CorrectiveScorer.Scored>();
+        int maxSequence = 0;
+        foreach (Pattern part in parts)
+            maxSequence = Math.Max(maxSequence, part.Origin.Sequence);
+        var byOrigin = new List<Pattern>?[maxSequence + 1];
+        foreach (Pattern part in parts)
+        {
+            int sequence = part.Origin.Sequence;
+            (byOrigin[sequence] ??= []).Add(part);
+        }
+
+        var scored = new Dictionary<Pattern, CorrectiveScorer.Scored>(ReferenceEqualityComparer.Instance);
         var beam = new Dictionary<(int Origin, int End, PatternFamily Family), List<Pattern>>();
         foreach (Pattern w in parts)
         {
@@ -103,7 +110,8 @@ public static class TriangleScanner
                 if (Sideways(w, y) && !DirectionalZigzags(w, y) && PatternPositions.CombinationAllows([w, y], finalX: null))
                 {
                     double pair = Score(w, scored).Normalized + Score(y, scored).Normalized;
-                    if (Room(beam, w.Origin.Sequence, y.End.Sequence, PatternFamily.DoubleThree, pair))
+                    if (Room(beam, w.Origin.Sequence, y.End.Sequence, PatternFamily.DoubleThree, pair)
+                        && WouldKeep(beam, w.Origin.Sequence, y.End.Sequence, PatternFamily.DoubleThree, JoinedNormalized(PatternFamily.DoubleThree, [w, y], scored)))
                         Keep(beam, Join(PatternFamily.DoubleThree, [w, y], "Sideways W-X-Y.", scored));
                 }
 
@@ -113,6 +121,8 @@ public static class TriangleScanner
                         continue;
                     double triple = Score(w, scored).Normalized + Score(y, scored).Normalized + Score(z, scored).Normalized;
                     if (!Room(beam, w.Origin.Sequence, z.End.Sequence, PatternFamily.TripleThree, triple))
+                        continue;
+                    if (!WouldKeep(beam, w.Origin.Sequence, z.End.Sequence, PatternFamily.TripleThree, JoinedNormalized(PatternFamily.TripleThree, [w, y, z], scored)))
                         continue;
 
                     Keep(beam, Join(PatternFamily.TripleThree, [w, y, z], "Sideways W-X-Y-X-Z.", scored));
@@ -145,6 +155,64 @@ public static class TriangleScanner
         return score >= list[^1].NormalizedScore;
     }
 
+    private static bool WouldKeep(
+        Dictionary<(int Origin, int End, PatternFamily Family), List<Pattern>> beam,
+        int origin,
+        int end,
+        PatternFamily family,
+        double normalized)
+    {
+        if (!beam.TryGetValue((origin, end, family), out List<Pattern>? list) || list.Count < NestedSearch.BeamWidth)
+            return true;
+
+        foreach (Pattern existing in list)
+        {
+            if (existing.NormalizedScore < normalized)
+                return true;
+        }
+
+        return false;
+    }
+
+    private static double JoinedNormalized(
+        PatternFamily family,
+        Pattern[] components,
+        Dictionary<Pattern, CorrectiveScorer.Scored> scored)
+    {
+        double earned = 0;
+        double denominator = 0;
+        double penalty = 0;
+        foreach (Pattern component in components)
+        {
+            CorrectiveScorer.Scored part = Score(component, scored);
+            earned += part.Earned;
+            denominator += part.Denominator;
+            penalty += part.Penalty;
+        }
+
+        if (family == PatternFamily.DoubleThree)
+        {
+            double x = Math.Abs(components[1].Origin.Price - components[0].End.Price);
+            double wLength = Math.Abs(components[0].End.Price - components[0].Origin.Price);
+            double yLength = Math.Abs(components[1].End.Price - components[1].Origin.Price);
+            bool longerX = x > wLength + PriceMath.Epsilon(wLength) && x > yLength + PriceMath.Epsilon(yLength);
+            bool oneZigzag = (components[0].Family == PatternFamily.Zigzag) != (components[1].Family == PatternFamily.Zigzag);
+            earned += (oneZigzag ? Weights.OneZigzagInDoubleThree : 0) - (longerX ? Weights.OneZigzagInDoubleThree : 0);
+            denominator += Weights.OneZigzagInDoubleThree;
+        }
+
+        double[] actionary = new double[components.Length];
+        for (int i = 0; i < components.Length; i++)
+            actionary[i] = Math.Abs(components[i].End.Price - components[i].Origin.Price);
+        double[] connectors = new double[components.Length - 1];
+        for (int i = 1; i < components.Length; i++)
+            connectors[i - 1] = Math.Abs(components[i].Origin.Price - components[i - 1].End.Price);
+        penalty += GuidelineMath.RightLook(actionary, connectors);
+
+        double normalized = denominator <= 0 ? 0 : Math.Clamp((100 * earned / denominator) - penalty, 0, 100);
+        return normalized;
+    }
+
     private static void Keep(Dictionary<(int Origin, int End, PatternFamily Family), List<Pattern>> beam, Pattern pattern)
     {
         var key = (pattern.Origin.Sequence, pattern.End.Sequence, pattern.Family);
@@ -168,13 +236,14 @@ public static class TriangleScanner
 }
 
     private static IEnumerable<Pattern> After(
-        Dictionary<int, IReadOnlyList<Pattern>> byOrigin,
+        List<Pattern>?[] byOrigin,
         Pattern previous,
         int maxSwingStep)
     {
         for (int step = 1; step <= maxSwingStep; step += 2)
         {
-            if (!byOrigin.TryGetValue(previous.End.Sequence + step, out IReadOnlyList<Pattern>? next))
+            int sequence = previous.End.Sequence + step;
+            if ((uint)sequence >= (uint)byOrigin.Length || byOrigin[sequence] is not List<Pattern> next)
                 continue;
 
             foreach (Pattern pattern in next)
@@ -202,34 +271,67 @@ public static class TriangleScanner
         string detail,
         Dictionary<Pattern, CorrectiveScorer.Scored> scored)
     {
-        CorrectiveScorer.Scored total = components
-            .Select(component => Score(component, scored))
-            .Aggregate(new CorrectiveScorer.Scored(0, 0, [], []), CorrectiveScorer.Scored.Sum);
+        double earned = 0;
+        double denominator = 0;
+        double penalty = 0;
+        int pivotCount = 0;
+        var fibs = new List<FibEvidence>();
+        var channels = new List<ChannelEvidence>();
+        foreach (Pattern component in components)
+        {
+            CorrectiveScorer.Scored part = Score(component, scored);
+            earned += part.Earned;
+            denominator += part.Denominator;
+            penalty += part.Penalty;
+            pivotCount += component.Pivots.Count;
+            fibs.AddRange(part.Fibs);
+            channels.AddRange(part.Channels);
+        }
+
         if (components.Count >= 2)
         {
             if (family == PatternFamily.DoubleThree)
-                total = CorrectiveScorer.Scored.Sum(total, CombinationGuidelines(components[0], components[1]));
-            total = CorrectiveScorer.Scored.Sum(total, RightLook(components));
+            {
+                CorrectiveScorer.Scored guidelines = CombinationGuidelines(components[0], components[1]);
+                earned += guidelines.Earned;
+                denominator += guidelines.Denominator;
+                penalty += guidelines.Penalty;
+                fibs.AddRange(guidelines.Fibs);
+                channels.AddRange(guidelines.Channels);
+            }
+
+            CorrectiveScorer.Scored look = RightLook(components);
+            penalty += look.Penalty;
         }
-        Swing[] pivots = components.SelectMany(component => component.Pivots).ToArray();
+
+        var pivots = new Swing[pivotCount];
+        int written = 0;
+        Pattern[] children = components as Pattern[] ?? components.ToArray();
+        foreach (Pattern component in children)
+        {
+            for (int i = 0; i < component.Pivots.Count; i++)
+                pivots[written++] = component.Pivots[i];
+        }
+
+        double normalized = denominator <= 0 ? 0 : Math.Clamp((100 * earned / denominator) - penalty, 0, 100);
         return new Pattern(
             family,
-            components[0].Direction,
+            children[0].Direction,
             Pattern.UnassignedDegree,
             pivots,
-            components.ToArray(),
+            children,
             PatternPhase.Complete,
             pivots[^1].IsDeveloping ? PivotStatus.Developing : PivotStatus.Confirmed,
             false,
-            total.Score,
-            total.Normalized,
-            components[0].Origin.Price,
+            Math.Round(normalized, 2),
+            normalized,
+            children[0].Origin.Price,
             "",
             [new RuleCheck(family.ToString(), true, true, detail)],
-            total.Fibs,
-            total.Channels,
-            GuidelineDenominator: total.Denominator,
-            GuidelinePenalty: total.Penalty);
+            fibs,
+            channels,
+            GuidelineDenominator: denominator,
+            GuidelinePenalty: penalty);
     }
 
     private static CorrectiveScorer.Scored CombinationGuidelines(Pattern w, Pattern y)

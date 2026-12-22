@@ -587,6 +587,7 @@ public class NestedDegreeTests
         Pattern deepenedSelected = deepenedChild.Primary.Children.Single(item =>
             item.Origin.BarIndex == child.Origin.BarIndex && item.End.BarIndex == child.End.BarIndex);
         Assert.True(TreeDepth(deepenedSelected) > TreeDepth(child));
+        Assert.NotEqual(baseline.Primary.NormalizedScore, deepenedChild.Primary.NormalizedScore);
         if (alternatePivots is not null)
         {
             Assert.NotNull(deepenedChild.Alternate);
@@ -620,7 +621,7 @@ public class NestedDegreeTests
         Assert.Equal(nestedPrimaryPivots, deepenedPrimary.Primary.Pivots.Select(pivot => pivot.BarIndex).ToArray());
         Assert.Equal(nestedAlternatePivots, deepenedPrimary.Alternate.Pivots.Select(pivot => pivot.BarIndex).ToArray());
         Assert.Equal(nestedAlternateDepth, TreeDepth(deepenedPrimary.Alternate));
-        Assert.True(TreeDepth(deepenedPrimary.Primary) >= nestedPrimaryDepth);
+        Assert.Equal(nestedPrimaryDepth, TreeDepth(deepenedPrimary.Primary));
 
         CountSet deepenedAlternate = ElliottWaveAnalyzer.Analyze(
             bars,
@@ -637,6 +638,30 @@ public class NestedDegreeTests
         Assert.Equal(nestedPrimaryDepth, TreeDepth(deepenedAlternate.Primary));
         Assert.Equal(nestedAlternatePivots, deepenedAlternate.Alternate.Pivots.Select(pivot => pivot.BarIndex).ToArray());
         Assert.True(TreeDepth(deepenedAlternate.Alternate) > nestedAlternateDepth);
+
+        Bar[] earlier = bars.Take(12).ToArray();
+        CountSet developing = ElliottWaveAnalyzer.Analyze(earlier, request);
+        Assert.NotNull(developing.Primary);
+        Assert.Equal(baseline.Primary.Family, developing.Primary.Family);
+        Assert.Equal(baseline.Primary.Origin.BarIndex, developing.Primary.Origin.BarIndex);
+        Assert.True(developing.Primary.End.BarIndex < baseline.Primary.End.BarIndex);
+        CountSet rematched = ElliottWaveAnalyzer.Analyze(
+            bars,
+            request with
+            {
+                DeepenOriginUtc = developing.Primary.Origin.TimeUtc,
+                DeepenEndUtc = developing.Primary.End.TimeUtc,
+                DeepenFamily = developing.Primary.Family,
+            });
+        Assert.NotNull(rematched.Primary);
+        Assert.Equal(primaryPivots, rematched.Primary.Pivots.Select(pivot => pivot.BarIndex).ToArray());
+        Assert.True(TreeDepth(rematched.Primary) > selectedDepth);
+        if (alternatePivots is not null)
+        {
+            Assert.NotNull(rematched.Alternate);
+            Assert.Equal(alternatePivots, rematched.Alternate.Pivots.Select(pivot => pivot.BarIndex).ToArray());
+            Assert.Equal(alternateDepth, TreeDepth(rematched.Alternate));
+        }
     }
 
     [Fact]
@@ -649,7 +674,9 @@ public class NestedDegreeTests
             bars[i] = Bar.Point(i, price);
         }
 
-        AssertBudget(bars, new AnalysisRequest(14, 1.5, 2000, 5, 3, Degree.Minute), "2000 bars depth 3");
+        var session = new AnalysisRequest(14, 1.5, 2000, 5, 3, Degree.Minute);
+        ElliottWaveAnalyzer.Analyze(bars, session);
+        AssertBudget(bars, session, "2000 bars depth 3");
 
         Bar[] longer = LongSwingBars(5000);
         AssertBudget(longer, new AnalysisRequest(14, 1.5, 5000, 5, 3, Degree.Minute), "5000 bars depth 3");
