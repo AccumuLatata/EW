@@ -560,10 +560,9 @@ public static class PhaseBuilder
     private static bool WickHolds(IReadOnlyList<Bar> bars, WaveDirection direction, Swing wave1, Swing wave3, Swing wave4)
     {
         double extreme = direction == WaveDirection.Bullish ? double.PositiveInfinity : double.NegativeInfinity;
-        foreach (Bar bar in bars)
+        for (int i = BarSpan.LowerBound(bars, wave3.BarIndex + 1); i < bars.Count && bars[i].Index <= wave4.BarIndex; i++)
         {
-            if (bar.Index <= wave3.BarIndex || bar.Index > wave4.BarIndex)
-                continue;
+            Bar bar = bars[i];
             extreme = direction == WaveDirection.Bullish ? Math.Min(extreme, bar.Low) : Math.Max(extreme, bar.High);
         }
 
@@ -580,10 +579,9 @@ public static class PhaseBuilder
         int from = pivots[1].BarIndex + 1;
         int to = pivots[^1].BarIndex;
         double origin = pivots[0].Price;
-        foreach (Bar bar in bars)
+        for (int i = BarSpan.LowerBound(bars, from); i < bars.Count && bars[i].Index <= to; i++)
         {
-            if (bar.Index < from || bar.Index > to)
-                continue;
+            Bar bar = bars[i];
             if (direction == WaveDirection.Bullish && bar.Low <= origin + PriceMath.Epsilon(origin))
                 return false;
             if (direction == WaveDirection.Bearish && bar.High >= origin - PriceMath.Epsilon(origin))

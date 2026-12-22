@@ -97,6 +97,7 @@ public static class NestedSearch
     private static IEnumerable<Pattern> Promote(List<Pattern> found, List<Pattern> pool, string degree)
     {
         Dictionary<(int Start, int End), List<Pattern>> spans = Spans(pool, found);
+        Dictionary<(PatternFamily Family, WaveDirection Direction, string Pivots), Pattern> byPivots = IndexPivots(pool);
         foreach (Pattern combo in found)
         {
             if (!Structure.IsCombination(combo.Family) || combo.Children.Count == 0)
@@ -106,7 +107,7 @@ public static class NestedSearch
             bool matched = true;
             for (int i = 0; i < combo.Children.Count; i++)
             {
-                Pattern? child = pool.FirstOrDefault(pattern => pattern.SamePivots(combo.Children[i]));
+                Pattern? child = byPivots.TryGetValue(PivotKey(combo.Children[i]), out Pattern? foundChild) ? foundChild : null;
                 WaveSlot slot = i == combo.Children.Count - 1 ? WaveSlot.LastActionary : WaveSlot.WaveA;
                 if (child is null || !Structure.Allows(combo.Family, slot, child))
                 {
@@ -130,6 +131,27 @@ public static class NestedSearch
                 || pattern.Children.Count == 0
                 || ConnectorsAllowed(pattern.Family, pattern.Children.ToArray(), spans))
             .ToList();
+    }
+
+    private static Dictionary<(PatternFamily Family, WaveDirection Direction, string Pivots), Pattern> IndexPivots(List<Pattern> pool)
+    {
+        var byPivots = new Dictionary<(PatternFamily Family, WaveDirection Direction, string Pivots), Pattern>();
+        foreach (Pattern pattern in pool)
+        {
+            var key = PivotKey(pattern);
+            if (!byPivots.ContainsKey(key))
+                byPivots[key] = pattern;
+        }
+
+        return byPivots;
+    }
+
+    private static (PatternFamily Family, WaveDirection Direction, string Pivots) PivotKey(Pattern pattern)
+    {
+        var bars = new int[pattern.Pivots.Count];
+        for (int i = 0; i < bars.Length; i++)
+            bars[i] = pattern.Pivots[i].BarIndex;
+        return (pattern.Family, pattern.Direction, string.Join(",", bars));
     }
 
     private static Dictionary<(int Start, int End), List<Pattern>> Spans(List<Pattern> pool, List<Pattern> found)

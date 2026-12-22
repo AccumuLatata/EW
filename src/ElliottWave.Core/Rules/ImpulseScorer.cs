@@ -192,11 +192,8 @@ public static class ImpulseScorer
     private static double SumVolume(IReadOnlyList<Bar> bars, Swing start, Swing end)
     {
         double sum = 0;
-        foreach (Bar bar in bars)
-        {
-            if (bar.Index > start.BarIndex && bar.Index <= end.BarIndex)
-                sum += bar.Volume;
-        }
+        for (int i = BarSpan.LowerBound(bars, start.BarIndex + 1); i < bars.Count && bars[i].Index <= end.BarIndex; i++)
+            sum += bars[i].Volume;
 
         return sum;
     }
@@ -235,15 +232,8 @@ public static class ImpulseScorer
 
     private static double CloseSlope(IReadOnlyList<Bar> bars, Swing start, Swing end)
     {
-        Bar? first = null;
-        Bar? last = null;
-        foreach (Bar bar in bars)
-        {
-            if (bar.Index == start.BarIndex)
-                first = bar;
-            if (bar.Index == end.BarIndex)
-                last = bar;
-        }
+        Bar? first = BarSpan.Find(bars, start.BarIndex);
+        Bar? last = BarSpan.Find(bars, end.BarIndex);
 
         if (first == null || last == null || end.BarIndex == start.BarIndex)
             return double.NaN;

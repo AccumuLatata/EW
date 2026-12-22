@@ -18,7 +18,11 @@ public sealed record AnalysisRequest(
     bool StrictS2 = false,
     bool StrictS3 = false,
     bool StrictS4 = false,
-    bool StrictS5 = false)
+    bool StrictS5 = false,
+    DateTime? DeepenOriginUtc = null,
+    DateTime? DeepenEndUtc = null,
+    CountSlot DeepenSlot = CountSlot.Primary,
+    PatternFamily? DeepenFamily = null)
 {
     public const int MinSwingStep = 1;
     public const int MaxSwingStepLimit = 11;
@@ -237,6 +241,18 @@ public static class ElliottWaveAnalyzer
             Pattern[] assigned = measuredChain.Select(DegreeMeasure.Assign).ToArray();
             chosen = chosen with { ContextChain = assigned, Context = assigned[^1] };
         }
+        if (request.DeepenOriginUtc is DateTime deepenOrigin && request.DeepenEndUtc is DateTime deepenEnd)
+        {
+            if (request.DeepenSlot == CountSlot.Alternate)
+            {
+                if (chosen.Alternate is Pattern alternateToDeepen)
+                    chosen = chosen with { Alternate = DeepenWave(bars, kept, alternateToDeepen, deepenOrigin, deepenEnd, request, lastAtr, latestBar) };
+            }
+            else if (chosen.Primary is Pattern primaryToDeepen)
+            {
+                chosen = chosen with { Primary = DeepenWave(bars, kept, primaryToDeepen, deepenOrigin, deepenEnd, request, lastAtr, latestBar) };
+            }
+        }
         return new AnalysisRun(chosen, swings, major, lastAtr, scales);
     }
 
@@ -371,6 +387,188 @@ public static class ElliottWaveAnalyzer
                 && candidate.End.BarIndex == child.End.BarIndex);
             return minor ?? Subdivide(child, minorChildren);
         }).ToArray();
+        return pattern with { Children = children };
+    }
+
+    private static Pattern DeepenWave(
+        IReadOnlyList<Bar> bars,
+        IReadOnlyList<Swing> kept,
+        Pattern count,
+        DateTime originUtc,
+        DateTime endUtc,
+        AnalysisRequest request,
+        double lastAtr,
+        int latestBar)
+    {
+        Pattern? parent = FindSpan(count, originUtc, endUtc, request.DeepenFamily);
+        if (parent is null)
+            return count;
+
+        Pattern deepened = DeepenParent(bars, kept, parent, request, lastAtr, latestBar);
+        if (ReferenceEquals(deepened, parent)
+            || (SamePivots(deepened, parent) && SubtreeDepth(deepened) <= SubtreeDepth(parent)))
+            return count;
+
+        Pattern replaced = ReplaceSpan(count, parent, deepened);
+        if (ReferenceEquals(replaced, count))
+            return count;
+        if (parent.Origin.TimeUtc == count.Origin.TimeUtc
+            && parent.End.TimeUtc == count.End.TimeUtc
+            && parent.Family == count.Family)
+            return replaced;
+
+        Pattern? rescored = RescoreDeepened(replaced, request, lastAtr, latestBar);
+        if (rescored is not Pattern accepted || accepted.Family != count.Family || !SamePivotBars(accepted, count))
+            return count;
+
+        return DegreeMeasure.Assign(accepted);
+    }
+
+    private static Pattern DeepenParent(
+        IReadOnlyList<Bar> bars,
+        IReadOnlyList<Swing> kept,
+        Pattern parent,
+        AnalysisRequest request,
+        double lastAtr,
+        int latestBar)
+    {
+        int deeper = Math.Min(Degree.MaxDepth, SubtreeDepth(parent) + 1);
+        if (deeper <= SubtreeDepth(parent))
+            return parent;
+
+        Swing[] span = SpanSwings(kept, parent);
+        if (span.Length >= 2)
+        {
+            var scanned = ImpulseScanner.Find(bars, span, request.ClampedSwingStep);
+            scanned.AddRange(CorrectiveScanner.Find(bars, span, request.ClampedSwingStep));
+            scanned.AddRange(TriangleScanner.Find(span, request.ClampedSwingStep, scanned));
+            scanned.AddRange(DiagonalScanner.Find(span, request.ClampedSwingStep));
+            List<Pattern> rebuilt = GuidelinePass.Apply(
+                NestedSearch.Complete(bars, span, scanned, deeper, parent.Degree),
+                request.TickSize,
+                lastAtr);
+            Pattern? match = rebuilt
+                .Where(pattern =>
+                    pattern.Family == parent.Family
+                    && SamePivotBars(pattern, parent)
+                    && SubtreeDepth(pattern) > SubtreeDepth(parent))
+                .OrderByDescending(PatternRank.RankingScore)
+                .ThenBy(pattern => pattern.Origin.BarIndex)
+                .ThenBy(pattern => PatternRank.FamilyOrder(pattern.Family))
+                .FirstOrDefault();
+            if (match is not null)
+            {
+                Pattern? rescored = RescoreDeepened(parent with { Children = match.Children }, request, lastAtr, latestBar);
+                if (rescored is Pattern accepted && accepted.Family == parent.Family && SamePivotBars(accepted, parent))
+                    return DegreeMeasure.Assign(accepted);
+                return parent;
+            }
+        }
+
+        if (parent.Children.Count == 0)
+            return parent;
+
+        Pattern[] children = parent.Children
+            .Select(child => DeepenParent(bars, kept, child, request, lastAtr, latestBar))
+            .ToArray();
+        if (children.SequenceEqual(parent.Children))
+            return parent;
+        Pattern? rescoredChildren = RescoreDeepened(parent with { Children = children }, request, lastAtr, latestBar);
+        return rescoredChildren is Pattern acceptedChildren
+            ? DegreeMeasure.Assign(acceptedChildren)
+            : parent;
+    }
+
+    private static Pattern? RescoreDeepened(Pattern pattern, AnalysisRequest request, double lastAtr, int latestBar)
+    {
+        Pattern scored = GuidelinePass.Apply(
+            [GuidelinePass.WithoutPassDecorations(pattern)],
+            request.TickSize,
+            lastAtr)[0];
+        scored = LiveRules.Apply(scored, request.TickSize, latestBar);
+        List<Pattern> kept = StrictProfile.Apply([scored], request);
+        return kept.Count == 0 ? null : kept[0];
+    }
+
+    private static Swing[] SpanSwings(IReadOnlyList<Swing> swings, Pattern parent)
+    {
+        var span = swings
+            .Where(swing => swing.BarIndex >= parent.Origin.BarIndex && swing.BarIndex <= parent.End.BarIndex)
+            .ToList();
+        foreach (Swing pivot in parent.Pivots)
+        {
+            if (span.All(swing => swing.BarIndex != pivot.BarIndex))
+                span.Add(pivot);
+        }
+
+        return span.OrderBy(swing => swing.BarIndex).ToArray();
+    }
+
+    private static bool SamePivotBars(Pattern left, Pattern right) =>
+        left.Pivots.Select(pivot => pivot.BarIndex).SequenceEqual(right.Pivots.Select(pivot => pivot.BarIndex));
+
+    private static bool SamePivots(Pattern left, Pattern right) => SamePivotBars(left, right);
+
+    private static Pattern? FindSpan(Pattern pattern, DateTime originUtc, DateTime endUtc, PatternFamily? family)
+    {
+        if (pattern.Origin.TimeUtc == originUtc
+            && pattern.End.TimeUtc == endUtc
+            && (family is null || pattern.Family == family))
+            return pattern;
+        foreach (Pattern child in pattern.Children)
+        {
+            Pattern? found = FindSpan(child, originUtc, endUtc, family);
+            if (found is not null)
+                return found;
+        }
+
+        return family is PatternFamily wanted
+            ? FindExtended(pattern, originUtc, endUtc, wanted)
+            : null;
+    }
+
+    private static Pattern? FindExtended(Pattern pattern, DateTime originUtc, DateTime endUtc, PatternFamily family)
+    {
+        Pattern? best = null;
+        CollectExtended(pattern, originUtc, endUtc, family, ref best);
+        return best;
+    }
+
+    private static void CollectExtended(
+        Pattern pattern,
+        DateTime originUtc,
+        DateTime endUtc,
+        PatternFamily family,
+        ref Pattern? best)
+    {
+        if (pattern.Origin.TimeUtc == originUtc
+            && pattern.Family == family
+            && pattern.End.TimeUtc >= endUtc
+            && (best is null || pattern.End.TimeUtc < best.End.TimeUtc))
+            best = pattern;
+        foreach (Pattern child in pattern.Children)
+            CollectExtended(child, originUtc, endUtc, family, ref best);
+    }
+
+    private static int SubtreeDepth(Pattern pattern)
+    {
+        int deepest = 1;
+        foreach (Pattern child in pattern.Children)
+            deepest = Math.Max(deepest, 1 + SubtreeDepth(child));
+        return deepest;
+    }
+
+    private static Pattern ReplaceSpan(Pattern pattern, Pattern parent, Pattern deepened)
+    {
+        if (pattern.Origin.TimeUtc == parent.Origin.TimeUtc
+            && pattern.End.TimeUtc == parent.End.TimeUtc
+            && pattern.Family == parent.Family)
+            return deepened with { Degree = pattern.Degree };
+
+        if (pattern.Children.Count == 0)
+            return pattern;
+
+        Pattern[] children = pattern.Children.Select(child => ReplaceSpan(child, parent, deepened)).ToArray();
         return pattern with { Children = children };
     }
 
@@ -580,6 +778,9 @@ public static class ElliottWaveAnalyzer
             LastBarForming = false,
             PinnedOriginUtc = null,
             ForcedPivotUtc = null,
+            DeepenOriginUtc = null,
+            DeepenEndUtc = null,
+            DeepenFamily = null,
         };
         return Run(closed, higher, allowShallowFallback: false).Counts.Primary;
     }

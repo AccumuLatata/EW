@@ -496,6 +496,47 @@ public class GuidelineTests
 
         Assert.Contains(applied, pattern => pattern.Fibs.Any(fib => fib.Name == "Extended fifth retrace"));
         Assert.True(applied[1].NormalizedScore > applied[2].NormalizedScore);
+
+        Pattern retraced = applied[1];
+        Pattern strippedRetrace = GuidelinePass.WithoutPassDecorations(retraced);
+        Assert.Contains(strippedRetrace.Fibs, fib => fib.Name == "Extended fifth retrace");
+        List<Pattern> pairAgain = GuidelinePass.Apply(
+            [GuidelinePass.WithoutPassDecorations(applied[0]), strippedRetrace],
+            0.01,
+            0);
+        Assert.Equal(1, pairAgain[1].Fibs.Count(fib => fib.Name == "Extended fifth retrace"));
+        Assert.Equal(retraced.NormalizedScore, pairAgain[1].NormalizedScore);
+        Assert.Equal(retraced.GuidelineDenominator, pairAgain[1].GuidelineDenominator);
+    }
+
+    [Fact]
+    public void Guideline_pass_decorations_reverse_to_the_same_score()
+    {
+        double[] prices =
+        [
+            100, 130, 110, 170, 140, 190,
+            170, 180, 150,
+            180, 160, 250, 200, 300,
+            270, 285, 240,
+            280, 250, 360, 310, 400,
+        ];
+        Bar[] bars = prices.Select((price, index) => Bar.Point(index, price)).ToArray();
+        CountSet nested = ElliottWaveAnalyzer.Analyze(bars, new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute));
+        Assert.NotNull(nested.Primary);
+        Assert.Equal(PatternFamily.Impulse, nested.Primary.Family);
+        Assert.Contains(nested.Primary.Fibs, fib => fib.Name == "Alternation of mode" && fib.ActualRatio == 0);
+
+        Pattern restored = GuidelinePass.Apply([GuidelinePass.WithoutPassDecorations(nested.Primary)], 0.01, 0).Single();
+        Assert.Equal(nested.Primary.Score, restored.Score);
+        Assert.Equal(nested.Primary.NormalizedScore, restored.NormalizedScore);
+        Assert.Equal(nested.Primary.GuidelineDenominator, restored.GuidelineDenominator);
+        Assert.Equal(
+            nested.Primary.Fibs.Count(fib => fib.Name == "Fib cluster"),
+            restored.Fibs.Count(fib => fib.Name == "Fib cluster"));
+        Assert.Equal(1, restored.Fibs.Count(fib => fib.Name == "Alternation of mode"));
+        Assert.Equal(
+            nested.Primary.Fibs.Count(fib => fib.Name == "Prior fourth"),
+            restored.Fibs.Count(fib => fib.Name == "Prior fourth"));
     }
 
     [Fact]

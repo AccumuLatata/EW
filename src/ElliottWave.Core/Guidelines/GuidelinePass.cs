@@ -6,6 +6,22 @@ namespace ElliottWave;
 /// </summary>
 public static class GuidelinePass
 {
+    /// <summary>
+    /// Removes decorations this pass adds, and reverses their score credit.
+    /// Extended-fifth retrace stays, because that credit depends on a neighboring impulse.
+    /// </summary>
+    public static Pattern WithoutPassDecorations(Pattern pattern)
+    {
+        ArgumentNullException.ThrowIfNull(pattern);
+        Pattern current = pattern;
+        current = UndoCredit(current, "Prior fourth", Weights.PriorFourth, currentCredit: true);
+        current = UndoCredit(current, "Alternation of mode", Weights.AlternationMode, currentCredit: true);
+        current = UndoCredit(current, "Corrective alternation", Weights.CorrectiveAlternation, currentCredit: true);
+        current = WithoutNamedFibs(current, "Triangle thrust");
+        current = UndoCredit(current, "Fib cluster", Weights.FibCluster, currentCredit: false);
+        return current;
+    }
+
     public static List<Pattern> Apply(IReadOnlyList<Pattern> patterns, double tick, double atr)
     {
         double tolerance = Math.Max(2 * (tick > 0 ? tick : 0.01), atr > 0 ? 0.1 * atr : 0);
@@ -29,6 +45,8 @@ public static class GuidelinePass
             if (!extended.TryGetValue(pattern.Origin.Sequence, out Pattern? impulse) || pattern.Family == PatternFamily.Impulse)
                 continue;
             if (!ReachesWave2(pattern, impulse))
+                continue;
+            if (pattern.Fibs.Any(fib => fib.Name == "Extended fifth retrace"))
                 continue;
             next[i] = Credit(pattern, Weights.ExtendedFifthRetrace, Weights.ExtendedFifthRetrace, RetraceFib(pattern, impulse));
         }
@@ -168,6 +186,65 @@ public static class GuidelinePass
             or "C of A"
             or "B of A"
             or "Y of W";
+
+    private static Pattern UndoCredit(Pattern pattern, string name, double extraDenominator, bool currentCredit)
+    {
+        int index = -1;
+        for (int i = pattern.Fibs.Count - 1; i >= 0; i--)
+        {
+            if (pattern.Fibs[i].Name == name)
+            {
+                index = i;
+                break;
+            }
+        }
+
+        if (index < 0)
+            return pattern;
+
+        FibEvidence fib = pattern.Fibs[index];
+        double earned = currentCredit ? extraDenominator * fib.ActualRatio : extraDenominator;
+        FibEvidence[] fibs = pattern.Fibs.Where((_, at) => at != index).ToArray();
+        if (pattern.Family == PatternFamily.Impulse && pattern.GuidelineDenominator - extraDenominator > 0)
+        {
+            double denominator = pattern.GuidelineDenominator - extraDenominator;
+            double raw = pattern.Score - earned;
+            double normalized = denominator <= 0
+                ? 0
+                : Math.Clamp((100 * (raw + pattern.GuidelinePenalty) / denominator) - pattern.GuidelinePenalty, 0, 100);
+            return pattern with
+            {
+                Score = raw,
+                NormalizedScore = normalized,
+                GuidelineDenominator = denominator,
+                Fibs = fibs,
+            };
+        }
+
+        double denominatorAfter = pattern.GuidelineDenominator;
+        double earnedAfter = denominatorAfter > 0
+            ? (pattern.NormalizedScore + pattern.GuidelinePenalty) / 100.0 * denominatorAfter
+            : 0;
+        double denominatorBefore = denominatorAfter - extraDenominator;
+        double earnedBefore = earnedAfter - earned;
+        double normalizedBefore = denominatorBefore <= 0
+            ? 0
+            : Math.Clamp((100 * earnedBefore / denominatorBefore) - pattern.GuidelinePenalty, 0, 100);
+        return pattern with
+        {
+            Score = Math.Round(normalizedBefore, 2),
+            NormalizedScore = normalizedBefore,
+            GuidelineDenominator = denominatorBefore,
+            Fibs = fibs,
+        };
+    }
+
+    private static Pattern WithoutNamedFibs(Pattern pattern, string name)
+    {
+        if (pattern.Fibs.All(fib => fib.Name != name))
+            return pattern;
+        return pattern with { Fibs = pattern.Fibs.Where(fib => fib.Name != name).ToArray() };
+    }
 
     private static Pattern Credit(Pattern pattern, double earned, double extraDenominator, FibEvidence fib)
     {

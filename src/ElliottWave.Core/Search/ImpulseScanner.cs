@@ -272,27 +272,20 @@ public static class ImpulseScanner
     private static double Lowest(IReadOnlyList<Bar> bars, int fromIndex, int toIndex)
     {
         double low = double.PositiveInfinity;
-        foreach (Bar bar in BarsBetween(bars, fromIndex, toIndex))
-            low = Math.Min(low, bar.Low);
+        int start = Math.Min(fromIndex, toIndex);
+        int end = Math.Max(fromIndex, toIndex);
+        for (int i = BarSpan.LowerBound(bars, start); i < bars.Count && bars[i].Index <= end; i++)
+            low = Math.Min(low, bars[i].Low);
         return low;
     }
 
     private static double Highest(IReadOnlyList<Bar> bars, int fromIndex, int toIndex)
     {
         double high = double.NegativeInfinity;
-        foreach (Bar bar in BarsBetween(bars, fromIndex, toIndex))
-            high = Math.Max(high, bar.High);
-        return high;
-    }
-
-    private static IEnumerable<Bar> BarsBetween(IReadOnlyList<Bar> bars, int fromIndex, int toIndex)
-    {
         int start = Math.Min(fromIndex, toIndex);
         int end = Math.Max(fromIndex, toIndex);
-        foreach (Bar bar in bars)
-        {
-            if (bar.Index >= start && bar.Index <= end)
-                yield return bar;
-        }
+        for (int i = BarSpan.LowerBound(bars, start); i < bars.Count && bars[i].Index <= end; i++)
+            high = Math.Max(high, bars[i].High);
+        return high;
     }
 }

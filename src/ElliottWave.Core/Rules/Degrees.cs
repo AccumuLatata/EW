@@ -7,7 +7,7 @@ namespace ElliottWave;
 public static class Degree
 {
     public const int DefaultDepth = 3;
-    public const int MaxDepth = 4;
+    public const int MaxDepth = 5;
     public const string Minute = "Minute";
 
     public static readonly string[] SmallestToLargest =
