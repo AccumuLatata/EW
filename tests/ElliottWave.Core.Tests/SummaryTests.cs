@@ -38,9 +38,12 @@ public class SummaryTests
         {
             Fibs =
             [
-                new FibEvidence("Fib cluster", DateTime.UnixEpoch, DateTime.UnixEpoch.AddMinutes(1), 130, 140, 130, 140, 0),
+                new FibEvidence("Fib cluster", DateTime.UnixEpoch, DateTime.UnixEpoch.AddMinutes(1), 130, 135, 140, 135, 0),
             ],
         };
+        ChartLine zone = SceneBuilder.Targets(zoned, 1).Single();
+        Assert.Equal(130, Math.Min(zone.Price1, zone.Price2));
+        Assert.Equal(140, Math.Max(zone.Price1, zone.Price2));
         CountSet zonedLattice = Lattice(zoned, null, [zoned]);
         DegreeSummaryRow inside = DegreeSummary.Rows(zonedLattice, 135, 1).Single();
         DegreeSummaryRow outside = DegreeSummary.Rows(zonedLattice, 100, 1).Single();
