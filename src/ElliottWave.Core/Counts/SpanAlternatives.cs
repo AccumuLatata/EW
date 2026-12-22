@@ -109,7 +109,10 @@ public static class SpanAlternatives
             if (impulse is not null)
                 rejected.Add((PatternFamily.Impulse, impulse));
             if (Diagonal.Classify(direction, pivots) is null)
-                rejected.Add((PatternFamily.ContractingDiagonal, DiagonalRule(direction, pivots)));
+            {
+                (PatternFamily family, string rule) = DiagonalFailure(direction, pivots);
+                rejected.Add((family, rule));
+            }
             if (Triangle.Classify(direction, pivots) is null)
                 rejected.Add((PatternFamily.ContractingTriangle, TriangleRule(direction, pivots)));
         });
@@ -125,28 +128,54 @@ public static class SpanAlternatives
         return rejected;
     }
 
-    private static string DiagonalRule(WaveDirection direction, IReadOnlyList<Swing> pivots)
+    private static (PatternFamily Family, string Rule) DiagonalFailure(WaveDirection direction, IReadOnlyList<Swing> pivots)
     {
+        int sign = PriceMath.Sign(direction);
+        double wave1 = (pivots[1].Price - pivots[0].Price) * sign;
+        double wave2 = (pivots[1].Price - pivots[2].Price) * sign;
+        double wave3 = (pivots[3].Price - pivots[2].Price) * sign;
+        double wave4 = (pivots[3].Price - pivots[4].Price) * sign;
+        double wave5 = (pivots[5].Price - pivots[4].Price) * sign;
+        if (wave1 <= 0 || wave2 <= 0 || wave3 <= 0 || wave4 <= 0 || wave5 <= 0)
+            return (PatternFamily.ContractingDiagonal, "Pivot sequence");
+
         bool wave2Holds = direction == WaveDirection.Bullish
             ? PriceMath.Greater(pivots[2].Price, pivots[0].Price)
             : PriceMath.Less(pivots[2].Price, pivots[0].Price);
         if (!wave2Holds)
-            return "Wave 2 of a diagonal does not pass the start of wave 1";
+            return (PatternFamily.ContractingDiagonal, "Wave 2 of a diagonal does not pass the start of wave 1");
 
         bool overlap = direction == WaveDirection.Bullish
             ? !PriceMath.Greater(pivots[4].Price, pivots[1].Price)
             : !PriceMath.Less(pivots[4].Price, pivots[1].Price);
-        if (!overlap)
-            return "Wave 4's pivot enters the price span of wave 1";
+        bool beyondOrigin = direction == WaveDirection.Bullish
+            ? PriceMath.Less(pivots[4].Price, pivots[0].Price)
+            : PriceMath.Greater(pivots[4].Price, pivots[0].Price);
+        if (!overlap || beyondOrigin)
+            return (PatternFamily.ContractingDiagonal, "Wave 4's pivot enters the price span of wave 1");
 
         bool wave3Beyond = direction == WaveDirection.Bullish
             ? PriceMath.Greater(pivots[3].Price, pivots[1].Price)
             : PriceMath.Less(pivots[3].Price, pivots[1].Price);
         if (!wave3Beyond)
-            return "Wave 3 of a diagonal is never the shortest of waves 1, 3, and 5";
+            return (PatternFamily.ContractingDiagonal, "A contracting diagonal has converging boundaries through waves 1–3 and 2–4");
 
-        return "A contracting diagonal has converging boundaries through waves 1–3 and 2–4";
+        bool priceShortest = !PriceMath.Greater(wave3, wave1) && !PriceMath.Greater(wave3, wave5);
+        double percent1 = Percent(wave1, pivots[0].Price);
+        double percent3 = Percent(wave3, pivots[2].Price);
+        double percent5 = Percent(wave5, pivots[4].Price);
+        bool percentShortest = !PriceMath.Greater(percent3, percent1) && !PriceMath.Greater(percent3, percent5);
+        if (priceShortest || percentShortest)
+            return (PatternFamily.ContractingDiagonal, "Wave 3 of a diagonal is never the shortest of waves 1, 3, and 5");
+
+        bool expandingLengths = wave3 > wave1 && wave5 > wave3 && wave4 > wave2;
+        if (expandingLengths)
+            return (PatternFamily.ExpandingDiagonal, "An expanding diagonal has diverging boundaries and the mirror length rules");
+        return (PatternFamily.ContractingDiagonal, "A contracting diagonal has converging boundaries through waves 1–3 and 2–4");
     }
+
+    private static double Percent(double length, double start) =>
+        Math.Abs(start) < 1e-12 ? length : length / Math.Abs(start);
 
     private static string TriangleRule(WaveDirection direction, IReadOnlyList<Swing> pivots)
     {

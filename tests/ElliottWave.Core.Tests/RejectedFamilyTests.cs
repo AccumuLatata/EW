@@ -67,5 +67,15 @@ public class RejectedFamilyTests
         IReadOnlyList<PanelRow> waveRows = PanelChecklist.Rows(SharedCounts.Read("NEST", "1m")!);
         Assert.Contains(waveRows, row => row.Kind == "AcceptedFamily" && row.Text == "Accepted " + nestedCounts.Primary.Children[0].Family);
         Assert.DoesNotContain(waveRows, row => row.Kind == "RejectedFamily" && row.Text.EndsWith(": " + nestedCounts.Primary.Children[0].Family, StringComparison.Ordinal));
+
+        LatticeMember nestedLattice = Assert.Single(nestedCounts.Members, member => member.Id == "DoubleZigzag|Minute|0|21|0,3,4,5,10,13,16,21");
+        Assert.True(nestedLattice.Count.Children.Count >= 2);
+        Assert.Equal(10, nestedLattice.Count.Children[1].Origin.BarIndex);
+        SharedCounts.Clear();
+        SharedCounts.Publish("NEST", "1m", nestedCounts, CountSlot.Primary, latticeId: nestedLattice.Id);
+        SharedCounts.Select("NEST", "1m", WaveTree.Select(2));
+        IReadOnlyList<PanelRow> latticeRows = PanelChecklist.Rows(SharedCounts.Read("NEST", "1m")!);
+        Assert.Contains(latticeRows, row => row.Kind == "AcceptedFamily" && row.Text == "Accepted " + nestedLattice.Count.Children[1].Family);
+        Assert.Contains(latticeRows, row => row.Kind == "RejectedFamily" && row.Text == "Rejected ContractingDiagonal: Wave 3 of a diagonal is never the shortest of waves 1, 3, and 5");
     }
 }
