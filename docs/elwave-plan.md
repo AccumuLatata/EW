@@ -61,13 +61,13 @@ Rare families for `FrequencyPenalty` are TripleZigzag, ExpandingTriangle, Expand
 
 ## Fixtures
 
-These series are point bars: each price is one bar, open high low and close equal, one minute apart, starting at `2026-06-01T14:00:00Z`. ATR length 3 and ATR multiple 0.05 are the analysis settings unless a section says otherwise. Depth and anchor are named by the test.
+These series are point bars: each price is one bar, open high low and close equal, volume 1, one minute apart, starting at `2026-06-01T14:00:00Z`. ATR length 3 and ATR multiple 0.05 are the analysis settings unless a section says otherwise. Depth and anchor are named by the test. Volume 1 matters: GDE-14 is then in the denominator.
 
 **NestedImpulse** is the existing series:
 
 `100, 130, 110, 170, 140, 190, 170, 180, 150, 180, 160, 250, 200, 300, 270, 285, 240, 280, 250, 360, 310, 400`
 
-On `main` at `15710ce`, depth 3, anchor Minute: the primary is a Minuette double zigzag from bar 0 to bar 21, score 65.87, pivots 0, 3, 4, 5, 8, 13, 16, 21. A nested Minuette impulse from bar 0 to bar 21 exists, score 49.83 after guidelines, with five children and pivots 0, 5, 8, 13, 16, 21. This plan uses that measured score. The alternate is a Minuette zigzag. The Intraday scene draws 13 impulse lines, 4 channel lines, 9 labels, and no invalidation line. The requested Minute degree is not assembled. The intended reading after E-04 is the nested impulse. E-01 locks the current reading. E-04 changes that lock.
+On `main` at `15710ce`, depth 3, anchor Minute: the primary is a Minuette double zigzag from bar 0 to bar 21, score 65.87, pivots 0, 3, 4, 5, 8, 13, 16, 21. A nested Minuette impulse from bar 0 to bar 21 exists, score 48.67 after guidelines on volume-1 bars, with five children and pivots 0, 5, 8, 13, 16, 21. The same impulse scores 49.83 when volume is 0, because GDE-14 then leaves the denominator. This plan uses 48.67, the score on the volume-1 fixture bars. The alternate is a Minuette zigzag. The Intraday scene draws 13 impulse lines, 4 channel lines, 9 labels, and no invalidation line. The requested Minute degree is not assembled. The intended reading after E-04 is the nested impulse. E-01 locks the current reading. E-04 changes that lock.
 
 **CleanImpulse** is `100, 120, 110, 160, 145, 175`. Depth 1 primary is an impulse.
 
@@ -695,7 +695,8 @@ Only these existing tests may change assertions, and only in the pull request na
 | `Analysis_is_deterministic` | E-13 | Adds lattice order |
 | `Bias_off_keeps_the_opposite_count` | E-06 | Only if a diagonal fixture was Neutral |
 | `Failed_hard_rule_is_absent` | E-06 | Adds the nested descendant case |
-| `Panel_learner_rows_follow_the_narrative` | E-14 | Existing rows stay. New summary rows may precede them |
+| `Panel_learner_rows_follow_the_narrative` | E-14 | Row indexes may move because summary rows are inserted. Learner row text stays |
+| `Panel_rows_keep_the_checklist` | E-14 | Row indexes may move because summary rows are inserted. Checklist text stays |
 | Tests that call `ImpulseScanner.Select` | E-06 | Only if the raw-score path was the reason for that primary |
 | `Primary_is_the_best_current_hypothesis` | E-03 | Only if the hand patterns have children. Patterns with no children still rank on normalized score, which equals ranking score |
 
