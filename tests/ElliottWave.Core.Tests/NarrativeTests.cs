@@ -38,6 +38,11 @@ public class NarrativeTests
         Assert.Contains("sentences[0], sentences[2], sentences[3]", indicator, StringComparison.Ordinal);
         Assert.Contains("ShowReasoning", indicator, StringComparison.Ordinal);
         Assert.Contains("string.Join(\"\\n\", sentences)", indicator, StringComparison.Ordinal);
+        Assert.Contains("ShowChartReading { get; set; } = true", indicator, StringComparison.Ordinal);
+        Assert.Contains("if (ShowChartReading)", indicator, StringComparison.Ordinal);
+        int reading = indicator.IndexOf("if (ShowChartReading)", StringComparison.Ordinal);
+        int sentences = indicator.IndexOf("sentences[0], sentences[2], sentences[3]", StringComparison.Ordinal);
+        Assert.True(reading >= 0 && sentences > reading);
     }
 
     [Fact]
