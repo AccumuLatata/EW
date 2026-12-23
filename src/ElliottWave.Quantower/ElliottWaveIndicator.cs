@@ -66,6 +66,9 @@ public sealed class ElliottWaveIndicator : Indicator
     [InputParameter("Minimum wave pixels", 33, 0, 400, 1, 0)]
     public int MinimumWavePixels { get; set; } = WaveDensity.MinimumWavePixels;
 
+    [InputParameter("Show chart reading", 39)]
+    public bool ShowChartReading { get; set; } = true;
+
     [InputParameter("Show reasoning", 40)]
     public bool ShowReasoning { get; set; }
 
@@ -388,7 +391,8 @@ public sealed class ElliottWaveIndicator : Indicator
         catch (Exception ex)
         {
             LogError(ex);
-            DrawStatus(args, "Elliott Wave: " + ex.GetType().Name + ": " + ex.Message);
+            if (ShowChartReading)
+                DrawStatus(args, "Elliott Wave: " + ex.GetType().Name + ": " + ex.Message);
         }
         finally
         {
@@ -405,7 +409,8 @@ public sealed class ElliottWaveIndicator : Indicator
         HookMouse();
         if (HistoricalData is null)
         {
-            DrawStatus(args, "Elliott Wave: history is not ready.");
+            if (ShowChartReading)
+                DrawStatus(args, "Elliott Wave: history is not ready.");
             return;
         }
 
@@ -448,7 +453,7 @@ public sealed class ElliottWaveIndicator : Indicator
             SpanStartUtc,
             SpanEndUtc);
         EvidenceSelection? emphasis = SharedCounts.Read(SymbolName(), PeriodName())?.Selection;
-        string display = $"{Shown}|{LatticeCount}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}|{LabelPlate.ToArgb()}|{LabelText.ToArgb()}";
+        string display = $"{Shown}|{LatticeCount}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowChartReading}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}|{LabelPlate.ToArgb()}|{LabelText.ToArgb()}";
         bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis);
         if (analyzed)
         {
@@ -466,14 +471,16 @@ public sealed class ElliottWaveIndicator : Indicator
 
         if (scene is null)
         {
-            DrawStatus(args, "Elliott Wave: no scene.");
+            if (ShowChartReading)
+                DrawStatus(args, "Elliott Wave: no scene.");
             return;
         }
 
         IChartWindow? window = PaintWindow(args);
         if (window?.CoordinatesConverter is null)
         {
-            DrawStatus(args, "Elliott Wave: chart window is not ready.");
+            if (ShowChartReading)
+                DrawStatus(args, "Elliott Wave: chart window is not ready.");
             return;
         }
 
@@ -606,22 +613,25 @@ public sealed class ElliottWaveIndicator : Indicator
                 lastHoverLines = hoverLines;
                 DrawHover(graphics, converter, window, hoverLabels, hoverLines);
 
-                Rectangle area = window.ClientRectangle;
-                float textY = area.Top + 8;
-                string status = ChartStatus();
-                if (labelsCapped)
-                    status += "\nlabels capped";
-                if (labelsHidden)
-                    status += "\nlabels hidden";
-                textY = DrawPlate(graphics, font, area, status, textY);
-                textY = DrawLegend(graphics, font, area, scene, painted, textY + 4);
-                IReadOnlyList<string> sentences = CountNarrative.SentencesFor(cache.Counts, Shown, ShownChoice(), PriceFormat());
-                if (sentences.Count == 4)
+                if (ShowChartReading)
                 {
-                    string reading = ShowReasoning
-                        ? string.Join("\n", sentences)
-                        : string.Join("\n", sentences[0], sentences[2], sentences[3]);
-                    DrawPlate(graphics, font, area, reading, textY + 4);
+                    Rectangle area = window.ClientRectangle;
+                    float textY = area.Top + 8;
+                    string status = ChartStatus();
+                    if (labelsCapped)
+                        status += "\nlabels capped";
+                    if (labelsHidden)
+                        status += "\nlabels hidden";
+                    textY = DrawPlate(graphics, font, area, status, textY);
+                    textY = DrawLegend(graphics, font, area, scene, painted, textY + 4);
+                    IReadOnlyList<string> sentences = CountNarrative.SentencesFor(cache.Counts, Shown, ShownChoice(), PriceFormat());
+                    if (sentences.Count == 4)
+                    {
+                        string reading = ShowReasoning
+                            ? string.Join("\n", sentences)
+                            : string.Join("\n", sentences[0], sentences[2], sentences[3]);
+                        DrawPlate(graphics, font, area, reading, textY + 4);
+                    }
                 }
             }
         }
