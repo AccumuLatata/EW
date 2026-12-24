@@ -45,7 +45,7 @@ dotnet build src\ElliottWave.Quantower.Panel\ElliottWave.Quantower.Panel.csproj 
 | Span start UTC | empty, current window |
 | Span end UTC | empty, current window |
 | Show invalidation | On |
-| Show targets | Off. Modes Off, Selected, Clusters, Both |
+| Show targets | Off. Modes Off, Selected, Clusters, Both. A saved checkbox still loads: Off stays Off, On becomes Selected |
 | Font size | 14 |
 | Label plate | (28, 28, 30) alpha 230 |
 | Label text | (245, 245, 245) |

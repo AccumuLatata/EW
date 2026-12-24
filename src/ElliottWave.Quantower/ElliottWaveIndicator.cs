@@ -270,6 +270,26 @@ public sealed class ElliottWaveIndicator : Indicator
         series.Visible = false;
     }
 
+    public override IList<SettingItem> Settings
+    {
+        get => base.Settings;
+        set
+        {
+            RewriteLegacyShowTargets(value);
+            base.Settings = value;
+        }
+    }
+
+    private static void RewriteLegacyShowTargets(IList<SettingItem>? settings)
+    {
+        if (settings?.GetItemByPath("Show targets") is not SettingItem item)
+            return;
+        if (item.Value is TargetMode)
+            return;
+        if (TargetModes.TryRead(item.Value, out TargetMode mode))
+            item.Value = mode;
+    }
+
     public override string ShortName => "Elliott Wave";
 
     protected override void OnInit()
