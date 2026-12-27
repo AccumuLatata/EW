@@ -93,6 +93,76 @@ public class HoldOpenWaveTests
     }
 
     [Fact]
+    public void Missing_nested_combination_leg_is_restored()
+    {
+        double[] prices = [.. NestedImpulse.Take(16), 250, 275, 255, 270];
+        Bar[] bars = Points(prices);
+        var request = Depth3();
+        Pattern combo = ElliottWaveAnalyzer.Analyze(Points(NestedImpulse.Take(17).ToArray()), request).Members
+            .Select(member => member.Count)
+            .First(count => count.Family == PatternFamily.DoubleZigzag && count.Origin.BarIndex == 0 && count.End.BarIndex == 15 && count.Children.Count == 2);
+        Swing[] six =
+        [
+            new(0, 0, bars[0].TimeUtc, bars[0].Close, SwingKind.Low, false),
+            new(15, 15, bars[15].TimeUtc, bars[15].Close, SwingKind.High, false),
+            new(16, 16, bars[16].TimeUtc, bars[16].Close, SwingKind.Low, false),
+            new(17, 17, bars[17].TimeUtc, bars[17].Close, SwingKind.High, false),
+            new(18, 18, bars[18].TimeUtc, bars[18].Close, SwingKind.Low, false),
+            new(19, 19, bars[19].TimeUtc, bars[19].Close, SwingKind.High, false),
+        ];
+        Pattern triangle = Triangle.Classify(WaveDirection.Bullish, six)!;
+        Assert.Equal(PatternFamily.BarrierTriangle, triangle.Family);
+        HeldWave comboChild = HeldCount.TreeFrom(combo);
+        DateTime firstStart = comboChild.Children[0].Pivots[0].TimeUtc;
+        DateTime firstEnd = comboChild.Children[0].Pivots[^1].TimeUtc;
+        DateTime lastStart = comboChild.Children[1].Pivots[0].TimeUtc;
+        DateTime lastEnd = comboChild.Children[1].Pivots[^1].TimeUtc;
+
+        foreach (HeldWave stripped in new[]
+        {
+            comboChild with { Children = [comboChild.Children[1]] },
+            comboChild with { Children = [comboChild.Children[0]] },
+        })
+        {
+            HeldCount stored = HeldCount.FromPattern(triangle, "TEST", "1m", bars[^1].TimeUtc);
+            HeldWave tree = stored.Tree with { Children = [stripped] };
+            HeldUpdate update = HeldCountUpdater.Update(stored with { Tree = tree, Id = HeldCount.Identity(stored.Family, tree) }, bars, request);
+            Assert.False(update.NeedsReview);
+            HeldWave restored = Assert.Single(update.Count.Tree.Children);
+            Assert.Equal(PatternFamily.DoubleZigzag, restored.Family);
+            Assert.Equal(2, restored.Children.Count);
+            Assert.Equal(firstStart, restored.Children[0].Pivots[0].TimeUtc);
+            Assert.Equal(firstEnd, restored.Children[0].Pivots[^1].TimeUtc);
+            Assert.Equal(lastStart, restored.Children[1].Pivots[0].TimeUtc);
+            Assert.Equal(lastEnd, restored.Children[1].Pivots[^1].TimeUtc);
+        }
+    }
+
+    [Fact]
+    public void Missing_middle_combination_leg_does_not_shift_the_last_leg()
+    {
+        Bar[] bars = Points(NestedImpulse);
+        Pattern triple = ElliottWaveAnalyzer.Analyze(bars, Depth3()).Members
+            .Select(member => member.Count)
+            .First(count => count.Family == PatternFamily.TripleZigzag && count.Children.Count == 3);
+        HeldCount stored = HeldCount.FromPattern(triple, "TEST", "1m", bars[^1].TimeUtc);
+        DateTime lastStart = stored.Tree.Children[2].Pivots[0].TimeUtc;
+        DateTime lastEnd = stored.Tree.Children[2].Pivots[^1].TimeUtc;
+        DateTime firstEnd = stored.Tree.Children[0].Pivots[^1].TimeUtc;
+        HeldWave stripped = stored.Tree with { Children = [stored.Tree.Children[0], stored.Tree.Children[2]] };
+
+        HeldUpdate update = HeldCountUpdater.Update(stored with { Tree = stripped, Id = HeldCount.Identity(stored.Family, stripped) }, bars, Depth3());
+
+        Assert.False(update.NeedsReview);
+        Assert.Equal(3, update.Count.Tree.Children.Count);
+        Assert.Equal(firstEnd, update.Count.Tree.Children[0].Pivots[^1].TimeUtc);
+        Assert.True(update.Count.Tree.Children[1].Pivots[0].TimeUtc > firstEnd);
+        Assert.True(update.Count.Tree.Children[1].Pivots[^1].TimeUtc < lastStart);
+        Assert.Equal(lastStart, update.Count.Tree.Children[2].Pivots[0].TimeUtc);
+        Assert.Equal(lastEnd, update.Count.Tree.Children[2].Pivots[^1].TimeUtc);
+    }
+
+    [Fact]
     public void Held_update_plus_proposal_search_stays_inside_the_budget()
     {
         var bars = new Bar[2000];

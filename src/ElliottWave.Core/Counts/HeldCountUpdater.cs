@@ -161,20 +161,21 @@ public static class HeldCountUpdater
             if (existing is { Pivots.Count: > 0 })
                 waveStart = existing.Pivots[0];
             HeldPivot waveEnd = combination
-                ? CombinationEnd(wave, i, waves, pivots, existing)
+                ? CombinationEnd(wave, i, waves, pivots, existing, previousEnd)
                 : pivots[Math.Min(i + 1, pivots.Count - 1)];
             bool childOpen = existing is not null && ChildStillOpen(existing, waveEnd, bars);
-            if (!open && !childOpen && existing is not null && ChildKeeps(wave.Family, i, waves, existing, bars, style))
+            if (!open && !childOpen && existing is not null && ChildKeeps(wave.Family, i, waves, existing, bars, style) && CombinationLegsPresent(existing))
             {
                 children.Add(existing);
                 previousEnd = existing.Pivots[^1];
                 continue;
             }
 
-            if (existing is not null && (open || childOpen))
+            if (existing is not null && (open || childOpen || !CombinationLegsPresent(existing)))
             {
                 if (UpdateOpenChild(stored, existing, bars, request, waveEnd) is HeldWave updatedChild
-                    && ChildKeeps(wave.Family, i, waves, updatedChild, bars, style))
+                    && ChildKeeps(wave.Family, i, waves, updatedChild, bars, style)
+                    && (ChildStillOpen(updatedChild, waveEnd, bars) || CombinationLegsPresent(updatedChild)))
                 {
                     children.Add(updatedChild);
                     previousEnd = updatedChild.Pivots[^1];
@@ -201,16 +202,21 @@ public static class HeldCountUpdater
         int waveIndex,
         int waves,
         IReadOnlyList<HeldPivot> pivots,
-        HeldWave? existing)
+        HeldWave? existing,
+        HeldPivot? previousEnd)
     {
         if (waveIndex == waves - 1)
             return pivots[^1];
         if (existing is { Pivots.Count: > 0 })
             return existing.Pivots[^1];
 
+        DateTime after = (previousEnd ?? pivots[0]).TimeUtc.ToUniversalTime();
         DateTime parentEnd = pivots[^1].TimeUtc.ToUniversalTime();
         HeldWave? next = wave.Children
-            .Where(child => child.Pivots.Count > 0 && child.Pivots[^1].TimeUtc.ToUniversalTime() <= parentEnd)
+            .Where(child =>
+                child.Pivots.Count > 0
+                && child.Pivots[0].TimeUtc.ToUniversalTime() > after
+                && child.Pivots[^1].TimeUtc.ToUniversalTime() <= parentEnd)
             .OrderBy(child => child.Pivots[0].TimeUtc)
             .FirstOrDefault();
         return next?.Pivots[0] ?? pivots[^1];
@@ -390,10 +396,23 @@ public static class HeldCountUpdater
             .Where(pattern => FitsSlot(parent, waveIndex, waves, pattern, style))
             .Where(pattern => Passes(pattern.Family, pattern.Direction, pattern.Pivots.Select(pivot => new HeldPivot(pivot.TimeUtc, pivot.Kind, pivot.Price)).ToArray(), bars, out _))
             .OrderByDescending(pattern => pattern.End.TimeUtc.ToUniversalTime() == endUtc)
+            .ThenByDescending(pattern =>
+                parent is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree
+                && waveIndex < waves - 1
+                    ? pattern.End.TimeUtc.ToUniversalTime().Ticks
+                    : 0)
             .ThenBy(pattern => pattern.Origin.TimeUtc)
             .ThenByDescending(PatternRank.RankingScore)
             .ThenBy(pattern => pattern.End.BarIndex)
             .FirstOrDefault();
+
+    private static bool CombinationLegsPresent(HeldWave child)
+    {
+        if (child.Family is not (PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree))
+            return true;
+        int expected = child.Family is PatternFamily.TripleZigzag or PatternFamily.TripleThree ? 3 : 2;
+        return child.Children.Count >= expected;
+    }
 
     private static bool ChildKeeps(PatternFamily parent, int waveIndex, int waves, HeldWave child, IReadOnlyList<Bar> bars, DiagonalStyle style)
     {
