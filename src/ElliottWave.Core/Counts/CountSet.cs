@@ -9,7 +9,8 @@ public sealed record CountSet(
     IReadOnlyList<LatticeMember>? Lattice = null,
     IReadOnlyList<FamilyVerdict>? Alternatives = null,
     ManualCheck? Manual = null,
-    HeldCount? Held = null)
+    HeldCount? Held = null,
+    Pattern? HeldPattern = null)
 {
     public static CountSet Empty { get; } = new(null, null);
 
@@ -35,6 +36,11 @@ public sealed record CountSet(
             return byId.Count;
         return Members.FirstOrDefault(member => string.Equals(CountPicker.Name(member), choice, StringComparison.Ordinal))?.Count;
     }
+
+    /// <summary>The count the chart paints. A hold replaces the proposal choice and leaves Primary stored.</summary>
+    public Pattern? Shown(string? choice) => Held is not null ? HeldPattern : Choose(choice);
+
+    public Pattern? Shown(CountSlot slot) => Held is not null ? HeldPattern : Choose(slot);
 
     public CountSlot SlotOf(string? choice) =>
         choice == "Alternate" ? CountSlot.Alternate : CountSlot.Primary;

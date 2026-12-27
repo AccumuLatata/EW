@@ -11,6 +11,7 @@ public sealed class AnalysisCache
     private readonly HashSet<string> fired = new(StringComparer.Ordinal);
     private readonly HashSet<DateTime> developing = [];
     private readonly List<Swing> confirmed = [];
+    private HeldCount? storedHold;
 
     public int AnalyzeCalls { get; private set; }
 
@@ -32,19 +33,61 @@ public sealed class AnalysisCache
 
     public IReadOnlyList<AlertFlag> Pending { get; private set; } = [];
 
+    public int HoldRevision { get; private set; }
+
+    public string HoldNotice { get; private set; } = "";
+
+    public string HoldText => storedHold?.ToText() ?? "";
+
+    public string HoldId => storedHold?.Id ?? "";
+
     public void ReplaceNotice(string notice) => Counts = Counts with { Notice = notice };
+
+    public void LoadHoldText(string? text)
+    {
+        storedHold = HeldCount.TryParse(text, out HeldCount? held) ? held : null;
+    }
+
+    public bool TryHoldShown(string? choice, string symbol, string period, DateTime holdTimeUtc)
+    {
+        Pattern? shown = Counts.Shown(choice);
+        HeldCount? held = HoldAction.TryHold(shown, symbol, period, holdTimeUtc, out string notice);
+        if (held is null)
+        {
+            HoldNotice = notice;
+            return false;
+        }
+
+        storedHold = held;
+        HoldNotice = "";
+        HoldRevision++;
+        ApplyHold();
+        return true;
+    }
+
+    public void ReleaseHold()
+    {
+        if (storedHold is null && Counts.Held is null)
+            return;
+
+        storedHold = null;
+        HoldNotice = "";
+        HoldRevision++;
+        Counts = Counts with { Held = null, HeldPattern = null };
+        DrawnInvalidation = Counts.Primary is null ? double.NaN : Counts.Primary.InvalidationPrice;
+    }
 
     public ChartScene Scene(CountSlot slot, SceneOptions options, string? emptyReason = null, EvidenceSelection? emphasis = null) =>
         Scene(slot == CountSlot.Alternate ? "Alternate" : "Primary", options, emptyReason, emphasis);
 
     public ChartScene Scene(string choice, SceneOptions options, string? emptyReason = null, EvidenceSelection? emphasis = null)
     {
-        Pattern? count = Counts.Choose(choice);
+        Pattern? count = Counts.Shown(choice);
         CountSlot slot = Counts.SlotOf(choice);
-        string? empty = choice == "Alternate" && count is null
+        string? empty = choice == "Alternate" && count is null && Counts.Held is null
             ? emptyReason ?? "No diverse alternate in this window."
             : null;
-        bool primary = choice is "Primary" or "Preferred" || string.IsNullOrWhiteSpace(choice);
+        bool primary = Counts.Held is null && (choice is "Primary" or "Preferred" || string.IsNullOrWhiteSpace(choice));
         Pattern? context = primary ? Counts.Context : null;
         CountSet? sceneCounts = primary ? Counts : Counts with { Context = null, ContextChain = null };
         return SceneBuilder.Build(count, options, empty, Counts.Notice, emphasis, context, LastAtr, sceneCounts, slot, Bars, LastTick, choice);
@@ -54,10 +97,10 @@ public sealed class AnalysisCache
     {
         LastPrice = price;
         var alerts = new List<AlertFlag>();
-        Pattern? primary = Counts.Primary;
-        if (primary is not null && LiveRules.Touched(primary, price))
+        Pattern? shown = Counts.Held is not null ? Counts.HeldPattern : Counts.Primary;
+        if (shown is not null && LiveRules.Touched(shown, price))
         {
-            string id = primary.InvalidationPrice.ToString("0.########", System.Globalization.CultureInfo.InvariantCulture);
+            string id = shown.InvalidationPrice.ToString("0.########", System.Globalization.CultureInfo.InvariantCulture);
             AlertFlag? alert = Raise("InvalidationTouched", symbol, period, id, $"Invalidation touched at {id}");
             if (alert is not null)
                 alerts.Add(alert);
@@ -80,6 +123,7 @@ public sealed class AnalysisCache
         Bars = bars;
         LastPrice = bars.Count == 0 ? LastPrice : bars[^1].Close;
         DrawnInvalidation = run.Counts.Primary is null ? double.NaN : run.Counts.Primary.InvalidationPrice;
+        ApplyHold();
 
         confirmed.Clear();
         var nowDeveloping = new HashSet<DateTime>();
@@ -108,6 +152,23 @@ public sealed class AnalysisCache
             developing.Add(time);
 
         Pending = alerts;
+    }
+
+    private void ApplyHold()
+    {
+        if (storedHold is null)
+        {
+            if (Counts.Held is not null)
+                Counts = Counts with { Held = null, HeldPattern = null };
+            return;
+        }
+
+        HeldCount updated = HeldCountUpdater.Update(storedHold, Bars);
+        storedHold = updated;
+        Pattern? restored = HeldPattern.Restore(updated, Bars, LastTick, LastAtr);
+        Counts = Counts with { Held = updated, HeldPattern = restored };
+        if (restored is not null)
+            DrawnInvalidation = restored.InvalidationPrice;
     }
 
     private AlertFlag? Raise(string eventType, string symbol, string period, string id, string message)

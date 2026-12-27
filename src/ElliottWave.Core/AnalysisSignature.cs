@@ -39,10 +39,12 @@ public static class AnalysisSignature
         string analystFamily = "",
         string analystPivots = "",
         string spanStartUtc = "",
-        string spanEndUtc = "") =>
+        string spanEndUtc = "",
+        string holdId = "",
+        int holdRevision = 0) =>
         string.Create(
             System.Globalization.CultureInfo.InvariantCulture,
-            $"{atrLength}|{atrMultiple}|{windowBars}|{maxSwingStep}|{anchorDegree}|{depth}|{preset}|{windowMode}|{sessionStart}|{sessionEnd}|{sessionTimeZone}|{tickSize}|{barCount}|{pinnedOriginUtc}|{forcedPivotsUtc}|{bias}|{higherMultiple}|{profile}|{strictS1}|{strictS2}|{strictS3}|{strictS4}|{strictS5}|{deepenOriginUtc}|{deepenEndUtc}|{deepenSlot}|{deepenFamily}|{logScale}|{analystMode}|{analystFamily}|{analystPivots}|{spanStartUtc}|{spanEndUtc}");
+            $"{atrLength}|{atrMultiple}|{windowBars}|{maxSwingStep}|{anchorDegree}|{depth}|{preset}|{windowMode}|{sessionStart}|{sessionEnd}|{sessionTimeZone}|{tickSize}|{barCount}|{pinnedOriginUtc}|{forcedPivotsUtc}|{bias}|{higherMultiple}|{profile}|{strictS1}|{strictS2}|{strictS3}|{strictS4}|{strictS5}|{deepenOriginUtc}|{deepenEndUtc}|{deepenSlot}|{deepenFamily}|{logScale}|{analystMode}|{analystFamily}|{analystPivots}|{spanStartUtc}|{spanEndUtc}|{holdId}|{holdRevision}");
 
     public static bool Changed(string previous, string next) => !string.Equals(previous, next, StringComparison.Ordinal);
 }

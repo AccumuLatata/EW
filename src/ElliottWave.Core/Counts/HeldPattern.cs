@@ -1,0 +1,164 @@
+namespace ElliottWave;
+
+/// <summary>
+/// Rebuilds a paintable pattern from a stored hold. Bar indexes come from the current bars.
+/// The hold identity stays the stored pivot times, kinds, and prices.
+/// </summary>
+public static class HeldPattern
+{
+    public static Pattern? Restore(HeldCount held, IReadOnlyList<Bar> bars, double tick, double atr)
+    {
+        ArgumentNullException.ThrowIfNull(held);
+        ArgumentNullException.ThrowIfNull(bars);
+        Pattern? restored = RestoreWave(held.Tree, bars, tick);
+        if (restored is null)
+            return null;
+
+        restored = restored with
+        {
+            Family = held.Family,
+            Degree = held.Degree,
+            Direction = held.Direction,
+            Phase = held.Phase,
+        };
+        restored = GuidelinePass.Apply([restored], tick, atr)[0];
+        int latest = bars.Count == 0 ? -1 : bars[^1].Index;
+        return LiveRules.Apply(restored, tick, latest);
+    }
+
+    private static Pattern? RestoreWave(HeldWave wave, IReadOnlyList<Bar> bars, double tick)
+    {
+        Swing[]? pivots = Map(wave.Pivots, bars);
+        if (pivots is null)
+            return null;
+
+        var children = new List<Pattern>(wave.Children.Count);
+        foreach (HeldWave child in wave.Children)
+        {
+            Pattern? restoredChild = RestoreWave(child, bars, tick);
+            if (restoredChild is null)
+                return null;
+            children.Add(restoredChild);
+        }
+
+        Pattern pattern = Decorate(wave, pivots, bars);
+        pattern = pattern with
+        {
+            Family = wave.Family,
+            Degree = wave.Degree,
+            Direction = wave.Direction,
+            Phase = wave.Phase,
+            Children = children,
+            Status = wave.Phase == PatternPhase.Complete && !pivots[^1].IsDeveloping
+                ? PivotStatus.Confirmed
+                : PivotStatus.Developing,
+        };
+        int latest = bars.Count == 0 ? -1 : bars[^1].Index;
+        return LiveRules.Apply(pattern, tick, latest);
+    }
+
+    private static Pattern Decorate(HeldWave wave, IReadOnlyList<Swing> pivots, IReadOnlyList<Bar> bars)
+    {
+        if (wave.Family == PatternFamily.Impulse && pivots.Count == 6)
+        {
+            ImpulseInspection inspection = Impulse.Inspect(wave.Direction, pivots);
+            ScoredImpulse scored = ImpulseScorer.Score(wave.Direction, pivots, inspection, bars);
+            return new Pattern(
+                wave.Family,
+                wave.Direction,
+                wave.Degree,
+                pivots,
+                [],
+                wave.Phase,
+                pivots[^1].IsDeveloping ? PivotStatus.Developing : PivotStatus.Confirmed,
+                inspection.Truncated,
+                scored.Score,
+                scored.Denominator <= 0 ? 0 : Math.Clamp((100 * (scored.Score + scored.Penalty) / scored.Denominator) - scored.Penalty, 0, 100),
+                inspection.InvalidationPrice,
+                inspection.InvalidationRule,
+                inspection.Rules,
+                scored.Fibs,
+                scored.Channels,
+                GuidelineDenominator: scored.Denominator,
+                GuidelinePenalty: scored.Penalty);
+        }
+
+        if (wave.Family is PatternFamily.Zigzag or PatternFamily.RegularFlat or PatternFamily.ExpandedFlat or PatternFamily.RunningFlat
+            && pivots.Count == 4)
+        {
+            Pattern? match = Corrective.Monowaves(wave.Direction, pivots).FirstOrDefault(item => item.Family == wave.Family);
+            if (match is not null)
+                return match with { Degree = wave.Degree, Phase = wave.Phase };
+        }
+
+        if (wave.Family is PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal
+            && Diagonal.Classify(wave.Direction, pivots) is Pattern diagonal
+            && diagonal.Family == wave.Family)
+            return diagonal with { Degree = wave.Degree, Phase = wave.Phase };
+
+        if (wave.Family is PatternFamily.ContractingTriangle or PatternFamily.BarrierTriangle or PatternFamily.ExpandingTriangle
+            && Triangle.Classify(wave.Direction, pivots) is Pattern triangle
+            && triangle.Family == wave.Family)
+            return triangle with { Degree = wave.Degree, Phase = wave.Phase };
+
+        if (wave.Family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree
+            && pivots.Count >= 2)
+        {
+            CorrectiveScorer.Scored scored = CorrectiveScorer.Score(wave.Family, wave.Direction, pivots);
+            return Corrective.Join(wave.Family, wave.Direction, pivots, scored, wave.Family.ToString()) with
+            {
+                Degree = wave.Degree,
+                Phase = wave.Phase,
+            };
+        }
+
+        return new Pattern(
+            wave.Family,
+            wave.Direction,
+            wave.Degree,
+            pivots,
+            [],
+            wave.Phase,
+            wave.Phase == PatternPhase.Complete ? PivotStatus.Confirmed : PivotStatus.Developing,
+            false,
+            0,
+            0,
+            double.NaN,
+            "",
+            [],
+            [],
+            []);
+    }
+
+    private static Swing[]? Map(IReadOnlyList<HeldPivot> pivots, IReadOnlyList<Bar> bars)
+    {
+        if (pivots.Count == 0)
+            return null;
+
+        var swings = new Swing[pivots.Count];
+        for (int i = 0; i < pivots.Count; i++)
+        {
+            HeldPivot pivot = pivots[i];
+            int bar = IndexOf(bars, pivot.TimeUtc);
+            if (bar < 0)
+                return null;
+
+            bool developing = i == pivots.Count - 1 && bars.Count > 0 && bar == bars[^1].Index;
+            swings[i] = new Swing(i, bars[bar].Index, pivot.TimeUtc.ToUniversalTime(), pivot.Price, pivot.Kind, developing);
+        }
+
+        return swings;
+    }
+
+    private static int IndexOf(IReadOnlyList<Bar> bars, DateTime timeUtc)
+    {
+        DateTime utc = timeUtc.ToUniversalTime();
+        for (int i = 0; i < bars.Count; i++)
+        {
+            if (bars[i].TimeUtc.ToUniversalTime() == utc)
+                return i;
+        }
+
+        return -1;
+    }
+}

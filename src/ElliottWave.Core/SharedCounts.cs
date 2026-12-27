@@ -130,6 +130,8 @@ public static class CountShare
         SharedCount? shared = SharedCounts.Read(symbol, period);
         if (shared is null)
             return null;
-        return string.IsNullOrWhiteSpace(shared.LatticeId) ? shared.Counts.Choose(shared.Slot) : shared.Counts.Choose(shared.LatticeId);
+        return shared.Counts.Held is not null
+            ? shared.Counts.HeldPattern
+            : string.IsNullOrWhiteSpace(shared.LatticeId) ? shared.Counts.Choose(shared.Slot) : shared.Counts.Choose(shared.LatticeId);
     }
 }
