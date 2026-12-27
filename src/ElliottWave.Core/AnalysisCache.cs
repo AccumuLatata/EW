@@ -107,7 +107,7 @@ public sealed class AnalysisCache
 
     public bool TryHoldScenario(string? id, DateTime holdTimeUtc)
     {
-        Scenario? scenario = scenarios.FirstOrDefault(item => item.Id == id);
+        Scenario? scenario = FindScenario(id);
         if (scenario is null || scenario.Invalidated || !double.IsFinite(scenario.InvalidationPrice))
         {
             HoldNotice = scenario is null
@@ -131,7 +131,8 @@ public sealed class AnalysisCache
 
     public bool TryDeleteScenario(string? id)
     {
-        int removed = scenarios.RemoveAll(item => item.Id == id);
+        Scenario? found = FindScenario(id);
+        int removed = found is null ? 0 : scenarios.RemoveAll(item => item.Id == found.Id);
         if (removed == 0)
             return false;
         if (selectedScenarioId == id)
@@ -165,6 +166,13 @@ public sealed class AnalysisCache
         }
     }
 
+    private Scenario? FindScenario(string? id)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+            return null;
+        return scenarios.FirstOrDefault(item => item.Id == id || id.StartsWith(item.Id + " ", StringComparison.Ordinal));
+    }
+
     private void ClearScenarioHold()
     {
         heldScenarioId = "";
@@ -192,7 +200,7 @@ public sealed class AnalysisCache
         bool scenarioHeld = false;
         if (!string.IsNullOrEmpty(selectedScenarioId))
         {
-            Scenario? scenario = scenarios.FirstOrDefault(item => item.Id == selectedScenarioId || ScenarioBook.Label(item) == selectedScenarioId);
+            Scenario? scenario = FindScenario(selectedScenarioId);
             if (scenario is not null)
             {
                 scenarioHeld = scenario.Held && Counts.Held is not null;
@@ -232,6 +240,7 @@ public sealed class AnalysisCache
         HoldRevision++;
         ClearHeldLevel();
         ApplyHold();
+        heldScenarioId = "";
         SyncScenarioHold();
         AttachScenarios();
         return true;
@@ -265,6 +274,7 @@ public sealed class AnalysisCache
         HoldRevision++;
         ClearHeldLevel();
         ApplyHold();
+        heldScenarioId = "";
         SyncScenarioHold();
         AttachScenarios();
         return true;

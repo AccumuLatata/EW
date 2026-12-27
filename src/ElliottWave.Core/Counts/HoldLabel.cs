@@ -11,11 +11,13 @@ public static class HoldLabel
 
     public const string Complete = "Held, complete";
 
+    public const string Scenario = "Scenario";
+
     public static string? Name(CountSet counts)
     {
         ArgumentNullException.ThrowIfNull(counts);
         if (counts.ScenarioPattern is not null && !counts.ScenarioHeld)
-            return Proposal;
+            return Scenario;
         if (counts.Held is null)
             return Proposal;
         if (counts.HoldNeedsReview)
