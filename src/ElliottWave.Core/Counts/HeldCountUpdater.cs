@@ -151,16 +151,22 @@ public static class HeldCountUpdater
         for (int i = 0; i < waves; i++)
         {
             bool open = parentOpen && i == waves - 1;
-            HeldWave? storedChild = i < wave.Children.Count ? wave.Children[i] : null;
-            HeldPivot waveStart = storedChild is { Pivots.Count: > 0 }
-                ? storedChild.Pivots[0]
-                : previousEnd ?? pivots[0];
+            HeldPivot waveStart = combination
+                ? previousEnd ?? pivots[0]
+                : pivots[i];
+            HeldWave? existing = combination
+                ? wave.Children.FirstOrDefault(child =>
+                    child.Pivots.Count > 0
+                    && child.Pivots[0].TimeUtc.ToUniversalTime() >= waveStart.TimeUtc.ToUniversalTime()
+                    && SlotKeeps(wave.Family, i, waves, child, bars, style)
+                    && !children.Contains(child))
+                : wave.Children.FirstOrDefault(child =>
+                    child.Pivots.Count > 0 && child.Pivots[0].TimeUtc.ToUniversalTime() == pivots[i].TimeUtc.ToUniversalTime());
+            if (existing is { Pivots.Count: > 0 })
+                waveStart = existing.Pivots[0];
             HeldPivot waveEnd = combination
-                ? (i == waves - 1 ? pivots[^1] : storedChild?.Pivots[^1] ?? pivots[^1])
+                ? (i == waves - 1 ? pivots[^1] : existing?.Pivots[^1] ?? pivots[^1])
                 : pivots[Math.Min(i + 1, pivots.Count - 1)];
-            HeldWave? existing = wave.Children.FirstOrDefault(child =>
-                child.Pivots.Count > 0 && child.Pivots[0].TimeUtc.ToUniversalTime() == waveStart.TimeUtc.ToUniversalTime())
-                ?? storedChild;
             bool childOpen = existing is not null && ChildStillOpen(existing, waveEnd, bars);
             if (!open && !childOpen && existing is not null && ChildKeeps(wave.Family, i, waves, existing, bars, style))
             {
@@ -238,7 +244,14 @@ public static class HeldCountUpdater
         List<HeldPivot> pivots = [.. child.Pivots];
         if (pivots.Count == 0)
             return null;
-        if (pivots[^1] != waveEnd)
+        if (waveEnd.TimeUtc.ToUniversalTime() > pivots[^1].TimeUtc.ToUniversalTime())
+        {
+            if (waveEnd.Kind == pivots[^1].Kind)
+                pivots[^1] = waveEnd;
+            else
+                pivots.Add(waveEnd);
+        }
+        else if (waveEnd.TimeUtc.ToUniversalTime() == pivots[^1].TimeUtc.ToUniversalTime())
             pivots[^1] = waveEnd;
         if (!Passes(child.Family, child.Direction, pivots, bars, out _))
             return null;
@@ -288,11 +301,14 @@ public static class HeldCountUpdater
         IReadOnlyList<Bar> bars,
         DiagonalStyle style) =>
         built
-            .Where(pattern => pattern.Origin.TimeUtc.ToUniversalTime() == origin.TimeUtc.ToUniversalTime())
+            .Where(pattern => pattern.Origin.TimeUtc.ToUniversalTime() == origin.TimeUtc.ToUniversalTime()
+                || parent is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree
+                    && pattern.Origin.TimeUtc.ToUniversalTime() >= origin.TimeUtc.ToUniversalTime())
             .Where(pattern => pattern.End.TimeUtc.ToUniversalTime() == endUtc || !endConfirmed && pattern.End.TimeUtc.ToUniversalTime() <= endUtc)
             .Where(pattern => FitsSlot(parent, waveIndex, waves, pattern, style))
             .Where(pattern => Passes(pattern.Family, pattern.Direction, pattern.Pivots.Select(pivot => new HeldPivot(pivot.TimeUtc, pivot.Kind, pivot.Price)).ToArray(), bars, out _))
             .OrderByDescending(pattern => pattern.End.TimeUtc.ToUniversalTime() == endUtc)
+            .ThenBy(pattern => pattern.Origin.TimeUtc)
             .ThenByDescending(PatternRank.RankingScore)
             .ThenBy(pattern => pattern.End.BarIndex)
             .FirstOrDefault();
@@ -321,10 +337,13 @@ public static class HeldCountUpdater
         Swing[] swings = Map(pivots, bars);
         if (swings.Length != pivots.Count)
             return DiagonalStyle.Unassigned;
-        Pattern? classified = Diagonal.Classify(wave.Direction, swings);
-        if (classified is null)
+        if (Diagonal.Classify(wave.Direction, swings) is null)
             return DiagonalStyle.Unassigned;
-        return classified.Style == DiagonalStyle.Unassigned ? DiagonalStyle.Ending : classified.Style;
+        if (wave.Children.Count == 5 && wave.Children.All(child => child.Family == PatternFamily.Zigzag))
+            return DiagonalStyle.Ending;
+        if (wave.Children.Any(child => child.Family == PatternFamily.Impulse))
+            return DiagonalStyle.Leading;
+        return DiagonalStyle.Ending;
     }
 
     private static bool FitsSlot(PatternFamily parent, int waveIndex, int waves, Pattern child, DiagonalStyle style)
