@@ -163,12 +163,12 @@ public class SessionChartTests
         Assert.Equal(cache.Counts.Primary, cache.Counts.Choose("Preferred"));
         Assert.Equal(cache.Counts.Alternate, cache.Counts.Choose("Alternate"));
         IReadOnlyList<string> sentences = CountNarrative.SentencesFor(cache.Counts, CountSlot.Primary, other.Id, "0.##");
-        Assert.StartsWith("Selected reading:", sentences[0], StringComparison.Ordinal);
+        Assert.StartsWith("Proposal. Selected reading:", sentences[0], StringComparison.Ordinal);
         SharedCounts.Clear();
         SharedCounts.Publish("TEST", "1m", cache.Counts, CountSlot.Primary, cache.LastAtr, "0.##", cache.LastPrice, other.Id);
         Assert.Equal(other.Count, CountShare.ForPanel("TEST", "1m", [], new AnalysisRequest(3, 0.4, 50, 5, 1), out int panelCalls));
         Assert.Equal(0, panelCalls);
-        Assert.Contains(PanelChecklist.Rows(SharedCounts.Read("TEST", "1m")!), row => row.Kind == "Narrative" && row.Text.StartsWith("Selected reading:", StringComparison.Ordinal));
+        Assert.Contains(PanelChecklist.Rows(SharedCounts.Read("TEST", "1m")!), row => row.Kind == "Narrative" && row.Text.StartsWith("Proposal. Selected reading:", StringComparison.Ordinal));
     }
 
     [Fact]

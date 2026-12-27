@@ -72,7 +72,7 @@ Finished defaults: Show channels On, Channel degree Top, Show wave lines On, Min
 
 These are the reading steps the finished indicator supports. They do not change a setting default except Hover evidence, which defaults to On.
 
-- Leave the Intraday preset. Read the three sentences on the chart: the selected reading, the invalidation, and the next wave.
+- Leave the Intraday preset. Read the three sentences on the chart: the selected reading, the invalidation, and the next wave. A proposal is a candidate until it is held.
 - Treat the invalidation price as the end of the idea. When price trades through it, the count is finished.
 - Switch to Alternate only when the primary no longer fits the bars. The alternate sentence stays in the panel, and on the chart when Show reasoning is on.
 - Hover the wave being judged to see its stored ratio. Hover the developing end to see the target zone. The visit zone is a likely price-and-time window. Leave Show fibs and Show targets off until a ratio or a zone needs to stay on the chart after the pointer leaves. Show targets modes are Off, Selected, Clusters, and Both. Selected draws the selected count’s visit zone. Clusters draws quieter consensus bands. Both draws the selected zone and the clusters.

@@ -22,9 +22,12 @@ public static class CountNarrative
             : latticeId is "Primary" or "Preferred" || (counts.Primary is not null && LatticeMember.StableId(counts.Primary) == latticeId);
         bool alternate = !preferred && (slot == CountSlot.Alternate || latticeId == "Alternate" || (counts.Alternate is not null && LatticeMember.StableId(counts.Alternate) == latticeId));
         string label = preferred ? "Preferred reading" : alternate ? "Alternate reading" : "Selected reading";
+        string reading = Reading(label, selected);
+        if (HoldLabel.Name(counts) is string proposal)
+            reading = proposal + ". " + reading;
         return
         [
-            Reading(label, selected),
+            reading,
             OtherReading(counts, preferred ? CountSlot.Primary : alternate ? CountSlot.Alternate : CountSlot.Primary),
             Invalidation(selected, priceFormat),
             NextWave(selected),

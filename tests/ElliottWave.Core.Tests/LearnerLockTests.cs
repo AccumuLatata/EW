@@ -37,7 +37,7 @@ public class LearnerLockTests
         IReadOnlyList<string> sentences = CountNarrative.Sentences(counts, CountSlot.Primary);
         Assert.Equal(
             [
-                "Preferred reading: Subminuette barrier triangle, bullish, phase Complete.",
+                "Proposal. Preferred reading: Subminuette barrier triangle, bullish, phase Complete.",
                 "Alternate reading: Subminuette barrier triangle, bullish, phase Complete.",
                 "Invalidation 262.5: B-D boundary.",
                 "Next: the pattern is complete, and the next structure is a bearish motive wave in the direction of the larger trend.",
@@ -60,7 +60,7 @@ public class LearnerLockTests
         Assert.Equal(sentences, rows.Take(4).Select(row => row.Text));
         Assert.All(rows.Take(4), row => Assert.Equal("Narrative", row.Kind));
         Assert.Equal("Series", rows[4].Kind);
-        Assert.Equal("TEST 1m", rows[4].Text);
+        Assert.Equal("Proposal TEST 1m", rows[4].Text);
         int phase = rows.ToList().FindIndex(row => row.Kind == "Phase");
         Assert.True(phase > 4);
         Assert.All(rows.Skip(5).Take(phase - 5), row => Assert.Equal("SummaryDegree", row.Kind));

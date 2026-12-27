@@ -681,7 +681,8 @@ public sealed class ElliottWaveIndicator : Indicator
 
         string scale = LogScale ? ", Log" : "";
         string consensus = CountPicker.ConsensusStatus(cache.Counts, count, cache.LastPrice, cache.LastAtr);
-        string status = $"Elliott Wave: {count.Degree} {count.Family}, {fibs}, {channels}{targets}{consensus}{scale}";
+        string hold = HoldLabel.Name(cache.Counts) is string proposal ? proposal + ", " : "";
+        string status = $"Elliott Wave: {hold}{count.Degree} {count.Family}, {fibs}, {channels}{targets}{consensus}{scale}";
         if (!string.IsNullOrEmpty(cache.Counts.Notice))
             status += "\n" + cache.Counts.Notice;
         return status;
