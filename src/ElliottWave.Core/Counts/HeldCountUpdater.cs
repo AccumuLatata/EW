@@ -221,25 +221,36 @@ public static class HeldCountUpdater
         scanned.AddRange(DiagonalScanner.Find(span, request.ClampedSwingStep));
         // Depth 1 finds the open-wave child. A deeper Complete can return no pattern on a short span.
         List<Pattern> built = NestedSearch.Complete(bars, span, scanned, 1, Degree.Child(parent.Degree));
+        DateTime endUtc = waveEnd.TimeUtc.ToUniversalTime();
+        bool endConfirmed = bars.Count == 0 || bars[^1].TimeUtc.ToUniversalTime() != endUtc;
         if (request.ClampedDepth > 2)
         {
             List<Pattern> nested = NestedSearch.Complete(bars, span, scanned, request.ClampedDepth - 1, Degree.Child(parent.Degree));
-            if (nested.Count > 0)
+            if (PickChild(nested, parent.Family, waveIndex, origin, endUtc, endConfirmed, bars) is not null)
                 built = nested;
         }
-        DateTime endUtc = waveEnd.TimeUtc.ToUniversalTime();
-        bool endConfirmed = bars.Count == 0 || bars[^1].TimeUtc.ToUniversalTime() != endUtc;
-        Pattern? best = built
+
+        Pattern? best = PickChild(built, parent.Family, waveIndex, origin, endUtc, endConfirmed, bars);
+        return best is null ? null : HeldCount.TreeFrom(best);
+    }
+
+    private static Pattern? PickChild(
+        IReadOnlyList<Pattern> built,
+        PatternFamily parent,
+        int waveIndex,
+        HeldPivot origin,
+        DateTime endUtc,
+        bool endConfirmed,
+        IReadOnlyList<Bar> bars) =>
+        built
             .Where(pattern => pattern.Origin.TimeUtc.ToUniversalTime() == origin.TimeUtc.ToUniversalTime())
             .Where(pattern => pattern.End.TimeUtc.ToUniversalTime() == endUtc || !endConfirmed && pattern.End.TimeUtc.ToUniversalTime() <= endUtc)
-            .Where(pattern => FitsSlot(parent.Family, waveIndex, pattern))
+            .Where(pattern => FitsSlot(parent, waveIndex, pattern))
             .Where(pattern => Passes(pattern.Family, pattern.Direction, pattern.Pivots.Select(pivot => new HeldPivot(pivot.TimeUtc, pivot.Kind, pivot.Price)).ToArray(), bars, out _))
             .OrderByDescending(pattern => pattern.End.TimeUtc.ToUniversalTime() == endUtc)
             .ThenByDescending(PatternRank.RankingScore)
             .ThenBy(pattern => pattern.End.BarIndex)
             .FirstOrDefault();
-        return best is null ? null : HeldCount.TreeFrom(best);
-    }
 
     private static bool SlotKeeps(PatternFamily parent, int waveIndex, HeldWave child, IReadOnlyList<Bar> bars)
     {
