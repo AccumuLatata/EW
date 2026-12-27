@@ -161,7 +161,7 @@ public static class HeldCountUpdater
             if (existing is { Pivots.Count: > 0 })
                 waveStart = existing.Pivots[0];
             HeldPivot waveEnd = combination
-                ? (i == waves - 1 ? pivots[^1] : existing?.Pivots[^1] ?? pivots[^1])
+                ? CombinationEnd(wave, i, waves, pivots, existing)
                 : pivots[Math.Min(i + 1, pivots.Count - 1)];
             bool childOpen = existing is not null && ChildStillOpen(existing, waveEnd, bars);
             if (!open && !childOpen && existing is not null && ChildKeeps(wave.Family, i, waves, existing, bars, style))
@@ -186,7 +186,7 @@ public static class HeldCountUpdater
                 continue;
 
             HeldWave? found = SearchChild(wave, i, waves, waveStart, waveEnd, bars, request, style);
-            if (found is not null)
+            if (found is not null && !OverlapsLater(wave, found, children))
             {
                 children.Add(found);
                 previousEnd = found.Pivots[^1];
@@ -194,6 +194,38 @@ public static class HeldCountUpdater
         }
 
         return children;
+    }
+
+    private static HeldPivot CombinationEnd(
+        HeldWave wave,
+        int waveIndex,
+        int waves,
+        IReadOnlyList<HeldPivot> pivots,
+        HeldWave? existing)
+    {
+        if (waveIndex == waves - 1)
+            return pivots[^1];
+        if (existing is { Pivots.Count: > 0 })
+            return existing.Pivots[^1];
+
+        DateTime parentEnd = pivots[^1].TimeUtc.ToUniversalTime();
+        HeldWave? next = wave.Children
+            .Where(child => child.Pivots.Count > 0 && child.Pivots[^1].TimeUtc.ToUniversalTime() <= parentEnd)
+            .OrderBy(child => child.Pivots[0].TimeUtc)
+            .FirstOrDefault();
+        return next?.Pivots[0] ?? pivots[^1];
+    }
+
+    private static bool OverlapsLater(HeldWave wave, HeldWave found, List<HeldWave> taken)
+    {
+        if (found.Pivots.Count == 0)
+            return true;
+        DateTime end = found.Pivots[^1].TimeUtc.ToUniversalTime();
+        return wave.Children.Any(child =>
+            child.Pivots.Count > 0
+            && !taken.Contains(child)
+            && child.Pivots[0].TimeUtc.ToUniversalTime() < end
+            && child.Pivots[^1].TimeUtc.ToUniversalTime() > found.Pivots[0].TimeUtc.ToUniversalTime());
     }
 
     private static HeldWave? MatchCombinationChild(
@@ -425,7 +457,12 @@ public static class HeldCountUpdater
                 Style = slot is WaveSlot.Wave1 or WaveSlot.WaveA ? DiagonalStyle.Leading : DiagonalStyle.Ending,
             };
         }
-        return Structure.Allows(parent, slot, probe, style);
+        if (!Structure.Allows(parent, slot, probe, style))
+            return false;
+        if (parent is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag
+            && slot is WaveSlot.WaveA or WaveSlot.LastActionary)
+            return probe.Family == PatternFamily.Zigzag;
+        return true;
     }
 
     private static bool SameChildren(IReadOnlyList<HeldWave> left, IReadOnlyList<HeldWave> right)
