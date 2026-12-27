@@ -14,6 +14,11 @@ public sealed class AnalysisCache
     private HeldCount? storedHold;
     private string chartSymbol = "";
     private string chartPeriod = "";
+    private double heldInvalidation = double.NaN;
+    private string heldInvalidationRule = "";
+    private PatternPhase? heldPhase;
+    private bool heldOpen;
+    private readonly HashSet<DateTime> heldDeveloping = [];
 
     public int AnalyzeCalls { get; private set; }
 
@@ -43,11 +48,16 @@ public sealed class AnalysisCache
 
     public string HoldId => storedHold?.Id ?? "";
 
+    public bool HoldEnded { get; private set; }
+
     public void ReplaceNotice(string notice) => Counts = Counts with { Notice = notice };
 
     public void LoadHoldText(string? text)
     {
         storedHold = HeldCount.TryParse(text, out HeldCount? held) ? held : null;
+        HoldEnded = false;
+        if (storedHold is null)
+            ClearHeldLevel();
     }
 
     public bool TryHoldShown(string? choice, string symbol, string period, DateTime holdTimeUtc)
@@ -62,7 +72,9 @@ public sealed class AnalysisCache
 
         storedHold = held;
         HoldNotice = "";
+        HoldEnded = false;
         HoldRevision++;
+        ClearHeldLevel();
         ApplyHold();
         return true;
     }
@@ -74,7 +86,9 @@ public sealed class AnalysisCache
 
         storedHold = null;
         HoldNotice = "";
+        HoldEnded = false;
         HoldRevision++;
+        ClearHeldLevel();
         Counts = Counts with { Held = null, HeldPattern = null };
         DrawnInvalidation = Counts.Primary is null ? double.NaN : Counts.Primary.InvalidationPrice;
     }
@@ -100,12 +114,14 @@ public sealed class AnalysisCache
         LastPrice = price;
         var alerts = new List<AlertFlag>();
         Pattern? shown = Counts.Held is not null ? Counts.HeldPattern : Counts.Primary;
-        if (shown is not null && LiveRules.Touched(shown, price))
+        if (shown is not null && HeldInvalidation.Touched(shown, price))
         {
             string id = shown.InvalidationPrice.ToString("0.########", System.Globalization.CultureInfo.InvariantCulture);
             AlertFlag? alert = Raise("InvalidationTouched", symbol, period, id, $"Invalidation touched at {id}");
             if (alert is not null)
                 alerts.Add(alert);
+            if (Counts.Held is not null)
+                EndHold(price);
         }
 
         Pending = alerts;
@@ -118,6 +134,7 @@ public sealed class AnalysisCache
 
         chartSymbol = symbol;
         chartPeriod = period;
+        HoldEnded = false;
         AnalysisRun run = ElliottWaveAnalyzer.Run(bars, request);
         AnalyzeCalls++;
         Dirty = false;
@@ -128,32 +145,12 @@ public sealed class AnalysisCache
         LastPrice = bars.Count == 0 ? LastPrice : bars[^1].Close;
         DrawnInvalidation = run.Counts.Primary is null ? double.NaN : run.Counts.Primary.InvalidationPrice;
         ApplyHold();
-
-        confirmed.Clear();
-        var nowDeveloping = new HashSet<DateTime>();
-        foreach (Swing swing in run.Swings)
-        {
-            if (swing.IsDeveloping)
-                nowDeveloping.Add(swing.TimeUtc);
-            else
-                confirmed.Add(swing);
-        }
-
         var alerts = new List<AlertFlag>();
-        foreach (DateTime time in developing)
-        {
-            if (!confirmed.Any(swing => swing.TimeUtc == time))
-                continue;
-
-            string id = time.ToString("o");
-            AlertFlag? alert = Raise("WaveCompleted", symbol, period, id, $"Wave complete at {id}");
-            if (alert is not null)
-                alerts.Add(alert);
-        }
-
-        developing.Clear();
-        foreach (DateTime time in nowDeveloping)
-            developing.Add(time);
+        EndHoldIfTouched(alerts);
+        if (Counts.Held is not null && Counts.HeldPattern is Pattern heldPattern)
+            CollectHeldWaveComplete(heldPattern, symbol, period, alerts);
+        else if (!HoldEnded)
+            CollectProposalWaveComplete(run.Swings, symbol, period, alerts);
 
         Pending = alerts;
     }
@@ -172,8 +169,127 @@ public sealed class AnalysisCache
         HeldCount updated = HeldCountUpdater.Update(storedHold, Bars);
         storedHold = updated;
         Pattern? restored = HeldPattern.Restore(updated, Bars, LastTick, LastAtr);
+        if (restored is not null)
+            restored = ApplyHeldLevel(restored);
         Counts = Counts with { Held = updated, HeldPattern = restored };
         DrawnInvalidation = restored is null ? double.NaN : restored.InvalidationPrice;
+    }
+
+    private Pattern ApplyHeldLevel(Pattern restored)
+    {
+        bool open = HeldInvalidation.IsOpen(restored);
+        bool phaseChanged = heldPhase is PatternPhase previous
+            && (previous != restored.Phase || heldOpen != open);
+        double table = restored.InvalidationPrice;
+        Pattern kept = HeldInvalidation.KeepOrReplace(restored, heldInvalidation, heldInvalidationRule, phaseChanged || heldPhase is null);
+        if (phaseChanged && double.IsFinite(heldInvalidation) && double.IsFinite(kept.InvalidationPrice)
+            && Math.Abs(heldInvalidation - kept.InvalidationPrice) > PriceMath.Epsilon(heldInvalidation))
+            HoldNotice = HeldInvalidation.PhaseMove(heldInvalidation, kept.InvalidationPrice, restored.Phase);
+
+        heldPhase = restored.Phase;
+        heldOpen = open;
+        heldInvalidation = kept.InvalidationPrice;
+        heldInvalidationRule = kept.InvalidationRule;
+        return kept;
+    }
+
+    private void EndHoldIfTouched(List<AlertFlag> alerts)
+    {
+        if (storedHold is null || Counts.HeldPattern is not Pattern held)
+            return;
+
+        DateTime holdTime = storedHold.HoldTimeUtc.ToUniversalTime();
+        foreach (Bar bar in Bars)
+        {
+            if (bar.TimeUtc.ToUniversalTime() < holdTime)
+                continue;
+            if (!HeldInvalidation.BarTouched(held, bar))
+                continue;
+
+            double touched = HeldInvalidation.BarTouchPrice(held, bar);
+            string id = held.InvalidationPrice.ToString("0.########", System.Globalization.CultureInfo.InvariantCulture);
+            AlertFlag? alert = Raise("InvalidationTouched", chartSymbol, chartPeriod, id, $"Invalidation touched at {id}");
+            if (alert is not null)
+                alerts.Add(alert);
+            EndHold(touched);
+            return;
+        }
+    }
+
+    private void EndHold(double touchedPrice)
+    {
+        storedHold = null;
+        HoldEnded = true;
+        HoldRevision++;
+        HoldNotice = HeldInvalidation.Ended(touchedPrice);
+        ClearHeldLevel();
+        Counts = Counts with { Held = null, HeldPattern = null };
+        DrawnInvalidation = Counts.Primary is null ? double.NaN : Counts.Primary.InvalidationPrice;
+    }
+
+    private void ClearHeldLevel()
+    {
+        heldInvalidation = double.NaN;
+        heldInvalidationRule = "";
+        heldPhase = null;
+        heldOpen = false;
+        heldDeveloping.Clear();
+    }
+
+    private void CollectProposalWaveComplete(IReadOnlyList<Swing> swings, string symbol, string period, List<AlertFlag> alerts)
+    {
+        confirmed.Clear();
+        var nowDeveloping = new HashSet<DateTime>();
+        foreach (Swing swing in swings)
+        {
+            if (swing.IsDeveloping)
+                nowDeveloping.Add(swing.TimeUtc);
+            else
+                confirmed.Add(swing);
+        }
+
+        foreach (DateTime time in developing)
+        {
+            if (!confirmed.Any(swing => swing.TimeUtc == time))
+                continue;
+
+            string id = time.ToString("o");
+            AlertFlag? alert = Raise("WaveCompleted", symbol, period, id, $"Wave complete at {id}");
+            if (alert is not null)
+                alerts.Add(alert);
+        }
+
+        developing.Clear();
+        foreach (DateTime time in nowDeveloping)
+            developing.Add(time);
+    }
+
+    private void CollectHeldWaveComplete(Pattern held, string symbol, string period, List<AlertFlag> alerts)
+    {
+        var nowDeveloping = new HashSet<DateTime>();
+        var nowConfirmed = new HashSet<DateTime>();
+        foreach (Swing pivot in held.Pivots)
+        {
+            if (pivot.IsDeveloping)
+                nowDeveloping.Add(pivot.TimeUtc);
+            else
+                nowConfirmed.Add(pivot.TimeUtc);
+        }
+
+        foreach (DateTime time in heldDeveloping)
+        {
+            if (!nowConfirmed.Contains(time))
+                continue;
+
+            string id = time.ToString("o");
+            AlertFlag? alert = Raise("WaveCompleted", symbol, period, id, $"Wave complete at {id}");
+            if (alert is not null)
+                alerts.Add(alert);
+        }
+
+        heldDeveloping.Clear();
+        foreach (DateTime time in nowDeveloping)
+            heldDeveloping.Add(time);
     }
 
     private bool SameChart(HeldCount held) =>
@@ -182,7 +298,8 @@ public sealed class AnalysisCache
 
     private AlertFlag? Raise(string eventType, string symbol, string period, string id, string message)
     {
-        string key = $"{symbol}|{period}|{eventType}|{id}";
+        string episode = storedHold is null ? "" : storedHold.HoldTimeUtc.ToUniversalTime().ToString("o");
+        string key = $"{symbol}|{period}|{HoldId}|{episode}|{eventType}|{id}";
         if (!fired.Add(key))
             return null;
 
