@@ -63,6 +63,8 @@ dotnet build src\ElliottWave.Quantower.Panel\ElliottWave.Quantower.Panel.csproj 
 | Bias | Off |
 | Pointer | Off |
 | Hold text | empty |
+| Frame period | empty. The higher chart period name, as that chart publishes it |
+| Frame snapshot | empty |
 | Panel Font size | 12 |
 | Panel Background | (28, 28, 30) |
 | Panel Text | (245, 245, 245) |

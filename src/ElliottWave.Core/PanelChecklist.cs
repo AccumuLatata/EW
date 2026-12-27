@@ -106,6 +106,8 @@ public static class PanelChecklist
         if (HoldLabel.Name(shared.Counts) is string proposal)
             series = proposal + " " + series;
         rows.Add(new PanelRow("Series", series, null));
+        if (!string.IsNullOrEmpty(shared.FrameNotice))
+            rows.Add(new PanelRow("Frame", shared.FrameNotice, null));
         foreach (DegreeSummaryRow summary in DegreeSummary.Rows(shared.Counts, shared.LastPrice, shared.LastAtr))
             rows.Add(new PanelRow("SummaryDegree", DegreeSummary.Format(summary, shared.PriceFormat), null));
         Pattern? count = shared.Counts.Held is not null
