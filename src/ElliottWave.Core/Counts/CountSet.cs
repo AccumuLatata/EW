@@ -10,7 +10,9 @@ public sealed record CountSet(
     IReadOnlyList<FamilyVerdict>? Alternatives = null,
     ManualCheck? Manual = null,
     HeldCount? Held = null,
-    Pattern? HeldPattern = null)
+    Pattern? HeldPattern = null,
+    bool HoldNeedsReview = false,
+    string? HoldReviewRule = null)
 {
     public static CountSet Empty { get; } = new(null, null);
 

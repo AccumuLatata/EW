@@ -1018,6 +1018,10 @@ public sealed class ElliottWaveIndicator : Indicator
             HoldText = "";
             holdRevision = cache.HoldRevision;
         }
+        else if (cache.Counts.Held is not null)
+        {
+            HoldText = cache.HoldText;
+        }
 
         if (AlertOnWaveComplete)
             Publish(cache.Pending);

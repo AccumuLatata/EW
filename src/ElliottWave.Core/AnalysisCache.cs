@@ -14,6 +14,7 @@ public sealed class AnalysisCache
     private HeldCount? storedHold;
     private string chartSymbol = "";
     private string chartPeriod = "";
+    private AnalysisRequest lastRequest = AnalysisRequest.Default;
     private double heldInvalidation = double.NaN;
     private string heldInvalidationRule = "";
     private PatternPhase? heldPhase;
@@ -89,7 +90,7 @@ public sealed class AnalysisCache
         HoldEnded = false;
         HoldRevision++;
         ClearHeldLevel();
-        Counts = Counts with { Held = null, HeldPattern = null };
+        Counts = Counts with { Held = null, HeldPattern = null, HoldNeedsReview = false, HoldReviewRule = null };
         DrawnInvalidation = Counts.Primary is null ? double.NaN : Counts.Primary.InvalidationPrice;
     }
 
@@ -98,6 +99,8 @@ public sealed class AnalysisCache
 
     public ChartScene Scene(string choice, SceneOptions options, string? emptyReason = null, EvidenceSelection? emphasis = null)
     {
+        if (Counts.HoldNeedsReview)
+            options = options with { ShowTargets = false, Targets = TargetMode.Off };
         Pattern? count = Counts.Shown(choice);
         CountSlot slot = Counts.SlotOf(choice);
         string? empty = choice == "Alternate" && count is null && Counts.Held is null
@@ -134,6 +137,7 @@ public sealed class AnalysisCache
 
         chartSymbol = symbol;
         chartPeriod = period;
+        lastRequest = request;
         HoldEnded = false;
         AnalysisRun run = ElliottWaveAnalyzer.Run(bars, request);
         AnalyzeCalls++;
@@ -162,17 +166,68 @@ public sealed class AnalysisCache
             if (storedHold is not null && !SameChart(storedHold))
                 storedHold = null;
             if (Counts.Held is not null)
-                Counts = Counts with { Held = null, HeldPattern = null };
+                Counts = Counts with { Held = null, HeldPattern = null, HoldNeedsReview = false, HoldReviewRule = null };
             return;
         }
 
-        HeldCount updated = HeldCountUpdater.Update(storedHold, Bars);
+        HeldUpdate update = HeldCountUpdater.Update(storedHold, Bars, lastRequest);
+        if (update.NeedsReview)
+        {
+            Pattern? kept = HeldPattern.Restore(storedHold, Bars, LastTick, LastAtr);
+            if (kept is not null)
+                kept = ApplyHeldLevel(kept);
+            Counts = Counts with
+            {
+                Held = storedHold,
+                HeldPattern = kept,
+                HoldNeedsReview = true,
+                HoldReviewRule = update.FailedRule,
+            };
+            HoldNotice = "Held, needs review: " + update.FailedRule;
+            DrawnInvalidation = kept is null ? double.NaN : kept.InvalidationPrice;
+            return;
+        }
+
+        HeldCount previous = storedHold;
+        HeldCount updated = update.Count;
         storedHold = updated;
         Pattern? restored = HeldPattern.Restore(updated, Bars, LastTick, LastAtr);
         if (restored is not null)
             restored = ApplyHeldLevel(restored);
-        Counts = Counts with { Held = updated, HeldPattern = restored };
+        if (restored?.LimitPrice is double limit && LimitTouched(restored, limit))
+        {
+            storedHold = previous;
+            Pattern? kept = HeldPattern.Restore(previous, Bars, LastTick, LastAtr);
+            Counts = Counts with
+            {
+                Held = previous,
+                HeldPattern = kept,
+                HoldNeedsReview = true,
+                HoldReviewRule = restored.LimitRule,
+            };
+            HoldNotice = "Held, needs review: " + restored.LimitRule;
+            DrawnInvalidation = kept is null ? double.NaN : kept.InvalidationPrice;
+            return;
+        }
+
+        Counts = Counts with { Held = updated, HeldPattern = restored, HoldNeedsReview = false, HoldReviewRule = null };
         DrawnInvalidation = restored is null ? double.NaN : restored.InvalidationPrice;
+    }
+
+    private bool LimitTouched(Pattern pattern, double limit)
+    {
+        DateTime holdTime = storedHold?.HoldTimeUtc.ToUniversalTime() ?? DateTime.MinValue;
+        foreach (Bar bar in Bars)
+        {
+            if (bar.TimeUtc.ToUniversalTime() < holdTime)
+                continue;
+            if (pattern.Direction == WaveDirection.Bullish && bar.High >= limit - PriceMath.Epsilon(limit))
+                return true;
+            if (pattern.Direction == WaveDirection.Bearish && bar.Low <= limit + PriceMath.Epsilon(limit))
+                return true;
+        }
+
+        return false;
     }
 
     private Pattern ApplyHeldLevel(Pattern restored)
@@ -223,7 +278,7 @@ public sealed class AnalysisCache
         HoldRevision++;
         HoldNotice = HeldInvalidation.Ended(touchedPrice);
         ClearHeldLevel();
-        Counts = Counts with { Held = null, HeldPattern = null };
+        Counts = Counts with { Held = null, HeldPattern = null, HoldNeedsReview = false, HoldReviewRule = null };
         DrawnInvalidation = Counts.Primary is null ? double.NaN : Counts.Primary.InvalidationPrice;
     }
 
