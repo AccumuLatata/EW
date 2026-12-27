@@ -383,6 +383,12 @@ public sealed class ElliottWaveIndicator : Indicator
                 && HistoricalData[HistoricalData.Count - 1, SeekOriginHistory.Begin] is HistoryItemBar tick)
             {
                 cache.OnTick(tick.Close, SymbolName(), PeriodName());
+                if (cache.HoldEnded)
+                {
+                    HoldText = "";
+                    holdRevision = cache.HoldRevision;
+                }
+
                 if (AlertOnInvalidation)
                     Publish(cache.Pending);
             }
@@ -1005,6 +1011,12 @@ public sealed class ElliottWaveIndicator : Indicator
                 HoldText = cache.HoldText;
                 holdRevision = cache.HoldRevision;
             }
+        }
+
+        if (cache.HoldEnded)
+        {
+            HoldText = "";
+            holdRevision = cache.HoldRevision;
         }
 
         if (AlertOnWaveComplete)

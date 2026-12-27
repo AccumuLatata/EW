@@ -178,7 +178,7 @@ Goal: a touched invalidation ends the hold, including a touch on a bar that arri
 
 In scope:
 
-- Add HOLD-4: the held invalidation is the price in the phase table for the held count’s current phase. Inside one phase the stored level does not move to a looser price. When the phase changes, the level becomes the table price for the new phase, and the status names the old price, the new price, and the phase. Completion may move an impulse level from the wave-1 extreme to the wave-1 origin, because that is the complete-phase row. The change log records that move.
+- Add HOLD-4: the held invalidation is the price in the phase table for the held count’s current phase. Inside one phase the stored level does not move to a looser price. When the phase changes, the level becomes the table price for the new phase, and the status names the old price, the new price, and the phase. Completion may move an impulse level from the wave-1 extreme to the wave-1 origin, because that is the complete-phase row. The status names that move. The change log records it in H-12, because the change log does not exist yet.
 - On load and on each bar close, test the high and the low of every bar since the hold time against the held count. A touch ends the hold. The tick path still ends the hold when the last price touches. The test uses the held count, not `CountSet.Primary`.
 - After the hold ends, the chart shows the current proposal primary and says `Proposal`. The status also says the held count ended and names the touched price. The alternate is not held.
 - The invalidation alert fires once per hold id and invalidation price. A later hold at the same price can alert again.
