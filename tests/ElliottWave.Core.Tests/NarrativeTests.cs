@@ -82,7 +82,7 @@ public class NarrativeTests
         Assert.NotNull(cache.Counts.Alternate);
 
         IReadOnlyList<string> sentences = CountNarrative.Sentences(cache.Counts, CountSlot.Alternate);
-        Assert.StartsWith("Alternate reading:", sentences[0], StringComparison.Ordinal);
+        Assert.StartsWith("Proposal. Alternate reading:", sentences[0], StringComparison.Ordinal);
         Assert.StartsWith("Primary reading:", sentences[1], StringComparison.Ordinal);
         Assert.DoesNotContain("Preferred reading:", sentences[0], StringComparison.Ordinal);
 

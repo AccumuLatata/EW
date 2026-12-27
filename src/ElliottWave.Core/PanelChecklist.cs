@@ -102,7 +102,10 @@ public static class PanelChecklist
         var rows = new List<PanelRow>();
         foreach (string sentence in CountNarrative.SentencesFor(shared.Counts, shared.Slot, shared.LatticeId, shared.PriceFormat))
             rows.Add(new PanelRow("Narrative", sentence, null));
-        rows.Add(new PanelRow("Series", shared.Symbol + " " + shared.Period, null));
+        string series = shared.Symbol + " " + shared.Period;
+        if (HoldLabel.Name(shared.Counts) is string proposal)
+            series = proposal + " " + series;
+        rows.Add(new PanelRow("Series", series, null));
         foreach (DegreeSummaryRow summary in DegreeSummary.Rows(shared.Counts, shared.LastPrice, shared.LastAtr))
             rows.Add(new PanelRow("SummaryDegree", DegreeSummary.Format(summary, shared.PriceFormat), null));
         Pattern? count = string.IsNullOrWhiteSpace(shared.LatticeId) ? shared.Counts.Choose(shared.Slot) : shared.Counts.Choose(shared.LatticeId);

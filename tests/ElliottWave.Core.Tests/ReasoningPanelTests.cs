@@ -154,6 +154,6 @@ public class ReasoningPanelTests
         SharedCounts.Clear();
         SharedCounts.Publish("ES", "1m", counts, CountSlot.Primary);
         SharedCount only = SharedCounts.Read("", "")!;
-        Assert.Contains(PanelChecklist.Rows(only), row => row.Kind == "Series" && row.Text == "ES 1m");
+        Assert.Contains(PanelChecklist.Rows(only), row => row.Kind == "Series" && row.Text == "Proposal ES 1m");
     }
 }
