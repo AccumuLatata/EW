@@ -1,0 +1,221 @@
+using System.Globalization;
+using System.Text;
+
+namespace ElliottWave;
+
+/// <summary>One stored pivot. Hold identity uses time, kind, and price. Bar index is not part of the hold.</summary>
+public sealed record HeldPivot(DateTime TimeUtc, SwingKind Kind, double Price);
+
+/// <summary>One wave of a held count, including its child waves.</summary>
+public sealed record HeldWave(
+    PatternFamily Family,
+    string Degree,
+    WaveDirection Direction,
+    PatternPhase Phase,
+    IReadOnlyList<HeldPivot> Pivots,
+    IReadOnlyList<HeldWave> Children);
+
+/// <summary>
+/// A standing count. Degree is the degree at hold time. A later measured degree does not rewrite it.
+/// </summary>
+public sealed record HeldCount(
+    int Version,
+    string Id,
+    string Symbol,
+    string Period,
+    PatternFamily Family,
+    string Degree,
+    WaveDirection Direction,
+    PatternPhase Phase,
+    DateTime HoldTimeUtc,
+    HeldWave Tree)
+{
+    public const int CurrentVersion = 1;
+
+    public static HeldCount FromPattern(Pattern pattern, string symbol, string period, DateTime holdTimeUtc)
+    {
+        ArgumentNullException.ThrowIfNull(pattern);
+        HeldWave tree = WaveFrom(pattern);
+        return new HeldCount(
+            CurrentVersion,
+            Identity(pattern.Family, tree),
+            symbol,
+            period,
+            pattern.Family,
+            pattern.Degree,
+            pattern.Direction,
+            pattern.Phase,
+            DateTime.SpecifyKind(holdTimeUtc, DateTimeKind.Utc),
+            tree);
+    }
+
+    public string ToText()
+    {
+        var text = new StringBuilder();
+        text.Append("held ").Append(Version.ToString(CultureInfo.InvariantCulture)).Append('\n');
+        text.Append("id ").Append(Id).Append('\n');
+        text.Append("symbol ").Append(Symbol).Append('\n');
+        text.Append("period ").Append(Period).Append('\n');
+        text.Append("family ").Append(Family).Append('\n');
+        text.Append("degree ").Append(Degree).Append('\n');
+        text.Append("direction ").Append(Direction).Append('\n');
+        text.Append("phase ").Append(Phase).Append('\n');
+        text.Append("hold ").Append(HoldTimeUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture)).Append('\n');
+        WriteWave(text, Tree, 0);
+        return text.ToString();
+    }
+
+    public static bool TryParse(string? text, out HeldCount? held)
+    {
+        held = null;
+        if (string.IsNullOrWhiteSpace(text))
+            return false;
+
+        string[] lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        int index = 0;
+        if (!ReadHeader(lines, ref index, "held", out string versionText)
+            || !int.TryParse(versionText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int version)
+            || version != CurrentVersion)
+            return false;
+        if (!ReadHeader(lines, ref index, "id", out string id)
+            || !ReadHeader(lines, ref index, "symbol", out string symbol)
+            || !ReadHeader(lines, ref index, "period", out string period)
+            || !ReadHeader(lines, ref index, "family", out string familyText)
+            || !Enum.TryParse(familyText, out PatternFamily family)
+            || !ReadHeader(lines, ref index, "degree", out string degree)
+            || !ReadHeader(lines, ref index, "direction", out string directionText)
+            || !Enum.TryParse(directionText, out WaveDirection direction)
+            || !ReadHeader(lines, ref index, "phase", out string phaseText)
+            || !Enum.TryParse(phaseText, out PatternPhase phase)
+            || !ReadHeader(lines, ref index, "hold", out string holdText)
+            || !DateTime.TryParse(holdText, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime holdTime))
+            return false;
+        if (!TryReadWave(lines, ref index, 0, out HeldWave? tree) || tree is null)
+            return false;
+        while (index < lines.Length && lines[index].Length == 0)
+            index++;
+        if (index != lines.Length)
+            return false;
+
+        held = new HeldCount(version, id, symbol, period, family, degree, direction, phase, holdTime.ToUniversalTime(), tree);
+        return true;
+    }
+
+    public static string Identity(PatternFamily family, HeldWave tree)
+    {
+        var text = new StringBuilder();
+        text.Append(family);
+        AppendIdentity(text, tree);
+        return text.ToString();
+    }
+
+    private static HeldWave WaveFrom(Pattern pattern) =>
+        new(
+            pattern.Family,
+            pattern.Degree,
+            pattern.Direction,
+            pattern.Phase,
+            pattern.Pivots.Select(pivot => new HeldPivot(pivot.TimeUtc.ToUniversalTime(), pivot.Kind, pivot.Price)).ToArray(),
+            pattern.Children.Select(WaveFrom).ToArray());
+
+    private static void AppendIdentity(StringBuilder text, HeldWave wave)
+    {
+        text.Append('|').Append(wave.Family);
+        foreach (HeldPivot pivot in wave.Pivots)
+        {
+            text.Append('|')
+                .Append(pivot.TimeUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture))
+                .Append('|').Append(pivot.Kind)
+                .Append('|').Append(pivot.Price.ToString("G17", CultureInfo.InvariantCulture));
+        }
+
+        foreach (HeldWave child in wave.Children)
+            AppendIdentity(text, child);
+    }
+
+    private static void WriteWave(StringBuilder text, HeldWave wave, int depth)
+    {
+        text.Append("wave ").Append(depth.ToString(CultureInfo.InvariantCulture)).Append(' ')
+            .Append(wave.Family).Append(' ').Append(wave.Degree).Append(' ')
+            .Append(wave.Direction).Append(' ').Append(wave.Phase).Append('\n');
+        foreach (HeldPivot pivot in wave.Pivots)
+        {
+            text.Append("pivot ").Append(depth.ToString(CultureInfo.InvariantCulture)).Append(' ')
+                .Append(pivot.TimeUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture)).Append(' ')
+                .Append(pivot.Kind).Append(' ')
+                .Append(pivot.Price.ToString("G17", CultureInfo.InvariantCulture)).Append('\n');
+        }
+
+        foreach (HeldWave child in wave.Children)
+            WriteWave(text, child, depth + 1);
+        text.Append("end ").Append(depth.ToString(CultureInfo.InvariantCulture)).Append('\n');
+    }
+
+    private static bool ReadHeader(string[] lines, ref int index, string name, out string value)
+    {
+        value = "";
+        if (index >= lines.Length)
+            return false;
+        string line = lines[index];
+        string prefix = name + " ";
+        if (!line.StartsWith(prefix, StringComparison.Ordinal))
+            return false;
+        value = line[prefix.Length..];
+        index++;
+        return value.Length > 0 || name is "symbol" or "period";
+    }
+
+    private static bool TryReadWave(string[] lines, ref int index, int depth, out HeldWave? wave)
+    {
+        wave = null;
+        if (index >= lines.Length)
+            return false;
+        string[] parts = lines[index].Split(' ');
+        if (parts.Length != 6 || parts[0] != "wave" || parts[1] != depth.ToString(CultureInfo.InvariantCulture))
+            return false;
+        if (!Enum.TryParse(parts[2], out PatternFamily family)
+            || !Enum.TryParse(parts[4], out WaveDirection direction)
+            || !Enum.TryParse(parts[5], out PatternPhase phase))
+            return false;
+        index++;
+
+        var pivots = new List<HeldPivot>();
+        var children = new List<HeldWave>();
+        while (index < lines.Length)
+        {
+            string line = lines[index];
+            if (line.StartsWith("pivot ", StringComparison.Ordinal))
+            {
+                string[] pivot = line.Split(' ');
+                if (pivot.Length != 5 || pivot[1] != depth.ToString(CultureInfo.InvariantCulture))
+                    return false;
+                if (!DateTime.TryParse(pivot[2], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime time)
+                    || !Enum.TryParse(pivot[3], out SwingKind kind)
+                    || !double.TryParse(pivot[4], NumberStyles.Float, CultureInfo.InvariantCulture, out double price))
+                    return false;
+                pivots.Add(new HeldPivot(time.ToUniversalTime(), kind, price));
+                index++;
+                continue;
+            }
+
+            if (line.StartsWith("wave ", StringComparison.Ordinal))
+            {
+                if (!TryReadWave(lines, ref index, depth + 1, out HeldWave? child) || child is null)
+                    return false;
+                children.Add(child);
+                continue;
+            }
+
+            if (line == "end " + depth.ToString(CultureInfo.InvariantCulture))
+            {
+                index++;
+                wave = new HeldWave(family, parts[3], direction, phase, pivots, children);
+                return pivots.Count > 0;
+            }
+
+            return false;
+        }
+
+        return false;
+    }
+}

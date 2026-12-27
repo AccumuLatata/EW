@@ -8,7 +8,8 @@ public sealed record CountSet(
     IReadOnlyList<Pattern>? ContextChain = null,
     IReadOnlyList<LatticeMember>? Lattice = null,
     IReadOnlyList<FamilyVerdict>? Alternatives = null,
-    ManualCheck? Manual = null)
+    ManualCheck? Manual = null,
+    HeldCount? Held = null)
 {
     public static CountSet Empty { get; } = new(null, null);
 
