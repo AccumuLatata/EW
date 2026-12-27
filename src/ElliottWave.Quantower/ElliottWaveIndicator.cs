@@ -193,6 +193,15 @@ public sealed class ElliottWaveIndicator : Indicator
     [InputParameter("Hold text", 166)]
     public string HoldText { get; set; } = "";
 
+    [InputParameter("Frame period", 167)]
+    public string FramePeriod { get; set; } = "";
+
+    [InputParameter("Frame snapshot", 168)]
+    public string FrameSnapshot { get; set; } = "";
+
+    [InputParameter("Chart id", 169)]
+    public string ChartId { get; set; } = "";
+
     [InputParameter("Log scale", 155)]
     public bool LogScale { get; set; }
 
@@ -539,7 +548,8 @@ public sealed class ElliottWaveIndicator : Indicator
             displaySignature = display;
         }
 
-        SharedCounts.Publish(SymbolName(), PeriodName(), cache.Counts, Shown, cache.LastAtr, PriceFormat(), cache.LastPrice, ShownChoice());
+        PublishFrame();
+        SharedCounts.Publish(SymbolName(), PeriodName(), cache.Counts, Shown, cache.LastAtr, PriceFormat(), cache.LastPrice, ShownChoice(), FrameNotice());
 
         if (scene is null)
         {
@@ -739,6 +749,9 @@ public sealed class ElliottWaveIndicator : Indicator
             status += "\n" + CountNarrative.NextWaveSentence(count);
         if (!string.IsNullOrEmpty(cache.Counts.Notice))
             status += "\n" + cache.Counts.Notice;
+        string? frame = FrameNotice();
+        if (!string.IsNullOrEmpty(frame))
+            status += "\n" + frame;
         return WithHoldNotice(status);
     }
 
@@ -1255,6 +1268,60 @@ public sealed class ElliottWaveIndicator : Indicator
     private string SymbolName() => Symbol?.Name ?? "";
 
     private string PeriodName() => HistoricalData?.Aggregation?.ToString() ?? "";
+
+    private void PublishFrame()
+    {
+        if (string.IsNullOrEmpty(ChartId))
+            ChartId = Guid.NewGuid().ToString("N");
+        if (cache.Counts.Held is not HeldCount held || drawnBars.Count == 0)
+        {
+            SharedCounts.ClearFrame(ChartId);
+            return;
+        }
+
+        SharedCounts.PublishFrame(new HeldFrame(
+            ChartId,
+            SymbolName(),
+            PeriodName(),
+            PeriodDuration(),
+            cache.HoldRevision,
+            drawnBars[^1].TimeUtc,
+            held.Degree,
+            held.Tree.Pivots));
+    }
+
+    private string? FrameNotice()
+    {
+        if (string.IsNullOrWhiteSpace(FramePeriod))
+            return null;
+        HigherFrame.TryParse(FrameSnapshot, out HeldFrame? snapshot);
+        HeldFrame? frame = HigherFrame.Current(SymbolName(), FramePeriod, snapshot);
+        if (frame is not null)
+        {
+            string text = HigherFrame.Format(frame);
+            if (!string.Equals(FrameSnapshot, text, StringComparison.Ordinal))
+                FrameSnapshot = text;
+        }
+
+        return HigherFrame.Notice(cache.Counts.Held, drawnBars, FramePeriod, frame);
+    }
+
+    private TimeSpan PeriodDuration()
+    {
+        if (HistoricalData?.Aggregation is not HistoryAggregationTime current)
+            return TimeSpan.FromMinutes(1);
+        int multiplier = Math.Max(1, current.Period.PeriodMultiplier);
+        return current.Period.BasePeriod switch
+        {
+            BasePeriod.Second => TimeSpan.FromSeconds(multiplier),
+            BasePeriod.Minute => TimeSpan.FromMinutes(multiplier),
+            BasePeriod.Hour => TimeSpan.FromHours(multiplier),
+            BasePeriod.Day => TimeSpan.FromDays(multiplier),
+            BasePeriod.Week => TimeSpan.FromDays(7 * multiplier),
+            BasePeriod.Month => TimeSpan.FromDays(30 * multiplier),
+            _ => TimeSpan.FromMinutes(multiplier),
+        };
+    }
 
     private void ApplyPointer()
     {

@@ -10,7 +10,8 @@ public sealed record SharedCount(
     double LastAtr = double.NaN,
     string PriceFormat = "0.########",
     double LastPrice = double.NaN,
-    string? LatticeId = null);
+    string? LatticeId = null,
+    string? FrameNotice = null);
 
 /// <summary>
 /// One result for one symbol and period, shared by the indicator and the panel in this process.
@@ -19,11 +20,12 @@ public static class SharedCounts
 {
     private static readonly object Gate = new();
     private static readonly Dictionary<string, SharedCount> slots = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, HeldFrame> frames = new(StringComparer.Ordinal);
     private static string? latestKey;
 
     public static string Key(string symbol, string period) => symbol + "|" + period;
 
-    public static void Publish(string symbol, string period, CountSet counts, CountSlot slot, double lastAtr = double.NaN, string priceFormat = "0.########", double lastPrice = double.NaN, string? latticeId = null)
+    public static void Publish(string symbol, string period, CountSet counts, CountSlot slot, double lastAtr = double.NaN, string priceFormat = "0.########", double lastPrice = double.NaN, string? latticeId = null, string? frameNotice = null)
     {
         ArgumentNullException.ThrowIfNull(counts);
         lock (Gate)
@@ -34,12 +36,12 @@ public static class SharedCounts
             if (slots.TryGetValue(key, out SharedCount? existing))
             {
                 selection = existing.Selection;
-                if (ReferenceEquals(existing.Counts, counts) && existing.Slot == slot && existing.LastAtr == lastAtr && existing.PriceFormat == priceFormat && existing.LastPrice == lastPrice && existing.LatticeId == latticeId)
+                if (ReferenceEquals(existing.Counts, counts) && existing.Slot == slot && existing.LastAtr == lastAtr && existing.PriceFormat == priceFormat && existing.LastPrice == lastPrice && existing.LatticeId == latticeId && existing.FrameNotice == frameNotice)
                     return;
                 version = existing.Version + 1;
             }
 
-            slots[key] = new SharedCount(symbol, period, counts, slot, selection, version, lastAtr, priceFormat, lastPrice, latticeId);
+            slots[key] = new SharedCount(symbol, period, counts, slot, selection, version, lastAtr, priceFormat, lastPrice, latticeId, frameNotice);
             latestKey = key;
         }
     }
@@ -104,11 +106,48 @@ public static class SharedCounts
         return slots.TryGetValue(Key(symbol, period), out SharedCount? shared) ? shared : null;
     }
 
+    public static void PublishFrame(HeldFrame frame)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        if (string.IsNullOrEmpty(frame.ChartId) || frame.Pivots.Count == 0)
+            return;
+        lock (Gate)
+            frames[frame.ChartId] = frame;
+    }
+
+    public static void ClearFrame(string chartId)
+    {
+        if (string.IsNullOrEmpty(chartId))
+            return;
+        lock (Gate)
+            frames.Remove(chartId);
+    }
+
+    public static HeldFrame? ReadFrame(string symbol, string period)
+    {
+        if (string.IsNullOrEmpty(symbol) || string.IsNullOrEmpty(period))
+            return null;
+        lock (Gate)
+        {
+            HeldFrame? chosen = null;
+            foreach (HeldFrame frame in frames.Values)
+            {
+                if (!string.Equals(frame.Symbol, symbol, StringComparison.Ordinal) || !string.Equals(frame.Period, period, StringComparison.Ordinal))
+                    continue;
+                if (chosen is null || frame.LastBarTimeUtc > chosen.LastBarTimeUtc || (frame.LastBarTimeUtc == chosen.LastBarTimeUtc && frame.HoldRevision >= chosen.HoldRevision))
+                    chosen = frame;
+            }
+
+            return chosen;
+        }
+    }
+
     public static void Clear()
     {
         lock (Gate)
         {
             slots.Clear();
+            frames.Clear();
             latestKey = null;
         }
     }
