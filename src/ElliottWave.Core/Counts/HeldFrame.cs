@@ -34,7 +34,7 @@ public static class HigherFrame
         var lines = new List<string>();
         if (!DegreeIsHigher(frame.Degree, lower.Degree))
             lines.Add(DegreeNotHigher);
-        if (!Inside(lower, lowerBars, frame))
+        if (TryInside(lower, lowerBars, frame, out bool inside) && !inside)
             lines.Add(Outside);
         return lines.Count == 0 ? null : string.Join("\n", lines);
     }
@@ -44,6 +44,9 @@ public static class HigherFrame
         HeldFrame? published = SharedCounts.ReadFrame(symbol, framePeriod);
         if (published is not null)
             return published;
+        SharedCount? higher = SharedCounts.Read(symbol, framePeriod);
+        if (higher is not null && higher.Counts.Held is null)
+            return null;
         return snapshot is not null
             && string.Equals(snapshot.Symbol, symbol, StringComparison.Ordinal)
             && string.Equals(snapshot.Period, framePeriod, StringComparison.Ordinal)
@@ -113,14 +116,15 @@ public static class HigherFrame
         return frame > lower;
     }
 
-    private static bool Inside(HeldCount lower, IReadOnlyList<Bar> lowerBars, HeldFrame frame)
+    private static bool TryInside(HeldCount lower, IReadOnlyList<Bar> lowerBars, HeldFrame frame, out bool inside)
     {
-        if (lower.Tree.Pivots.Count < 2 || frame.Pivots.Count < 2)
+        inside = false;
+        if (lower.Tree.Pivots.Count < 2 || frame.Pivots.Count < 2 || frame.PeriodDuration <= TimeSpan.Zero)
             return false;
         if (!TryMap(frame.Pivots[0], frame.PeriodDuration, lowerBars, out DateTime higherOrigin))
             return false;
         if (lower.Tree.Pivots[0].TimeUtc < higherOrigin)
-            return false;
+            return true;
 
         HeldPivot frameOpenStart = frame.Pivots[^2];
         HeldPivot frameOpenEnd = frame.Pivots[^1];
@@ -128,9 +132,11 @@ public static class HigherFrame
         HeldPivot lowerOpenEnd = lower.Tree.Pivots[^1];
         if (!TryMap(frameOpenStart, frame.PeriodDuration, lowerBars, out DateTime mappedOpenStart))
             return false;
-        if (!TryMap(frameOpenEnd, frame.PeriodDuration, lowerBars, out DateTime mappedOpenEnd))
+        if (!TryMap(frameOpenEnd, frame.PeriodDuration, lowerBars, out _))
             return false;
-        return lowerOpenStart.TimeUtc >= mappedOpenStart && lowerOpenEnd.TimeUtc <= mappedOpenEnd;
+        DateTime openEndBound = frameOpenEnd.TimeUtc + frame.PeriodDuration;
+        inside = lowerOpenStart.TimeUtc >= mappedOpenStart && lowerOpenEnd.TimeUtc < openEndBound;
+        return true;
     }
 
     private static bool TryMap(HeldPivot pivot, TimeSpan duration, IReadOnlyList<Bar> bars, out DateTime time)

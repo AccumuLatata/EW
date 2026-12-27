@@ -21,6 +21,7 @@ public static class SharedCounts
     private static readonly object Gate = new();
     private static readonly Dictionary<string, SharedCount> slots = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, HeldFrame> frames = new(StringComparer.Ordinal);
+    private static readonly HashSet<string> liveCharts = new(StringComparer.Ordinal);
     private static string? latestKey;
 
     public static string Key(string symbol, string period) => symbol + "|" + period;
@@ -106,6 +107,29 @@ public static class SharedCounts
         return slots.TryGetValue(Key(symbol, period), out SharedCount? shared) ? shared : null;
     }
 
+    public static string ClaimChartId(string? chartId)
+    {
+        lock (Gate)
+        {
+            string id = string.IsNullOrWhiteSpace(chartId) ? Guid.NewGuid().ToString("N") : chartId;
+            if (!liveCharts.Add(id))
+                id = Guid.NewGuid().ToString("N");
+            liveCharts.Add(id);
+            return id;
+        }
+    }
+
+    public static void ReleaseChartId(string? chartId)
+    {
+        if (string.IsNullOrEmpty(chartId))
+            return;
+        lock (Gate)
+        {
+            liveCharts.Remove(chartId);
+            frames.Remove(chartId);
+        }
+    }
+
     public static void PublishFrame(HeldFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
@@ -148,6 +172,7 @@ public static class SharedCounts
         {
             slots.Clear();
             frames.Clear();
+            liveCharts.Clear();
             latestKey = null;
         }
     }

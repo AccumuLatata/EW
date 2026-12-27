@@ -39,6 +39,29 @@ public class HoldFrameTests
         Assert.NotNull(cache.Counts.Held);
         Assert.Equal(heldId, cache.Counts.Held.Id);
         Assert.StartsWith("Held", HoldLabel.Name(cache.Counts), StringComparison.Ordinal);
+
+        HeldCount held = cache.Counts.Held;
+        HeldPivot openEnd = held.Tree.Pivots[^1];
+        var covering = new HeldFrame(
+            "higher",
+            "TEST",
+            "5m",
+            TimeSpan.FromMinutes(1),
+            2,
+            bars[^1].TimeUtc,
+            "Minor",
+            held.Tree.Pivots);
+        Assert.Null(HigherFrame.Notice(held, bars, "5m", covering));
+        var laterEnd = held with
+        {
+            Tree = held.Tree with
+            {
+                Pivots = [.. held.Tree.Pivots.Take(held.Tree.Pivots.Count - 1), openEnd with { TimeUtc = openEnd.TimeUtc.AddSeconds(30) }],
+            },
+        };
+        var higherBar = covering with { PeriodDuration = TimeSpan.FromMinutes(5), Pivots = [held.Tree.Pivots[0], held.Tree.Pivots[^2], openEnd] };
+        string? stillInside = HigherFrame.Notice(laterEnd, bars, "5m", higherBar);
+        Assert.True(stillInside is null || !stillInside.Contains(HigherFrame.Outside, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -52,6 +75,12 @@ public class HoldFrameTests
         held.OnBarClose(bars, Depth1(), "TEST", "1m");
         Assert.NotNull(held.Counts.Held);
         Assert.Equal(HigherFrame.Missing, HigherFrame.Notice(held.Counts.Held, bars, "5m", HigherFrame.Current("TEST", "5m", null)));
+        Assert.True(held.HoldRevision > 0);
+        var snapshot = new HeldFrame("higher", "TEST", "5m", TimeSpan.FromMinutes(5), 1, bars[^1].TimeUtc, "Minor", held.Counts.Held.Tree.Pivots);
+        Assert.Equal(snapshot, HigherFrame.Current("TEST", "5m", snapshot));
+        proposalPublish(bars);
+        Assert.Null(HigherFrame.Current("TEST", "5m", snapshot));
+        Assert.Equal(HigherFrame.Missing, HigherFrame.Notice(held.Counts.Held, bars, "5m", HigherFrame.Current("TEST", "5m", snapshot)));
 
         var proposal = new AnalysisCache();
         proposal.OnBarClose(bars, Depth1(), "TEST", "1m");
@@ -70,6 +99,13 @@ public class HoldFrameTests
         int periodDuration = indicator.IndexOf("private TimeSpan PeriodDuration()", StringComparison.Ordinal);
         Assert.True(frameNotice >= 0 && periodDuration > frameNotice);
         Assert.DoesNotContain("HigherBars()", indicator[frameNotice..periodDuration], StringComparison.Ordinal);
+    }
+
+    private static void proposalPublish(Bar[] bars)
+    {
+        var proposal = new AnalysisCache();
+        proposal.OnBarClose(bars, Depth1(), "TEST", "1m");
+        SharedCounts.Publish("TEST", "5m", proposal.Counts, CountSlot.Primary);
     }
 
     private static LatticeMember LatticeMemberOf(CountSet counts) =>

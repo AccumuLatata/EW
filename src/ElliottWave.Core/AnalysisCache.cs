@@ -55,7 +55,12 @@ public sealed class AnalysisCache
 
     public void LoadHoldText(string? text)
     {
-        storedHold = HeldCount.TryParse(text, out HeldCount? held) ? held : null;
+        HeldCount? next = HeldCount.TryParse(text, out HeldCount? held) ? held : null;
+        string previousId = storedHold?.Id ?? "";
+        string nextId = next?.Id ?? "";
+        if (!string.Equals(previousId, nextId, StringComparison.Ordinal))
+            HoldRevision++;
+        storedHold = next;
         HoldEnded = false;
         if (storedHold is null)
             ClearHeldLevel();

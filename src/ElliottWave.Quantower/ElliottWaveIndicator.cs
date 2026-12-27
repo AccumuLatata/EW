@@ -24,6 +24,7 @@ public sealed class ElliottWaveIndicator : Indicator
     private bool pendingHold;
     private bool pendingNext;
     private int holdRevision;
+    private bool chartClaimed;
     private string displaySignature = "";
     private ChartPreset appliedPreset = ChartPreset.Intraday;
     private Font? font;
@@ -380,6 +381,8 @@ public sealed class ElliottWaveIndicator : Indicator
         }
 
         mouseHooked = false;
+        SharedCounts.ReleaseChartId(ChartId);
+        chartClaimed = false;
         base.Dispose();
     }
 
@@ -727,9 +730,9 @@ public sealed class ElliottWaveIndicator : Indicator
     {
         Pattern? count = cache.Counts.Shown(ShownChoice());
         if (count is null)
-            return WithHoldNotice("Elliott Wave: " + EmptyStatus() + (LogScale ? ", Log" : ""));
+            return WithFrameNotice(WithHoldNotice("Elliott Wave: " + EmptyStatus() + (LogScale ? ", Log" : "")));
         if (scene is null || (scene.Lines.Count == 0 && scene.Labels.Count == 0))
-            return WithHoldNotice("Elliott Wave: " + EmptyStatus() + (LogScale ? ", Log" : ""));
+            return WithFrameNotice(WithHoldNotice("Elliott Wave: " + EmptyStatus() + (LogScale ? ", Log" : "")));
 
         string fibs = ShowFibs ? "fibs on" : "fibs off";
         string channels = ShowChannels ? "channels on" : "channels off";
@@ -749,14 +752,17 @@ public sealed class ElliottWaveIndicator : Indicator
             status += "\n" + CountNarrative.NextWaveSentence(count);
         if (!string.IsNullOrEmpty(cache.Counts.Notice))
             status += "\n" + cache.Counts.Notice;
-        string? frame = FrameNotice();
-        if (!string.IsNullOrEmpty(frame))
-            status += "\n" + frame;
-        return WithHoldNotice(status);
+        return WithFrameNotice(WithHoldNotice(status));
     }
 
     private string WithHoldNotice(string status) =>
         string.IsNullOrEmpty(cache.HoldNotice) ? status : status + "\n" + cache.HoldNotice;
+
+    private string WithFrameNotice(string status)
+    {
+        string? frame = FrameNotice();
+        return string.IsNullOrEmpty(frame) ? status : status + "\n" + frame;
+    }
 
     private string EmptyStatus()
     {
@@ -1271,8 +1277,11 @@ public sealed class ElliottWaveIndicator : Indicator
 
     private void PublishFrame()
     {
-        if (string.IsNullOrEmpty(ChartId))
-            ChartId = Guid.NewGuid().ToString("N");
+        if (!chartClaimed)
+        {
+            ChartId = SharedCounts.ClaimChartId(ChartId);
+            chartClaimed = true;
+        }
         if (cache.Counts.Held is not HeldCount held || drawnBars.Count == 0)
         {
             SharedCounts.ClearFrame(ChartId);
@@ -1302,25 +1311,41 @@ public sealed class ElliottWaveIndicator : Indicator
             if (!string.Equals(FrameSnapshot, text, StringComparison.Ordinal))
                 FrameSnapshot = text;
         }
+        else if (!string.IsNullOrEmpty(FrameSnapshot) && SharedCounts.Read(SymbolName(), FramePeriod) is SharedCount higher && higher.Counts.Held is null)
+            FrameSnapshot = "";
 
         return HigherFrame.Notice(cache.Counts.Held, drawnBars, FramePeriod, frame);
     }
 
     private TimeSpan PeriodDuration()
     {
-        if (HistoricalData?.Aggregation is not HistoryAggregationTime current)
-            return TimeSpan.FromMinutes(1);
-        int multiplier = Math.Max(1, current.Period.PeriodMultiplier);
-        return current.Period.BasePeriod switch
+        if (HistoricalData?.Aggregation is HistoryAggregationTime current)
         {
-            BasePeriod.Second => TimeSpan.FromSeconds(multiplier),
-            BasePeriod.Minute => TimeSpan.FromMinutes(multiplier),
-            BasePeriod.Hour => TimeSpan.FromHours(multiplier),
-            BasePeriod.Day => TimeSpan.FromDays(multiplier),
-            BasePeriod.Week => TimeSpan.FromDays(7 * multiplier),
-            BasePeriod.Month => TimeSpan.FromDays(30 * multiplier),
-            _ => TimeSpan.FromMinutes(multiplier),
-        };
+            int multiplier = Math.Max(1, current.Period.PeriodMultiplier);
+            if (current.Period.BasePeriod == BasePeriod.Month && drawnBars.Count > 0)
+                return drawnBars[^1].TimeUtc.AddMonths(multiplier) - drawnBars[^1].TimeUtc;
+            TimeSpan known = current.Period.BasePeriod switch
+            {
+                BasePeriod.Second => TimeSpan.FromSeconds(multiplier),
+                BasePeriod.Minute => TimeSpan.FromMinutes(multiplier),
+                BasePeriod.Hour => TimeSpan.FromHours(multiplier),
+                BasePeriod.Day => TimeSpan.FromDays(multiplier),
+                BasePeriod.Week => TimeSpan.FromDays(7 * multiplier),
+                _ => TimeSpan.Zero,
+            };
+            if (known > TimeSpan.Zero)
+                return known;
+        }
+
+        TimeSpan gap = TimeSpan.Zero;
+        for (int i = 1; i < drawnBars.Count; i++)
+        {
+            TimeSpan step = drawnBars[i].TimeUtc - drawnBars[i - 1].TimeUtc;
+            if (step > TimeSpan.Zero && (gap == TimeSpan.Zero || step < gap))
+                gap = step;
+        }
+
+        return gap;
     }
 
     private void ApplyPointer()
