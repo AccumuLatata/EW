@@ -62,11 +62,11 @@ Existing fixtures stay. H-01 records the readings below. A later pull request ch
 
 **HeldImpulse** is CleanImpulse followed by `168, 182`, so the series is `100, 120, 110, 160, 145, 175, 168, 182`. Depth 1. H-01 records the proposal primary on the six-bar prefix and on the eight-bar series. H-04 holds the lattice impulse whose pivots are bars 0 through 5. A second hold uses the proposal primary, origin bar 2.
 
-**BrokenWave2** is `100, 120, 110, 160, 145, 175, 99`. The last bar trades through the origin of the bar-0 impulse.
+**BrokenWave2** is `100, 120, 110, 160, 145, 175, 99`, seven bars. The last bar trades through the origin of the bar-0 impulse.
 
 **CapDrop** is built in the test: a 64-bar prefix whose scale-0 swing count is 64 and whose proposal origin is bar 36, then later bars through bar 109 so scale 0 exceeds 64 swings and that origin is older than the last 64. H-01 records the proposal notice. H-08 holds the prefix origin before the later bars are appended.
 
-**OpenChild** is NestedImpulse from `docs/elwave-plan.md`, cut to the first 20 bars, then the remaining NestedImpulse bars. Every NestedImpulse prefix proposal on this engine is complete, including that 20-bar cut, so H-01 records the proposal rather than requiring an open phase. H-09 holds the nested count from the cut series.
+**OpenChild** is NestedImpulse from `docs/elwave-plan.md`, cut to the first 20 bars, then the remaining NestedImpulse bars. The 20-bar proposal primary is a DoubleZigzag from bar 0 to bar 19. Its phase is Complete and its status is Developing: the first child is confirmed, and the last child is still developing. Shorter NestedImpulse prefixes can still be open impulses with no children. H-01 records the 20-bar proposal and the full-series proposal. H-09 holds the nested count from the cut series.
 
 ## Order
 
@@ -86,7 +86,7 @@ In scope:
 - Add `tests/ElliottWave.Core.Tests/HeldCountLockTests.cs`.
 - `Proposal_primary_on_clean_impulse_starts_at_bar_two` asserts family Impulse, origin 2, end 5.
 - `Held_impulse_fixture_records_both_proposal_readings` records family, origin, and end on the six-bar prefix and on the eight-bar series. It does not require either origin to stay.
-- `Broken_wave2_fixture_records_the_proposal` records the eight-bar reading of BrokenWave2. It does not add hold behavior.
+- `Broken_wave2_fixture_records_the_proposal` records the seven-bar reading of BrokenWave2. It does not add hold behavior.
 - `Cap_drop_fixture_records_the_swing_cap` builds CapDrop, asserts the notice contains `Swing cap was hit.`, and records the proposal origin.
 - `Open_child_fixture_records_the_proposal` records family, origin, and end on the cut NestedImpulse series and on the full series.
 - Write `ScenarioCap` and `ChangeLogCap` into `docs/rules.md` with status Planned. Do not use them in code.

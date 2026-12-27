@@ -83,6 +83,11 @@ public class HeldCountLockTests
         Assert.Equal(PatternFamily.DoubleZigzag, cut.Primary.Family);
         Assert.Equal(0, cut.Primary.Origin.BarIndex);
         Assert.Equal(19, cut.Primary.End.BarIndex);
+        Assert.Equal(PatternPhase.Complete, cut.Primary.Phase);
+        Assert.Equal(PivotStatus.Developing, cut.Primary.Status);
+        Assert.Equal(2, cut.Primary.Children.Count);
+        Assert.Equal(PivotStatus.Confirmed, cut.Primary.Children[0].Status);
+        Assert.Equal(PivotStatus.Developing, cut.Primary.Children[1].Status);
 
         Assert.NotNull(full.Primary);
         Assert.Equal(PatternFamily.Impulse, full.Primary.Family);
