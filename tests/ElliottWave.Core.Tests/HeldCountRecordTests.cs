@@ -45,6 +45,19 @@ public class HeldCountRecordTests
         Assert.Equal(stored.Tree.Pivots, parsed.Tree.Pivots);
         Assert.Equal(stored.Tree.Children.Count, parsed.Tree.Children.Count);
 
+        CountSet nested = ElliottWaveAnalyzer.Analyze(Points(NestedImpulse), Depth3());
+        Assert.NotNull(nested.Primary);
+        Assert.NotEmpty(nested.Primary.Children);
+        HeldCount nestedHold = HeldCount.FromPattern(nested.Primary, "TEST", "30m", holdTime) with { Degree = "Grand Supercycle" };
+        nestedHold = nestedHold with { Tree = nestedHold.Tree with { Degree = "Grand Supercycle" } };
+        Assert.True(HeldCount.TryParse(nestedHold.ToText(), out HeldCount? nestedParsed));
+        Assert.NotNull(nestedParsed);
+        Assert.Equal("Grand Supercycle", nestedParsed.Degree);
+        Assert.Equal("Grand Supercycle", nestedParsed.Tree.Degree);
+        Assert.Equal(nestedHold.Tree.Children.Count, nestedParsed.Tree.Children.Count);
+        Assert.Equal(nestedHold.Tree.Children[0].Pivots, nestedParsed.Tree.Children[0].Pivots);
+        Assert.Equal(nestedHold.Id, nestedParsed.Id);
+
         HeldCount later = HeldCountUpdater.Update(parsed, Points(HeldImpulse));
         Assert.Equal(stored.Degree, later.Degree);
         Assert.Equal(stored.Id, later.Id);
@@ -80,7 +93,18 @@ public class HeldCountRecordTests
 
     private static readonly double[] HeldImpulse = [100, 120, 110, 160, 145, 175, 168, 182];
 
+    private static readonly double[] NestedImpulse =
+    [
+        100, 130, 110, 170, 140, 190,
+        170, 180, 150,
+        180, 160, 250, 200, 300,
+        270, 285, 240,
+        280, 250, 360, 310, 400,
+    ];
+
     private static AnalysisRequest Depth1() => new(3, 0.05, 400, 5, 1, Degree.Minute);
+
+    private static AnalysisRequest Depth3() => new(3, 0.05, 400, 5, 3, Degree.Minute);
 
     private static Bar[] Points(double[] prices)
     {

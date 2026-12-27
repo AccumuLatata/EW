@@ -135,9 +135,9 @@ public sealed record HeldCount(
 
     private static void WriteWave(StringBuilder text, HeldWave wave, int depth)
     {
-        text.Append("wave ").Append(depth.ToString(CultureInfo.InvariantCulture)).Append(' ')
-            .Append(wave.Family).Append(' ').Append(wave.Degree).Append(' ')
-            .Append(wave.Direction).Append(' ').Append(wave.Phase).Append('\n');
+        text.Append("wave\t").Append(depth.ToString(CultureInfo.InvariantCulture)).Append('\t')
+            .Append(wave.Family).Append('\t').Append(wave.Degree).Append('\t')
+            .Append(wave.Direction).Append('\t').Append(wave.Phase).Append('\n');
         foreach (HeldPivot pivot in wave.Pivots)
         {
             text.Append("pivot ").Append(depth.ToString(CultureInfo.InvariantCulture)).Append(' ')
@@ -170,10 +170,11 @@ public sealed record HeldCount(
         wave = null;
         if (index >= lines.Length)
             return false;
-        string[] parts = lines[index].Split(' ');
+        string[] parts = lines[index].Split('\t');
         if (parts.Length != 6 || parts[0] != "wave" || parts[1] != depth.ToString(CultureInfo.InvariantCulture))
             return false;
         if (!Enum.TryParse(parts[2], out PatternFamily family)
+            || parts[3].Length == 0
             || !Enum.TryParse(parts[4], out WaveDirection direction)
             || !Enum.TryParse(parts[5], out PatternPhase phase))
             return false;
@@ -198,7 +199,7 @@ public sealed record HeldCount(
                 continue;
             }
 
-            if (line.StartsWith("wave ", StringComparison.Ordinal))
+            if (line.StartsWith("wave\t", StringComparison.Ordinal))
             {
                 if (!TryReadWave(lines, ref index, depth + 1, out HeldWave? child) || child is null)
                     return false;
