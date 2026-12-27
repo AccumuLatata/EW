@@ -575,8 +575,8 @@ public sealed class ElliottWaveIndicator : Indicator
 
         PublishFrame();
         string? frameNotice = FrameNotice();
-        if (frameNotice is not null && frameNotice.Contains(HigherFrame.Outside, StringComparison.Ordinal) && drawnBars.Count > 0)
-            cache.RecordFrameOutside(drawnBars[^1].TimeUtc);
+        if (analyzed && drawnBars.Count > 0)
+            cache.RecordFrameOutside(drawnBars[^1].TimeUtc, frameNotice is not null && frameNotice.Contains(HigherFrame.Outside, StringComparison.Ordinal));
         ChangeLogText = cache.ChangeLogText;
         SharedCounts.Publish(SymbolName(), PeriodName(), cache.Counts, Shown, cache.LastAtr, PriceFormat(), cache.LastPrice, ShownChoice(), frameNotice, cache.Events);
 
