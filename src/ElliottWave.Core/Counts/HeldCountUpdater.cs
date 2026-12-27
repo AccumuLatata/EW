@@ -205,6 +205,7 @@ public static class HeldCountUpdater
         IReadOnlyList<Bar> bars,
         DiagonalStyle style)
     {
+        DateTime parentStart = pivots[0].TimeUtc.ToUniversalTime();
         DateTime parentEnd = pivots[^1].TimeUtc.ToUniversalTime();
         if (waveIndex == waves - 1)
         {
@@ -214,11 +215,23 @@ public static class HeldCountUpdater
                 && !taken.Contains(child));
         }
 
-        return wave.Children.FirstOrDefault(child =>
-            child.Pivots.Count > 0
-            && !taken.Contains(child)
-            && child.Pivots[^1].TimeUtc.ToUniversalTime() != parentEnd
-            && SlotKeeps(wave.Family, waveIndex, waves, child, bars, style));
+        if (waveIndex == 0)
+        {
+            return wave.Children.FirstOrDefault(child =>
+                child.Pivots.Count > 0
+                && child.Pivots[0].TimeUtc.ToUniversalTime() == parentStart
+                && !taken.Contains(child));
+        }
+
+        return wave.Children
+            .Where(child =>
+                child.Pivots.Count > 0
+                && !taken.Contains(child)
+                && child.Pivots[0].TimeUtc.ToUniversalTime() != parentStart
+                && child.Pivots[^1].TimeUtc.ToUniversalTime() != parentEnd
+                && SlotKeeps(wave.Family, waveIndex, waves, child, bars, style))
+            .OrderBy(child => child.Pivots[0].TimeUtc)
+            .FirstOrDefault();
     }
 
     private static bool ChildStillOpen(HeldWave child, HeldPivot waveEnd, IReadOnlyList<Bar> bars)
