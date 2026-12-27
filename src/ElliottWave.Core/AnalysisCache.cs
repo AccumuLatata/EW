@@ -194,10 +194,14 @@ public sealed class AnalysisCache
     {
         if (storedHold is null || !SameChart(storedHold))
         {
-            if (storedHold is not null && !SameChart(storedHold))
-                storedHold = null;
-            if (Counts.Held is not null)
+            if (Counts.Held is not null || Counts.HeldPattern is not null || Counts.HoldNeedsReview)
                 Counts = Counts with { Held = null, HeldPattern = null, HoldNeedsReview = false, HoldReviewRule = null };
+            if (storedHold is not null)
+            {
+                HoldNotice = "";
+                DrawnInvalidation = Counts.Primary is null ? double.NaN : Counts.Primary.InvalidationPrice;
+            }
+
             return;
         }
 

@@ -18,6 +18,10 @@ public static class HeldCountUpdater
         if (bars.Count == 0 || stored.Tree.Pivots.Count == 0)
             return new HeldUpdate(stored, false, "");
 
+        if (MissingPivotBar(stored, bars))
+            return new HeldUpdate(stored, true, "The pivot bar is missing.");
+
+        // Stored pivots stay available even when proposal search keeps only the last 64 swings.
         IReadOnlyList<Swing> swings = ZigZag.Detect(bars, Atr.Reversal(bars, request.AtrLength, request.AtrMultiple));
         if (swings.Count == 0)
             return new HeldUpdate(stored, false, "");
@@ -129,7 +133,7 @@ public static class HeldCountUpdater
         Swing[] swings = Map(pivots, bars);
         if (swings.Length != pivots.Count)
         {
-            failed = "Held pivot is missing from the current bars.";
+            failed = "The pivot bar is missing.";
             return false;
         }
 
@@ -274,6 +278,52 @@ public static class HeldCountUpdater
         if (pivotCount >= 4 && !developing && family is PatternFamily.Zigzag or PatternFamily.RegularFlat or PatternFamily.ExpandedFlat or PatternFamily.RunningFlat)
             return PatternPhase.Complete;
         return pivotCount <= 2 ? PatternPhase.WaveA : pivotCount == 3 ? PatternPhase.WaveB : PatternPhase.WaveC;
+    }
+
+    private static bool MissingPivotBar(HeldCount stored, IReadOnlyList<Bar> bars)
+    {
+        foreach (HeldPivot pivot in stored.Tree.Pivots)
+        {
+            if (!HasBar(bars, pivot.TimeUtc))
+                return true;
+        }
+
+        foreach (HeldWave child in stored.Tree.Children)
+        {
+            if (MissingWaveBar(child, bars))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool MissingWaveBar(HeldWave wave, IReadOnlyList<Bar> bars)
+    {
+        foreach (HeldPivot pivot in wave.Pivots)
+        {
+            if (!HasBar(bars, pivot.TimeUtc))
+                return true;
+        }
+
+        foreach (HeldWave child in wave.Children)
+        {
+            if (MissingWaveBar(child, bars))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool HasBar(IReadOnlyList<Bar> bars, DateTime timeUtc)
+    {
+        DateTime utc = timeUtc.ToUniversalTime();
+        for (int i = 0; i < bars.Count; i++)
+        {
+            if (bars[i].TimeUtc.ToUniversalTime() == utc)
+                return true;
+        }
+
+        return false;
     }
 
     private static Swing? MovedEnd(IReadOnlyList<Swing> swings, IReadOnlyList<HeldPivot> pivots)
