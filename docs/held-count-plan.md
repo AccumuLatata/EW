@@ -64,7 +64,7 @@ Existing fixtures stay. H-01 records the readings below. A later pull request ch
 
 **BrokenWave2** is `100, 120, 110, 160, 145, 175, 99`, seven bars. The last bar trades through the origin of the bar-0 impulse.
 
-**CapDrop** is built in the test: a 64-bar prefix whose scale-0 swing count is 64 and whose proposal origin is bar 36, then later bars through bar 109 so scale 0 exceeds 64 swings and that origin is older than the last 64. H-01 records the proposal notice. H-08 holds the prefix origin before the later bars are appended.
+**CapDrop** is built in the test: a 64-bar prefix whose scale-0 swing count is 64 and whose proposal origin is bar 36, then later bars through bar 109 so scale 0 exceeds 64 swings and that origin is older than the last 64. H-01 records the proposal notice. The 64-bar proposal primary is a DoubleZigzag with no finite invalidation, so HOLD-2 refuses that count. H-08 holds the lattice zigzag whose origin is bar 36 on the 48-bar prefix, then appends the later bars through bar 109.
 
 **OpenChild** is NestedImpulse from `docs/elwave-plan.md`, cut to the first 20 bars, then the remaining NestedImpulse bars. The 20-bar proposal primary is a DoubleZigzag from bar 0 to bar 19. Its phase is Complete and its status is Developing: the first child is confirmed, and the last child is still developing. Shorter NestedImpulse prefixes can still be open impulses with no children. H-01 records the 20-bar proposal and the full-series proposal. H-09 holds the nested count from the cut series.
 
@@ -258,7 +258,7 @@ In scope:
 
 Out of scope: raising the cap, changing ATR multiple, redesigning proposal window bars.
 
-Done when the held origin on CapDrop remains held after the later bars, and proposal mode still reports the cap.
+Done when the held zigzag origin at bar 36 remains held after the later bars, and proposal mode still reports the cap. The 64-bar prefix primary cannot be the held count, because that DoubleZigzag has no finite invalidation.
 
 Drift lock: do not raise `DefaultMaxSwings`. Do not drop the cap notice in proposal mode.
 

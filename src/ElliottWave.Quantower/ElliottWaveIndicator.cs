@@ -750,7 +750,9 @@ public sealed class ElliottWaveIndicator : Indicator
         if (ShownChoice() == "Alternate" && cache.Counts.Alternate is null)
             return NoAlternate;
         if (cache.Counts.Held is not null && cache.Counts.HeldPattern is null)
-            return "The held count could not be drawn.";
+            return cache.HoldNotice.Contains("pivot bar is missing", StringComparison.Ordinal)
+                ? "The pivot bar is missing."
+                : "The held count could not be drawn.";
         if (!string.IsNullOrWhiteSpace(LatticeCount) && cache.Counts.Shown(ShownChoice()) is null)
             return "No lattice count matches Lattice count.";
         if (cache.Counts.Primary is null)
