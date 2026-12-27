@@ -140,6 +140,7 @@ public static class HeldCountUpdater
         bool lastDeveloping = bars.Count > 0 && bars[^1].TimeUtc.ToUniversalTime() == pivots[^1].TimeUtc.ToUniversalTime();
         bool parentOpen = lastDeveloping || phase != PatternPhase.Complete;
         int waves = pivots.Count - 1;
+        DiagonalStyle style = StyleOf(wave, pivots, bars);
         var children = new List<HeldWave>();
         for (int i = 0; i < waves; i++)
         {
@@ -157,7 +158,7 @@ public static class HeldCountUpdater
             if (existing is not null)
             {
                 if (UpdateOpenChild(stored, existing, bars, request) is HeldWave updatedChild
-                    && SlotKeeps(wave.Family, i, updatedChild, bars))
+                    && SlotKeeps(wave.Family, i, updatedChild, bars, style))
                 {
                     children.Add(updatedChild);
                     continue;
@@ -167,7 +168,7 @@ public static class HeldCountUpdater
             if (request.ClampedDepth <= 1)
                 continue;
 
-            HeldWave? found = SearchChild(wave, i, pivots[i], pivots[i + 1], bars, request);
+            HeldWave? found = SearchChild(wave, i, pivots[i], pivots[i + 1], bars, request, style);
             if (found is not null)
                 children.Add(found);
         }
@@ -206,7 +207,7 @@ public static class HeldCountUpdater
         return update.Count.Tree;
     }
 
-    private static HeldWave? SearchChild(HeldWave parent, int waveIndex, HeldPivot origin, HeldPivot waveEnd, IReadOnlyList<Bar> bars, AnalysisRequest request)
+    private static HeldWave? SearchChild(HeldWave parent, int waveIndex, HeldPivot origin, HeldPivot waveEnd, IReadOnlyList<Bar> bars, AnalysisRequest request, DiagonalStyle style)
     {
         IReadOnlyList<Swing> swings = ZigZag.Detect(bars, Atr.Reversal(bars, request.AtrLength, request.AtrMultiple));
         Swing[] span = swings
@@ -226,11 +227,11 @@ public static class HeldCountUpdater
         if (request.ClampedDepth > 2)
         {
             List<Pattern> nested = NestedSearch.Complete(bars, span, scanned, request.ClampedDepth - 1, Degree.Child(parent.Degree));
-            if (PickChild(nested, parent.Family, waveIndex, origin, endUtc, endConfirmed, bars) is not null)
+            if (PickChild(nested, parent.Family, waveIndex, origin, endUtc, endConfirmed, bars, style) is not null)
                 built = nested;
         }
 
-        Pattern? best = PickChild(built, parent.Family, waveIndex, origin, endUtc, endConfirmed, bars);
+        Pattern? best = PickChild(built, parent.Family, waveIndex, origin, endUtc, endConfirmed, bars, style);
         return best is null ? null : HeldCount.TreeFrom(best);
     }
 
@@ -241,27 +242,39 @@ public static class HeldCountUpdater
         HeldPivot origin,
         DateTime endUtc,
         bool endConfirmed,
-        IReadOnlyList<Bar> bars) =>
+        IReadOnlyList<Bar> bars,
+        DiagonalStyle style) =>
         built
             .Where(pattern => pattern.Origin.TimeUtc.ToUniversalTime() == origin.TimeUtc.ToUniversalTime())
             .Where(pattern => pattern.End.TimeUtc.ToUniversalTime() == endUtc || !endConfirmed && pattern.End.TimeUtc.ToUniversalTime() <= endUtc)
-            .Where(pattern => FitsSlot(parent, waveIndex, pattern))
+            .Where(pattern => FitsSlot(parent, waveIndex, pattern, style))
             .Where(pattern => Passes(pattern.Family, pattern.Direction, pattern.Pivots.Select(pivot => new HeldPivot(pivot.TimeUtc, pivot.Kind, pivot.Price)).ToArray(), bars, out _))
             .OrderByDescending(pattern => pattern.End.TimeUtc.ToUniversalTime() == endUtc)
             .ThenByDescending(PatternRank.RankingScore)
             .ThenBy(pattern => pattern.End.BarIndex)
             .FirstOrDefault();
 
-    private static bool SlotKeeps(PatternFamily parent, int waveIndex, HeldWave child, IReadOnlyList<Bar> bars)
+    private static bool SlotKeeps(PatternFamily parent, int waveIndex, HeldWave child, IReadOnlyList<Bar> bars, DiagonalStyle style)
     {
         if (child.Phase != PatternPhase.Complete)
             return true;
         var hold = new HeldCount(1, "", "", "", child.Family, child.Degree, child.Direction, child.Phase, DateTime.UnixEpoch, child);
         Pattern? restored = HeldPattern.Restore(hold, bars, 0.01, 1);
-        return restored is null || FitsSlot(parent, waveIndex, restored);
+        return restored is null || FitsSlot(parent, waveIndex, restored, style);
     }
 
-    private static bool FitsSlot(PatternFamily parent, int waveIndex, Pattern child)
+    private static DiagonalStyle StyleOf(HeldWave wave, IReadOnlyList<HeldPivot> pivots, IReadOnlyList<Bar> bars)
+    {
+        if (wave.Family is not (PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal) || pivots.Count != 6)
+            return DiagonalStyle.Unassigned;
+
+        Swing[] swings = Map(pivots, bars);
+        if (swings.Length != pivots.Count)
+            return DiagonalStyle.Unassigned;
+        return Diagonal.Classify(wave.Direction, swings)?.Style ?? DiagonalStyle.Unassigned;
+    }
+
+    private static bool FitsSlot(PatternFamily parent, int waveIndex, Pattern child, DiagonalStyle style)
     {
         WaveSlot slot = parent switch
         {
@@ -289,7 +302,7 @@ public static class HeldCountUpdater
             },
         };
         Pattern probe = child.Phase == PatternPhase.Complete ? child : child with { Phase = PatternPhase.Complete };
-        return Structure.Allows(parent, slot, probe);
+        return Structure.Allows(parent, slot, probe, style);
     }
 
     private static bool SameChildren(IReadOnlyList<HeldWave> left, IReadOnlyList<HeldWave> right)
