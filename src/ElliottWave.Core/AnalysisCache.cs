@@ -12,6 +12,8 @@ public sealed class AnalysisCache
     private readonly HashSet<DateTime> developing = [];
     private readonly List<Swing> confirmed = [];
     private HeldCount? storedHold;
+    private string chartSymbol = "";
+    private string chartPeriod = "";
 
     public int AnalyzeCalls { get; private set; }
 
@@ -114,6 +116,8 @@ public sealed class AnalysisCache
         ArgumentNullException.ThrowIfNull(bars);
         ArgumentNullException.ThrowIfNull(request);
 
+        chartSymbol = symbol;
+        chartPeriod = period;
         AnalysisRun run = ElliottWaveAnalyzer.Run(bars, request);
         AnalyzeCalls++;
         Dirty = false;
@@ -156,8 +160,10 @@ public sealed class AnalysisCache
 
     private void ApplyHold()
     {
-        if (storedHold is null)
+        if (storedHold is null || !SameChart(storedHold))
         {
+            if (storedHold is not null && !SameChart(storedHold))
+                storedHold = null;
             if (Counts.Held is not null)
                 Counts = Counts with { Held = null, HeldPattern = null };
             return;
@@ -167,9 +173,12 @@ public sealed class AnalysisCache
         storedHold = updated;
         Pattern? restored = HeldPattern.Restore(updated, Bars, LastTick, LastAtr);
         Counts = Counts with { Held = updated, HeldPattern = restored };
-        if (restored is not null)
-            DrawnInvalidation = restored.InvalidationPrice;
+        DrawnInvalidation = restored is null ? double.NaN : restored.InvalidationPrice;
     }
+
+    private bool SameChart(HeldCount held) =>
+        (held.Symbol.Length == 0 || chartSymbol.Length == 0 || string.Equals(held.Symbol, chartSymbol, StringComparison.Ordinal))
+        && (held.Period.Length == 0 || chartPeriod.Length == 0 || string.Equals(held.Period, chartPeriod, StringComparison.Ordinal));
 
     private AlertFlag? Raise(string eventType, string symbol, string period, string id, string message)
     {

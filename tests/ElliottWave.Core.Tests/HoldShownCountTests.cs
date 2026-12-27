@@ -104,6 +104,14 @@ public class HoldShownCountTests
         Assert.Equal(PatternFamily.DoubleZigzag, cache.Counts.Primary!.Family);
         Assert.Equal(2, cache.Counts.Primary.Origin.BarIndex);
         Assert.Equal(7, cache.Counts.Primary.End.BarIndex);
+        Assert.Same(cache.Counts.HeldPattern, cache.Counts.Shown("Alternate"));
+        Assert.Equal("Held", HoldLabel.Name(cache.Counts));
+        ChartScene scene = cache.Scene("Alternate", SceneOptions.LabelsOnly);
+        Assert.Contains(scene.Lines, line => line.Kind == StrokeKind.Impulse && line.Bar1 == 2 && line.Bar2 == 3);
+        Assert.DoesNotContain(scene.Lines, line => line.Kind == StrokeKind.Impulse && line.Bar1 == 2 && line.Bar2 == 7);
+        IReadOnlyList<string> sentences = CountNarrative.Sentences(cache.Counts, CountSlot.Alternate);
+        Assert.StartsWith("Held.", sentences[0], StringComparison.Ordinal);
+        Assert.Contains("impulse", sentences[0], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -159,6 +167,20 @@ public class HoldShownCountTests
         Assert.Equal("Held", HoldLabel.Name(restored.Counts));
         Assert.Equal(PatternFamily.Impulse, restored.Counts.Primary!.Family);
         Assert.Equal(2, restored.Counts.Primary.Origin.BarIndex);
+
+        restored.OnBarClose(Points(HeldImpulse), Depth1(), "TEST", "1m");
+        Assert.NotNull(restored.Counts.HeldPattern);
+        Assert.Equal(PatternFamily.Impulse, restored.Counts.HeldPattern.Family);
+        Assert.Equal(2, restored.Counts.HeldPattern.Origin.BarIndex);
+        Assert.Equal(parsed.Tree.Pivots.Select(pivot => pivot.TimeUtc), restored.Counts.Held!.Tree.Pivots.Select(pivot => pivot.TimeUtc));
+        Assert.Equal(PatternFamily.DoubleZigzag, restored.Counts.Primary!.Family);
+        Assert.Equal(7, restored.Counts.Primary.End.BarIndex);
+
+        var otherChart = new AnalysisCache();
+        otherChart.LoadHoldText(text);
+        otherChart.OnBarClose(bars, Depth1(), "OTHER", "1m");
+        Assert.Null(otherChart.Counts.Held);
+        Assert.Equal("Proposal", HoldLabel.Name(otherChart.Counts));
 
         string before = AnalysisSignature.Build(3, 0.05, 400, 5, Degree.Minute, 1, ChartPreset.Intraday, WindowMode.LastNBars, "09:30", "16:00", "America/New_York", 0.01, 6);
         string withHold = AnalysisSignature.Build(3, 0.05, 400, 5, Degree.Minute, 1, ChartPreset.Intraday, WindowMode.LastNBars, "09:30", "16:00", "America/New_York", 0.01, 6, holdId: parsed.Id, holdRevision: 1);
