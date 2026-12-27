@@ -58,7 +58,7 @@ public sealed class AnalysisCache
 
     public IReadOnlyList<Scenario> Scenarios => scenarios;
 
-    public IReadOnlyList<ChangeEvent> Events => changeLog;
+    public IReadOnlyList<ChangeEvent> Events => changeLog.ToArray();
 
     public string ChangeLogText => ChangeLog.Format(changeLog);
 

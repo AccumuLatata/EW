@@ -38,12 +38,12 @@ public static class SharedCounts
             if (slots.TryGetValue(key, out SharedCount? existing))
             {
                 selection = existing.Selection;
-                if (ReferenceEquals(existing.Counts, counts) && existing.Slot == slot && existing.LastAtr == lastAtr && existing.PriceFormat == priceFormat && existing.LastPrice == lastPrice && existing.LatticeId == latticeId && existing.FrameNotice == frameNotice && ReferenceEquals(existing.ChangeLog, changeLog))
+                if (ReferenceEquals(existing.Counts, counts) && existing.Slot == slot && existing.LastAtr == lastAtr && existing.PriceFormat == priceFormat && existing.LastPrice == lastPrice && existing.LatticeId == latticeId && existing.FrameNotice == frameNotice && SameLog(existing.ChangeLog, changeLog))
                     return;
                 version = existing.Version + 1;
             }
 
-            slots[key] = new SharedCount(symbol, period, counts, slot, selection, version, lastAtr, priceFormat, lastPrice, latticeId, frameNotice, changeLog);
+            slots[key] = new SharedCount(symbol, period, counts, slot, selection, version, lastAtr, priceFormat, lastPrice, latticeId, frameNotice, changeLog?.ToArray());
             latestKey = key;
         }
     }
@@ -165,6 +165,21 @@ public static class SharedCounts
 
             return chosen;
         }
+    }
+
+    private static bool SameLog(IReadOnlyList<ChangeEvent>? left, IReadOnlyList<ChangeEvent>? right)
+    {
+        if (ReferenceEquals(left, right))
+            return true;
+        if (left is null || right is null || left.Count != right.Count)
+            return false;
+        for (int i = 0; i < left.Count; i++)
+        {
+            if (left[i] != right[i])
+                return false;
+        }
+
+        return true;
     }
 
     public static void Clear()
