@@ -52,16 +52,37 @@ public class HoldFrameTests
             "Minor",
             held.Tree.Pivots);
         Assert.Null(HigherFrame.Notice(held, bars, "5m", covering));
-        var laterEnd = held with
+        DateTime mappedEnd = bars[4].TimeUtc;
+        var higherBar = new HeldFrame(
+            "higher",
+            "TEST",
+            "5m",
+            TimeSpan.FromMinutes(5),
+            3,
+            bars[^1].TimeUtc,
+            "Minor",
+            [
+                new HeldPivot(bars[0].TimeUtc, SwingKind.Low, bars[0].Low),
+                new HeldPivot(bars[1].TimeUtc, SwingKind.High, bars[1].High),
+                new HeldPivot(mappedEnd, SwingKind.Low, bars[4].Low),
+            ],
+            [bars[0].TimeUtc.AddMinutes(5), bars[1].TimeUtc.AddMinutes(5), bars[4].TimeUtc.AddMinutes(5)]);
+        var afterMappedEnd = held with
         {
             Tree = held.Tree with
             {
-                Pivots = [.. held.Tree.Pivots.Take(held.Tree.Pivots.Count - 1), openEnd with { TimeUtc = openEnd.TimeUtc.AddSeconds(30) }],
+                Pivots =
+                [
+                    held.Tree.Pivots[0] with { TimeUtc = bars[1].TimeUtc },
+                    held.Tree.Pivots[^2] with { TimeUtc = bars[2].TimeUtc },
+                    held.Tree.Pivots[^1] with { TimeUtc = bars[6].TimeUtc },
+                ],
             },
         };
-        var higherBar = covering with { PeriodDuration = TimeSpan.FromMinutes(5), Pivots = [held.Tree.Pivots[0], held.Tree.Pivots[^2], openEnd] };
-        string? stillInside = HigherFrame.Notice(laterEnd, bars, "5m", higherBar);
-        Assert.True(stillInside is null || !stillInside.Contains(HigherFrame.Outside, StringComparison.Ordinal));
+        Assert.Equal(HigherFrame.Outside, HigherFrame.Notice(afterMappedEnd, bars, "5m", higherBar));
+        Bar[] lateHistory = bars.Where(bar => bar.TimeUtc >= bars[6].TimeUtc).ToArray();
+        Assert.Equal(HigherFrame.Outside, HigherFrame.Notice(afterMappedEnd, lateHistory, "5m", higherBar));
+        Assert.Equal(held.Id, cache.Counts.Held.Id);
     }
 
     [Fact]

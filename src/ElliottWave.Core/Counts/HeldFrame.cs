@@ -35,7 +35,7 @@ public static class HigherFrame
         var lines = new List<string>();
         if (!DegreeIsHigher(frame.Degree, lower.Degree))
             lines.Add(DegreeNotHigher);
-        if (TryInside(lower, lowerBars, frame, out bool inside) && !inside)
+        if (lowerBars.Count > 0 && (!TryInside(lower, lowerBars, frame, out bool inside) || !inside))
             lines.Add(Outside);
         return lines.Count == 0 ? null : string.Join("\n", lines);
     }
@@ -141,14 +141,14 @@ public static class HigherFrame
         int open = frame.Pivots.Count - 2;
         HeldPivot lowerOpenStart = lower.Tree.Pivots[^2];
         HeldPivot lowerOpenEnd = lower.Tree.Pivots[^1];
-        DateTime openEndBound = SpanEnd(frame, frame.Pivots.Count - 1);
-        if (lowerOpenEnd.TimeUtc >= openEndBound || lowerOpenStart.TimeUtc < frame.Pivots[open].TimeUtc)
+        DateTime frameEnd = SpanEnd(frame, frame.Pivots.Count - 1);
+        if (lower.Tree.Pivots[0].TimeUtc >= frameEnd || lowerOpenEnd.TimeUtc >= frameEnd || lowerOpenStart.TimeUtc < frame.Pivots[open].TimeUtc)
             return true;
         if (!TryMap(frame, open, lowerBars, out DateTime mappedOpenStart))
             return false;
-        if (!TryMap(frame, frame.Pivots.Count - 1, lowerBars, out _))
+        if (!TryMap(frame, frame.Pivots.Count - 1, lowerBars, out DateTime mappedOpenEnd))
             return false;
-        inside = lowerOpenStart.TimeUtc >= mappedOpenStart && lowerOpenEnd.TimeUtc < openEndBound;
+        inside = lowerOpenStart.TimeUtc >= mappedOpenStart && lowerOpenEnd.TimeUtc <= mappedOpenEnd;
         return true;
     }
 
