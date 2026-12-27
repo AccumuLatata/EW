@@ -627,7 +627,31 @@ public static class HeldCountUpdater
             return false;
         }
 
+        if (family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree)
+        {
+            int expected = family is PatternFamily.TripleZigzag or PatternFamily.TripleThree ? 12 : 8;
+            if (swings.Length == expected && !CombinationHolds(family, direction, swings, bars))
+            {
+                failed = family.ToString();
+                return false;
+            }
+        }
+
         return true;
+    }
+
+    private static bool CombinationHolds(PatternFamily family, WaveDirection direction, Swing[] swings, IReadOnlyList<Bar> bars)
+    {
+        int step = Math.Max(1, swings.Length);
+        List<Pattern> found = CorrectiveScanner.Find(bars, swings, step);
+        if (family is PatternFamily.DoubleThree or PatternFamily.TripleThree)
+            found.AddRange(TriangleScanner.Find(swings, step, found));
+        return found.Any(pattern =>
+            pattern.Family == family
+            && pattern.Direction == direction
+            && pattern.Origin.TimeUtc.ToUniversalTime() == swings[0].TimeUtc.ToUniversalTime()
+            && pattern.End.TimeUtc.ToUniversalTime() == swings[^1].TimeUtc.ToUniversalTime()
+            && pattern.Pivots.Count == swings.Length);
     }
 
     private static bool ImpulseHolds(WaveDirection direction, IReadOnlyList<Swing> pivots, IReadOnlyList<Bar> bars, out string failed)

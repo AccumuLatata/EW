@@ -244,6 +244,38 @@ public class HoldOpenWaveTests
     }
 
     [Fact]
+    public void Combination_child_that_fails_a_hard_rule_is_not_kept()
+    {
+        double[] prices = [.. NestedImpulse.Take(16), 250, 275, 255, 270];
+        Bar[] bars = Points(prices);
+        var request = Depth3();
+        Pattern combo = ElliottWaveAnalyzer.Analyze(Points(NestedImpulse.Take(17).ToArray()), request).Members
+            .Select(member => member.Count)
+            .First(count => count.Family == PatternFamily.DoubleZigzag && count.Origin.BarIndex == 0 && count.End.BarIndex == 15 && count.Children.Count == 2);
+        Swing[] six =
+        [
+            new(0, 0, bars[0].TimeUtc, bars[0].Close, SwingKind.Low, false),
+            new(15, 15, bars[15].TimeUtc, bars[15].Close, SwingKind.High, false),
+            new(16, 16, bars[16].TimeUtc, bars[16].Close, SwingKind.Low, false),
+            new(17, 17, bars[17].TimeUtc, bars[17].Close, SwingKind.High, false),
+            new(18, 18, bars[18].TimeUtc, bars[18].Close, SwingKind.Low, false),
+            new(19, 19, bars[19].TimeUtc, bars[19].Close, SwingKind.High, false),
+        ];
+        Pattern triangle = Triangle.Classify(WaveDirection.Bullish, six)!;
+        HeldCount stored = HeldCount.FromPattern(triangle, "TEST", "1m", bars[^1].TimeUtc);
+        HeldWave child = HeldCount.TreeFrom(combo);
+        HeldPivot broken = child.Pivots[^1] with { Price = 240 };
+        HeldWave illegal = child with { Pivots = [.. child.Pivots.Take(child.Pivots.Count - 1), broken] };
+        HeldWave tree = stored.Tree with { Children = [illegal] };
+
+        HeldUpdate update = HeldCountUpdater.Update(stored with { Tree = tree, Id = HeldCount.Identity(stored.Family, tree) }, bars, request);
+
+        Assert.False(update.NeedsReview);
+        Assert.Equal(PatternFamily.BarrierTriangle, update.Count.Family);
+        Assert.DoesNotContain(update.Count.Tree.Children, wave => wave.Family == PatternFamily.DoubleZigzag && wave.Pivots[^1].Price == 240);
+    }
+
+    [Fact]
     public void Held_update_plus_proposal_search_stays_inside_the_budget()
     {
         var bars = new Bar[2000];
