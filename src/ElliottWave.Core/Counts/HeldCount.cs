@@ -109,6 +109,8 @@ public sealed record HeldCount(
         return text.ToString();
     }
 
+    public static HeldWave TreeFrom(Pattern pattern) => WaveFrom(pattern);
+
     private static HeldWave WaveFrom(Pattern pattern) =>
         new(
             pattern.Family,

@@ -231,6 +231,20 @@ public sealed class AnalysisCache
         Pattern? restored = HeldPattern.Restore(updated, Bars, LastTick, LastAtr);
         if (restored is not null)
             restored = ApplyHeldLevel(restored);
+        if (restored is not null && lastRequest.DeepenOriginUtc is not null && lastRequest.DeepenEndUtc is not null)
+        {
+            IReadOnlyList<Swing> swings = ZigZag.Detect(Bars, Atr.Reversal(Bars, lastRequest.AtrLength, lastRequest.AtrMultiple));
+            Pattern deepened = ElliottWaveAnalyzer.DeepenHeld(restored, Bars, swings, lastRequest, LastAtr);
+            if (Deepened(restored, deepened))
+            {
+                HeldWave tree = HeldCount.TreeFrom(deepened) with { Degree = updated.Degree, Family = updated.Family };
+                updated = updated with { Tree = tree, Id = HeldCount.Identity(updated.Family, tree) };
+                storedHold = updated;
+                restored = deepened with { Degree = updated.Degree };
+                restored = ApplyHeldLevel(restored);
+            }
+        }
+
         if (restored?.LimitPrice is double limit && LimitTouched(restored, limit))
         {
             storedHold = previous;
@@ -251,6 +265,21 @@ public sealed class AnalysisCache
 
         Counts = Counts with { Held = updated, HeldPattern = restored, HoldNeedsReview = false, HoldReviewRule = null };
         DrawnInvalidation = restored is null ? double.NaN : restored.InvalidationPrice;
+    }
+
+    private static bool Deepened(Pattern before, Pattern after)
+    {
+        if (before.Family != after.Family
+            || before.Children.Count != after.Children.Count
+            || !before.Pivots.Select(pivot => pivot.TimeUtc).SequenceEqual(after.Pivots.Select(pivot => pivot.TimeUtc)))
+            return before.Children.Count > 0 || after.Children.Count > 0 || before.Family != after.Family;
+        for (int i = 0; i < before.Children.Count; i++)
+        {
+            if (Deepened(before.Children[i], after.Children[i]))
+                return true;
+        }
+
+        return false;
     }
 
     private bool LimitTouched(Pattern pattern, double limit)

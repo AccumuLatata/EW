@@ -66,7 +66,7 @@ Existing fixtures stay. H-01 records the readings below. A later pull request ch
 
 **CapDrop** is built in the test: a 64-bar prefix whose scale-0 swing count is 64 and whose proposal origin is bar 36, then later bars through bar 109 so scale 0 exceeds 64 swings and that origin is older than the last 64. H-01 records the proposal notice. The 64-bar proposal primary is a DoubleZigzag with no finite invalidation, so HOLD-2 refuses that count. H-08 holds the lattice zigzag whose origin is bar 36 on the 48-bar prefix, then appends the later bars through bar 109.
 
-**OpenChild** is NestedImpulse from `docs/elwave-plan.md`, cut to the first 20 bars, then the remaining NestedImpulse bars. The 20-bar proposal primary is a DoubleZigzag from bar 0 to bar 19. Its phase is Complete and its status is Developing: the first child is confirmed, and the last child is still developing. Shorter NestedImpulse prefixes can still be open impulses with no children. H-01 records the 20-bar proposal and the full-series proposal. H-09 holds the nested count from the cut series.
+**OpenChild** is NestedImpulse from `docs/elwave-plan.md`, cut to the first 20 bars, then the remaining NestedImpulse bars. The 20-bar proposal primary is a DoubleZigzag from bar 0 to bar 19. Its phase is Complete and its status is Developing: the first child is confirmed, and the last child is still developing. Shorter NestedImpulse prefixes can still be open impulses with no children. H-01 records the 20-bar proposal and the full-series proposal. The 20-bar lattice has no count with a finite invalidation, so HOLD-2 refuses every count on that cut. H-09 holds the NestedImpulse zigzag on the 16-bar prefix, whose first children are confirmed and whose last child is developing, and it holds the 14-bar lattice zigzag when the open wave must gain a confirmed child.
 
 ## Order
 
@@ -280,7 +280,7 @@ In scope:
 
 Out of scope: a new origin, higher frame, manual pivot edits.
 
-Done when a completed child keeps its pivots after later bars, and the open wave may add a child.
+Done when a completed child keeps its pivots after later bars, and the open wave may add a child. The 20-bar cut is not the held count, because none of its lattice members has a finite invalidation.
 
 Drift lock: do not resubdivide a completed wave because a different child family scores higher.
 
