@@ -60,8 +60,10 @@ public class HeldCountRecordTests
 
         HeldCount later = HeldCountUpdater.Update(parsed, Points(HeldImpulse));
         Assert.Equal(stored.Degree, later.Degree);
-        Assert.Equal(stored.Id, later.Id);
-        Assert.Equal(stored.Tree.Pivots, later.Tree.Pivots);
+        Assert.Equal(stored.Family, later.Family);
+        Assert.Equal(stored.Tree.Pivots[0], later.Tree.Pivots[0]);
+        for (int i = 0; i < stored.Tree.Pivots.Count - 1; i++)
+            Assert.Equal(stored.Tree.Pivots[i], later.Tree.Pivots[i]);
         Assert.False(HeldCount.TryParse("held 1", out _));
     }
 

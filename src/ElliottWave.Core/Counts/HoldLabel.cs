@@ -7,9 +7,13 @@ public static class HoldLabel
 
     public const string Held = "Held";
 
+    public const string NeedsReview = "Held, needs review";
+
     public static string? Name(CountSet counts)
     {
         ArgumentNullException.ThrowIfNull(counts);
-        return counts.Held is null ? Proposal : Held;
+        if (counts.Held is null)
+            return Proposal;
+        return counts.HoldNeedsReview ? NeedsReview : Held;
     }
 }

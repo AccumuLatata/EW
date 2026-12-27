@@ -1018,6 +1018,10 @@ public sealed class ElliottWaveIndicator : Indicator
             HoldText = "";
             holdRevision = cache.HoldRevision;
         }
+        else if (cache.Counts.Held is not null)
+        {
+            HoldText = cache.HoldText;
+        }
 
         if (AlertOnWaveComplete)
             Publish(cache.Pending);
@@ -1349,7 +1353,7 @@ public sealed class ElliottWaveIndicator : Indicator
         {
             if (line.Kind == StrokeKind.Target)
             {
-                if (ShowTargets is TargetMode.Off or TargetMode.Clusters)
+                if (!cache.Counts.HoldNeedsReview && ShowTargets is TargetMode.Off or TargetMode.Clusters)
                     DrawTarget(graphics, window, line);
                 continue;
             }

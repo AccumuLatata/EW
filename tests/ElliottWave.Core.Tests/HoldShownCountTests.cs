@@ -100,7 +100,7 @@ public class HoldShownCountTests
         Assert.Equal(degree, cache.Counts.HeldPattern.Degree);
         Assert.Equal(2, cache.Counts.HeldPattern.Origin.BarIndex);
         Assert.Equal(origin, cache.Counts.HeldPattern.Origin.TimeUtc);
-        Assert.Equal(times, cache.Counts.Held!.Tree.Pivots.Select(pivot => pivot.TimeUtc).ToArray());
+        Assert.Equal(times, cache.Counts.Held!.Tree.Pivots.Take(times.Length).Select(pivot => pivot.TimeUtc).ToArray());
         Assert.Equal(PatternFamily.DoubleZigzag, cache.Counts.Primary!.Family);
         Assert.Equal(2, cache.Counts.Primary.Origin.BarIndex);
         Assert.Equal(7, cache.Counts.Primary.End.BarIndex);
@@ -172,7 +172,7 @@ public class HoldShownCountTests
         Assert.NotNull(restored.Counts.HeldPattern);
         Assert.Equal(PatternFamily.Impulse, restored.Counts.HeldPattern.Family);
         Assert.Equal(2, restored.Counts.HeldPattern.Origin.BarIndex);
-        Assert.Equal(parsed.Tree.Pivots.Select(pivot => pivot.TimeUtc), restored.Counts.Held!.Tree.Pivots.Select(pivot => pivot.TimeUtc));
+        Assert.Equal(parsed.Tree.Pivots.Select(pivot => pivot.TimeUtc), restored.Counts.Held!.Tree.Pivots.Take(parsed.Tree.Pivots.Count).Select(pivot => pivot.TimeUtc));
         Assert.Equal(PatternFamily.DoubleZigzag, restored.Counts.Primary!.Family);
         Assert.Equal(7, restored.Counts.Primary.End.BarIndex);
 

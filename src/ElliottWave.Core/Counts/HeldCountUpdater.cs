@@ -1,14 +1,310 @@
 namespace ElliottWave;
 
+public sealed record HeldUpdate(HeldCount Count, bool NeedsReview, string FailedRule);
+
 /// <summary>
-/// Applies later bars to a stored hold. H-02 returns the stored record unchanged.
+/// Applies later bars to a stored hold. Confirmed pivots stay. The open end may move or extend.
 /// </summary>
 public static class HeldCountUpdater
 {
-    public static HeldCount Update(HeldCount stored, IReadOnlyList<Bar> bars)
+    public static HeldCount Update(HeldCount stored, IReadOnlyList<Bar> bars) =>
+        Update(stored, bars, new AnalysisRequest(3, 0.05, 400, 5, 1, Degree.Minute)).Count;
+
+    public static HeldUpdate Update(HeldCount stored, IReadOnlyList<Bar> bars, AnalysisRequest request)
     {
         ArgumentNullException.ThrowIfNull(stored);
         ArgumentNullException.ThrowIfNull(bars);
-        return stored;
+        ArgumentNullException.ThrowIfNull(request);
+        if (bars.Count == 0 || stored.Tree.Pivots.Count == 0)
+            return new HeldUpdate(stored, false, "");
+
+        IReadOnlyList<Swing> swings = ZigZag.Detect(bars, Atr.Reversal(bars, request.AtrLength, request.AtrMultiple));
+        if (swings.Count == 0)
+            return new HeldUpdate(stored, false, "");
+
+        List<HeldPivot> pivots = [.. stored.Tree.Pivots];
+        HeldPivot last = pivots[^1];
+        int lastSwing = IndexOf(swings, last.TimeUtc);
+
+        if (lastSwing < 0)
+        {
+            Swing? moved = MovedEnd(swings, pivots);
+            if (moved is null)
+                return new HeldUpdate(stored, false, "");
+            pivots[^1] = new HeldPivot(moved.Value.TimeUtc.ToUniversalTime(), moved.Value.Kind, moved.Value.Price);
+            return Finish(stored, pivots, bars, request);
+        }
+
+        if (swings[lastSwing].IsDeveloping)
+        {
+            Swing open = swings[lastSwing];
+            if (open.Price != last.Price || open.Kind != last.Kind)
+                pivots[^1] = new HeldPivot(open.TimeUtc.ToUniversalTime(), open.Kind, open.Price);
+            return Finish(stored, pivots, bars, request);
+        }
+
+        for (int i = lastSwing + 1; i < swings.Count; i++)
+        {
+            Swing next = swings[i];
+            if (next.Kind == pivots[^1].Kind)
+                continue;
+            if (!CanExtend(stored.Family, pivots.Count))
+                break;
+
+            var candidate = new List<HeldPivot>(pivots)
+            {
+                new(next.TimeUtc.ToUniversalTime(), next.Kind, next.Price),
+            };
+            if (!Passes(stored.Family, stored.Direction, candidate, bars, out string failed))
+                return new HeldUpdate(stored, true, failed);
+            pivots = candidate;
+            if (next.IsDeveloping)
+                break;
+        }
+
+        return Finish(stored, pivots, bars, request);
+    }
+
+    private static HeldUpdate Finish(HeldCount stored, List<HeldPivot> pivots, IReadOnlyList<Bar> bars, AnalysisRequest request)
+    {
+        if (!Passes(stored.Family, stored.Direction, pivots, bars, out string failed))
+            return new HeldUpdate(stored, true, failed);
+
+        if (Same(stored.Tree.Pivots, pivots))
+            return new HeldUpdate(stored, false, "");
+
+        PatternPhase phase = PhaseOf(stored.Family, pivots.Count, bars, pivots[^1].TimeUtc);
+        HeldWave tree = stored.Tree with
+        {
+            Pivots = pivots,
+            Phase = phase,
+            Children = [],
+        };
+        HeldCount updated = stored with
+        {
+            Phase = phase,
+            Tree = tree,
+            Id = HeldCount.Identity(stored.Family, tree),
+        };
+        _ = request;
+        return new HeldUpdate(updated, false, "");
+    }
+
+    private static bool Passes(PatternFamily family, WaveDirection direction, IReadOnlyList<HeldPivot> pivots, IReadOnlyList<Bar> bars, out string failed)
+    {
+        failed = "";
+        Swing[] swings = Map(pivots, bars);
+        if (swings.Length != pivots.Count)
+        {
+            failed = "Held pivot is missing from the current bars.";
+            return false;
+        }
+
+        if (family == PatternFamily.Impulse)
+            return ImpulseHolds(direction, swings, bars, out failed);
+
+        if (family == PatternFamily.Zigzag && swings.Length >= 3)
+        {
+            int sign = PriceMath.Sign(direction);
+            bool beyond = sign > 0
+                ? PriceMath.Less(swings[2].Price, swings[0].Price)
+                : PriceMath.Greater(swings[2].Price, swings[0].Price);
+            if (beyond)
+            {
+                failed = "Wave B does not pass the start of wave A.";
+                return false;
+            }
+        }
+
+        if (family is PatternFamily.RegularFlat or PatternFamily.ExpandedFlat or PatternFamily.RunningFlat
+            && swings.Length == 4
+            && Corrective.Monowaves(direction, swings).All(item => item.Family != family))
+        {
+            failed = family.ToString();
+            return false;
+        }
+
+        if (family is PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal
+            && swings.Length == 6
+            && (Diagonal.Classify(direction, swings) is not Pattern diagonal || diagonal.Family != family))
+        {
+            failed = family.ToString();
+            return false;
+        }
+
+        if (family is PatternFamily.ContractingTriangle or PatternFamily.BarrierTriangle or PatternFamily.ExpandingTriangle
+            && swings.Length == 6
+            && (Triangle.Classify(direction, swings) is not Pattern triangle || triangle.Family != family))
+        {
+            failed = family.ToString();
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool ImpulseHolds(WaveDirection direction, IReadOnlyList<Swing> pivots, IReadOnlyList<Bar> bars, out string failed)
+    {
+        failed = "";
+        int sign = PriceMath.Sign(direction);
+        if (pivots.Count >= 3)
+        {
+            bool holds = sign > 0
+                ? PriceMath.Greater(pivots[2].Price, pivots[0].Price)
+                : PriceMath.Less(pivots[2].Price, pivots[0].Price);
+            if (!holds)
+            {
+                failed = "Wave 2 does not retrace 100% or more of wave 1.";
+                return false;
+            }
+        }
+
+        if (pivots.Count >= 4)
+        {
+            bool exceeds = sign > 0
+                ? PriceMath.Greater(pivots[3].Price, pivots[1].Price)
+                : PriceMath.Less(pivots[3].Price, pivots[1].Price);
+            if (!exceeds)
+            {
+                failed = "Wave 3's extreme exceeds wave 1's extreme.";
+                return false;
+            }
+        }
+
+        if (pivots.Count >= 5 && !Wave4Holds(bars, direction, pivots))
+        {
+            failed = "Wave 4 does not enter wave 1 price territory.";
+            return false;
+        }
+
+        if (pivots.Count >= 6)
+        {
+            ImpulseInspection inspection = Impulse.Inspect(direction, pivots.Take(6).ToArray());
+            RuleCheck? rule = inspection.Rules.FirstOrDefault(item => item.Required && !item.Passed);
+            if (rule is not null || !inspection.IsValid)
+            {
+                failed = rule?.Rule ?? "Pivot sequence";
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool Wave4Holds(IReadOnlyList<Bar> bars, WaveDirection direction, IReadOnlyList<Swing> pivots)
+    {
+        Swing wave1 = pivots[1];
+        Swing wave3 = pivots[3];
+        Swing wave4 = pivots[4];
+        double extreme = direction == WaveDirection.Bullish ? double.PositiveInfinity : double.NegativeInfinity;
+        for (int i = 0; i < bars.Count; i++)
+        {
+            if (bars[i].Index <= wave3.BarIndex || bars[i].Index > wave4.BarIndex)
+                continue;
+            extreme = direction == WaveDirection.Bullish ? Math.Min(extreme, bars[i].Low) : Math.Max(extreme, bars[i].High);
+        }
+
+        if (direction == WaveDirection.Bullish)
+            return PriceMath.Greater(wave4.Price, wave1.Price)
+                && (double.IsInfinity(extreme) || extreme > wave1.Price + PriceMath.Epsilon(wave1.Price));
+
+        return PriceMath.Less(wave4.Price, wave1.Price)
+            && (double.IsInfinity(extreme) || extreme < wave1.Price - PriceMath.Epsilon(wave1.Price));
+    }
+
+    private static bool CanExtend(PatternFamily family, int pivotCount) => family switch
+    {
+        PatternFamily.Impulse or PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal => pivotCount < 6,
+        PatternFamily.Zigzag => pivotCount < 4,
+        PatternFamily.RegularFlat or PatternFamily.ExpandedFlat or PatternFamily.RunningFlat => pivotCount < 4,
+        PatternFamily.ContractingTriangle or PatternFamily.BarrierTriangle or PatternFamily.ExpandingTriangle => pivotCount < 6,
+        _ => pivotCount < 12,
+    };
+
+    private static PatternPhase PhaseOf(PatternFamily family, int pivotCount, IReadOnlyList<Bar> bars, DateTime endTime)
+    {
+        bool developing = bars.Count > 0 && bars[^1].TimeUtc.ToUniversalTime() == endTime.ToUniversalTime();
+        if (family == PatternFamily.Impulse)
+        {
+            if (pivotCount >= 6 && !developing)
+                return PatternPhase.Complete;
+            return pivotCount switch
+            {
+                <= 2 => PatternPhase.Wave1,
+                3 => PatternPhase.Wave2,
+                4 => PatternPhase.Wave3,
+                5 => PatternPhase.Wave4,
+                _ => PatternPhase.Wave5,
+            };
+        }
+
+        if (pivotCount >= 4 && !developing && family is PatternFamily.Zigzag or PatternFamily.RegularFlat or PatternFamily.ExpandedFlat or PatternFamily.RunningFlat)
+            return PatternPhase.Complete;
+        return pivotCount <= 2 ? PatternPhase.WaveA : pivotCount == 3 ? PatternPhase.WaveB : PatternPhase.WaveC;
+    }
+
+    private static Swing? MovedEnd(IReadOnlyList<Swing> swings, IReadOnlyList<HeldPivot> pivots)
+    {
+        if (pivots.Count < 2)
+            return null;
+        HeldPivot previous = pivots[^2];
+        HeldPivot last = pivots[^1];
+        for (int i = swings.Count - 1; i >= 0; i--)
+        {
+            if (swings[i].TimeUtc.ToUniversalTime() <= previous.TimeUtc.ToUniversalTime())
+                break;
+            if (swings[i].Kind == last.Kind)
+                return swings[i];
+        }
+
+        return null;
+    }
+
+    private static int IndexOf(IReadOnlyList<Swing> swings, DateTime timeUtc)
+    {
+        DateTime utc = timeUtc.ToUniversalTime();
+        for (int i = 0; i < swings.Count; i++)
+        {
+            if (swings[i].TimeUtc.ToUniversalTime() == utc)
+                return i;
+        }
+
+        return -1;
+    }
+
+    private static Swing[] Map(IReadOnlyList<HeldPivot> pivots, IReadOnlyList<Bar> bars)
+    {
+        var swings = new Swing[pivots.Count];
+        for (int i = 0; i < pivots.Count; i++)
+        {
+            int bar = -1;
+            for (int b = 0; b < bars.Count; b++)
+            {
+                if (bars[b].TimeUtc.ToUniversalTime() == pivots[i].TimeUtc.ToUniversalTime())
+                {
+                    bar = b;
+                    break;
+                }
+            }
+
+            if (bar < 0)
+                return [];
+            swings[i] = new Swing(i, bars[bar].Index, pivots[i].TimeUtc, pivots[i].Price, pivots[i].Kind, false);
+        }
+
+        return swings;
+    }
+
+    private static bool Same(IReadOnlyList<HeldPivot> left, IReadOnlyList<HeldPivot> right)
+    {
+        if (left.Count != right.Count)
+            return false;
+        for (int i = 0; i < left.Count; i++)
+        {
+            if (left[i] != right[i])
+                return false;
+        }
+
+        return true;
     }
 }
