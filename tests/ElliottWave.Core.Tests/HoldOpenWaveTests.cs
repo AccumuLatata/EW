@@ -219,6 +219,31 @@ public class HoldOpenWaveTests
     }
 
     [Fact]
+    public void Open_wave_child_keeps_its_wave_number_when_earlier_waves_have_no_child()
+    {
+        Bar[] bars = Points(NestedImpulse);
+        var cache = new AnalysisCache();
+        cache.OnBarClose(bars, Depth1(), "TEST", "1m");
+        Pattern zigzag = cache.Counts.Members.Select(member => member.Count).First(count =>
+            count.Family == PatternFamily.Zigzag
+            && count.Origin.BarIndex == 8
+            && count.End.BarIndex == 21
+            && count.Children.Count == 0
+            && double.IsFinite(count.InvalidationPrice));
+        Assert.True(cache.TryHoldShown(LatticeMember.StableId(zigzag), "TEST", "1m", bars[^1].TimeUtc));
+
+        cache.OnBarClose(bars, Depth3(), "TEST", "1m");
+
+        Assert.NotNull(cache.Counts.HeldPattern);
+        Pattern child = Assert.Single(cache.Counts.HeldPattern.Children);
+        Assert.Equal(16, child.Origin.BarIndex);
+        Assert.Equal(3, WaveTree.WaveAtBar(cache.Counts.HeldPattern, child.End.BarIndex));
+        Assert.Contains(WaveTree.Rows(cache.Counts.HeldPattern), row => row.Text.StartsWith("Wave 3 ", StringComparison.Ordinal));
+        Assert.DoesNotContain(WaveTree.Rows(cache.Counts.HeldPattern), row => row.Text.StartsWith("Wave 1 ", StringComparison.Ordinal));
+        Assert.Same(child, WaveTree.Child(cache.Counts.HeldPattern, 3));
+    }
+
+    [Fact]
     public void Held_update_plus_proposal_search_stays_inside_the_budget()
     {
         var bars = new Bar[2000];
