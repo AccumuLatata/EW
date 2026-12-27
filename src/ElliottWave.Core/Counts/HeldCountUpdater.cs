@@ -224,6 +224,7 @@ public static class HeldCountUpdater
         return wave.Children.Any(child =>
             child.Pivots.Count > 0
             && !taken.Contains(child)
+            && child.Pivots[0].TimeUtc.ToUniversalTime() != found.Pivots[0].TimeUtc.ToUniversalTime()
             && child.Pivots[0].TimeUtc.ToUniversalTime() < end
             && child.Pivots[^1].TimeUtc.ToUniversalTime() > found.Pivots[0].TimeUtc.ToUniversalTime());
     }
@@ -356,6 +357,21 @@ public static class HeldCountUpdater
         return best is null ? null : HeldCount.TreeFrom(best);
     }
 
+    private static bool CombinationEndFits(
+        PatternFamily parent,
+        int waveIndex,
+        int waves,
+        Pattern pattern,
+        DateTime endUtc,
+        bool endConfirmed)
+    {
+        DateTime end = pattern.End.TimeUtc.ToUniversalTime();
+        bool combination = parent is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree;
+        if (combination && waveIndex < waves - 1)
+            return end < endUtc;
+        return end == endUtc || !endConfirmed && end <= endUtc;
+    }
+
     private static Pattern? PickChild(
         IReadOnlyList<Pattern> built,
         PatternFamily parent,
@@ -370,10 +386,7 @@ public static class HeldCountUpdater
             .Where(pattern => pattern.Origin.TimeUtc.ToUniversalTime() == origin.TimeUtc.ToUniversalTime()
                 || parent is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree
                     && pattern.Origin.TimeUtc.ToUniversalTime() >= origin.TimeUtc.ToUniversalTime())
-            .Where(pattern => pattern.End.TimeUtc.ToUniversalTime() == endUtc || !endConfirmed && pattern.End.TimeUtc.ToUniversalTime() <= endUtc)
-            .Where(pattern => parent is not (PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree)
-                || waveIndex == waves - 1
-                || pattern.End.TimeUtc.ToUniversalTime() != endUtc)
+            .Where(pattern => CombinationEndFits(parent, waveIndex, waves, pattern, endUtc, endConfirmed))
             .Where(pattern => FitsSlot(parent, waveIndex, waves, pattern, style))
             .Where(pattern => Passes(pattern.Family, pattern.Direction, pattern.Pivots.Select(pivot => new HeldPivot(pivot.TimeUtc, pivot.Kind, pivot.Price)).ToArray(), bars, out _))
             .OrderByDescending(pattern => pattern.End.TimeUtc.ToUniversalTime() == endUtc)
@@ -386,6 +399,12 @@ public static class HeldCountUpdater
     {
         if (child.Pivots.Count == 0 || !Passes(child.Family, child.Direction, child.Pivots, bars, out _))
             return false;
+        foreach (HeldWave inner in child.Children)
+        {
+            if (inner.Pivots.Count > 0 && !Passes(inner.Family, inner.Direction, inner.Pivots, bars, out _))
+                return false;
+        }
+
         return SlotKeeps(parent, waveIndex, waves, child, bars, style);
     }
 
