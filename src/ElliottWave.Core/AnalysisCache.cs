@@ -27,6 +27,7 @@ public sealed class AnalysisCache
     private string loggedHoldState = "";
     private bool frameOutsideLogged;
     private string loggedPhaseNotice = "";
+    private DateTime lastBarTimeUtc = DateTime.UnixEpoch;
 
     public int AnalyzeCalls { get; private set; }
 
@@ -190,7 +191,7 @@ public sealed class AnalysisCache
     private void RecordHoldState()
     {
         string state = HoldLabel.Name(Counts with { ScenarioPattern = null, ScenarioHeld = false }) ?? "";
-        DateTime time = Bars.Count == 0 ? DateTime.UtcNow : Bars[^1].TimeUtc;
+        DateTime time = MarketTime();
         if (Counts.Held is not null && state != loggedHoldState)
         {
             if (state == HoldLabel.Complete)
@@ -208,6 +209,8 @@ public sealed class AnalysisCache
             Write(time, ChangeLog.PhaseChanged, HoldNotice);
         }
     }
+
+    private DateTime MarketTime() => Bars.Count == 0 ? lastBarTimeUtc : Bars[^1].TimeUtc;
 
     private string HoldPrice() =>
         Counts.HeldPattern is Pattern held && double.IsFinite(held.InvalidationPrice)
@@ -342,7 +345,7 @@ public sealed class AnalysisCache
         HoldEnded = false;
         HoldRevision++;
         ClearHeldLevel();
-        Write(Bars.Count == 0 ? DateTime.UtcNow : Bars[^1].TimeUtc, ChangeLog.Release, "");
+        Write(MarketTime(), ChangeLog.Release, "");
         ClearScenarioHold();
         Counts = Counts with { Held = null, HeldPattern = null, HoldNeedsReview = false, HoldReviewRule = null };
         loggedHoldState = "";
@@ -379,7 +382,7 @@ public sealed class AnalysisCache
             if (alert is not null)
                 alerts.Add(alert);
             if (Counts.Held is not null)
-                EndHold(price, Bars.Count == 0 ? DateTime.UtcNow : Bars[^1].TimeUtc);
+                EndHold(price, MarketTime());
         }
 
         Pending = alerts;
@@ -401,6 +404,8 @@ public sealed class AnalysisCache
         LastAtr = run.LastAtr;
         LastTick = request.TickSize;
         Bars = bars;
+        if (bars.Count > 0)
+            lastBarTimeUtc = bars[^1].TimeUtc;
         LastPrice = bars.Count == 0 ? LastPrice : bars[^1].Close;
         DrawnInvalidation = run.Counts.Primary is null ? double.NaN : run.Counts.Primary.InvalidationPrice;
         ApplyHold();
