@@ -92,6 +92,29 @@ public class HoldInvalidationTests
         if (cache.Counts.Alternate is Pattern alternate)
             Assert.NotSame(alternate, cache.Counts.Shown("Primary"));
         Assert.Equal("Proposal", HoldLabel.Name(cache.Counts));
+
+        cache.OnBarClose(Points(BrokenWave2), Depth1(), "TEST", "1m");
+        Assert.False(cache.HoldEnded);
+        Assert.Null(cache.Counts.Held);
+    }
+
+    [Fact]
+    public void Later_hold_can_alert_again_at_the_same_price()
+    {
+        Bar[] prefix = Points(CleanImpulse);
+        Bar[] broken = Points(BrokenWave2);
+        var cache = new AnalysisCache();
+        cache.OnBarClose(prefix, Depth1(), "TEST", "1m");
+        Pattern lattice = LatticeImpulse(cache.Counts);
+        Assert.True(cache.TryHoldShown(LatticeMember.StableId(lattice), "TEST", "1m", prefix[^1].TimeUtc));
+        cache.OnBarClose(broken, Depth1(), "TEST", "1m");
+        Assert.Contains(cache.Pending, alert => alert.EventType == "InvalidationTouched");
+
+        cache.OnBarClose(prefix, Depth1(), "TEST", "1m");
+        Assert.True(cache.TryHoldShown(LatticeMember.StableId(LatticeImpulse(cache.Counts)), "TEST", "1m", prefix[^1].TimeUtc.AddMinutes(1)));
+        cache.OnTick(99, "TEST", "1m");
+        Assert.Contains(cache.Pending, alert => alert.EventType == "InvalidationTouched");
+        Assert.Null(cache.Counts.Held);
     }
 
     private static readonly double[] CleanImpulse = [100, 120, 110, 160, 145, 175];

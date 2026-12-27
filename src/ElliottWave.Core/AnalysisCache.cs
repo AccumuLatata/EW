@@ -134,6 +134,7 @@ public sealed class AnalysisCache
 
         chartSymbol = symbol;
         chartPeriod = period;
+        HoldEnded = false;
         AnalysisRun run = ElliottWaveAnalyzer.Run(bars, request);
         AnalyzeCalls++;
         Dirty = false;
@@ -148,7 +149,7 @@ public sealed class AnalysisCache
         EndHoldIfTouched(alerts);
         if (Counts.Held is not null && Counts.HeldPattern is Pattern heldPattern)
             CollectHeldWaveComplete(heldPattern, symbol, period, alerts);
-        else if (Counts.Held is null && !HoldEnded)
+        else if (!HoldEnded)
             CollectProposalWaveComplete(run.Swings, symbol, period, alerts);
 
         Pending = alerts;
@@ -297,7 +298,8 @@ public sealed class AnalysisCache
 
     private AlertFlag? Raise(string eventType, string symbol, string period, string id, string message)
     {
-        string key = $"{symbol}|{period}|{HoldId}|{eventType}|{id}";
+        string episode = storedHold is null ? "" : storedHold.HoldTimeUtc.ToUniversalTime().ToString("o");
+        string key = $"{symbol}|{period}|{HoldId}|{episode}|{eventType}|{id}";
         if (!fired.Add(key))
             return null;
 
