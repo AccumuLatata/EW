@@ -13,7 +13,9 @@ public static class CountNarrative
     public static IReadOnlyList<string> SentencesFor(CountSet counts, CountSlot slot, string? latticeId, string priceFormat = "0.########")
     {
         ArgumentNullException.ThrowIfNull(counts);
-        Pattern? selected = string.IsNullOrWhiteSpace(latticeId) ? counts.Choose(slot) : counts.Choose(latticeId);
+        Pattern? selected = counts.Held is not null
+            ? counts.HeldPattern
+            : string.IsNullOrWhiteSpace(latticeId) ? counts.Choose(slot) : counts.Choose(latticeId);
         if (selected is null)
             return [];
 

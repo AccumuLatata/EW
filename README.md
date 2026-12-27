@@ -62,6 +62,7 @@ dotnet build src\ElliottWave.Quantower.Panel\ElliottWave.Quantower.Panel.csproj 
 | Higher-timeframe multiple | 15 |
 | Bias | Off |
 | Pointer | Off |
+| Hold text | empty |
 | Panel Font size | 12 |
 | Panel Background | (28, 28, 30) |
 | Panel Text | (245, 245, 245) |
@@ -72,11 +73,11 @@ Finished defaults: Show channels On, Channel degree Top, Show wave lines On, Min
 
 These are the reading steps the finished indicator supports. They do not change a setting default except Hover evidence, which defaults to On.
 
-- Leave the Intraday preset. Read the three sentences on the chart: the selected reading, the invalidation, and the next wave. A proposal is a candidate until it is held.
+- Leave the Intraday preset. Read the three sentences on the chart: the selected reading, the invalidation, and the next wave. A proposal is a candidate until it is held. Hold shown count keeps that reading. Release hold returns to the proposal. A count with no invalidation cannot be held.
 - Treat the invalidation price as the end of the idea. When price trades through it, the count is finished.
 - Switch to Alternate only when the primary no longer fits the bars. The alternate sentence stays in the panel, and on the chart when Show reasoning is on.
 - Hover the wave being judged to see its stored ratio. Hover the developing end to see the target zone. The visit zone is a likely price-and-time window. Leave Show fibs and Show targets off until a ratio or a zone needs to stay on the chart after the pointer leaves. Show targets modes are Off, Selected, Clusters, and Both. Selected draws the selected count’s visit zone. Clusters draws quieter consensus bands. Both draws the selected zone and the clusters.
-- Leave Pointer off unless the origin is known. A pin is a chart click, and hover does not pin. A pin still snaps to the nearest swing.
+- Leave Pointer off unless the origin is known. A pin is a chart click, and hover does not pin. A pin still snaps to the nearest swing. Hold shown count and Release hold do not need a chart click.
 - Leave Analyst mode Off unless a marked count needs a catalog check. Mark analyst pivot records a bar high or low. The panel shows pass, fail, stored targets, and invalidation. A failed check stays off the drawn primary, and the notice names the rule.
 - Leave Deepen selected wave Off unless one wave needs one more nested degree. The action searches that wave on the shown count and leaves the other count unchanged.
 - Open the panel for the alternate sentence and the rule checklist. Match the panel symbol and period to the chart, or leave both blank when only one chart is published. The panel lists each wave of the selected count. Click or hover a wave to filter the checklist to that wave and emphasize that leg on the chart.
