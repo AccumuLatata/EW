@@ -83,7 +83,10 @@ public sealed class AnalysisCache
     public bool TryHoldNext(string? choice, string symbol, string period, DateTime holdTimeUtc)
     {
         if (HoldLabel.Name(Counts) != HoldLabel.Complete || Counts.HeldPattern is not Pattern completed)
+        {
+            HoldNotice = "Hold next count is available only from Held, complete.";
             return false;
+        }
 
         Pattern? proposal = Counts.Choose(choice);
         if (proposal is null || proposal.Origin.TimeUtc.ToUniversalTime() < completed.End.TimeUtc.ToUniversalTime())
