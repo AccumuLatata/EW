@@ -88,6 +88,7 @@ public class HoldOpenWaveTests
         restored.OnBarClose(developing, Depth3(), "TEST", "1m");
         Assert.NotNull(restored.Counts.HeldPattern);
         Assert.True(restored.Counts.HeldPattern.Children.Count > stripped.Children.Count);
+        Assert.Equal(PatternFamily.Impulse, restored.Counts.HeldPattern.Children[^1].Family);
         Assert.Equal(stored.Tree.Children[0].Pivots.Select(pivot => pivot.TimeUtc), restored.Counts.Held!.Tree.Children[0].Pivots.Select(pivot => pivot.TimeUtc));
     }
 

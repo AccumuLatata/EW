@@ -156,7 +156,8 @@ public static class HeldCountUpdater
 
             if (existing is not null)
             {
-                if (UpdateOpenChild(stored, existing, bars, request) is HeldWave updatedChild)
+                if (UpdateOpenChild(stored, existing, bars, request) is HeldWave updatedChild
+                    && SlotKeeps(wave.Family, i, updatedChild, bars))
                 {
                     children.Add(updatedChild);
                     continue;
@@ -166,7 +167,7 @@ public static class HeldCountUpdater
             if (request.ClampedDepth <= 1)
                 continue;
 
-            HeldWave? found = SearchChild(wave, pivots[i], pivots[i + 1], bars, request);
+            HeldWave? found = SearchChild(wave, i, pivots[i], pivots[i + 1], bars, request);
             if (found is not null)
                 children.Add(found);
         }
@@ -200,10 +201,12 @@ public static class HeldCountUpdater
             stored.HoldTimeUtc,
             child);
         HeldUpdate update = Update(childHold, bars, request);
-        return update.NeedsReview ? null : update.Count.Tree;
+        if (update.NeedsReview)
+            return null;
+        return update.Count.Tree;
     }
 
-    private static HeldWave? SearchChild(HeldWave parent, HeldPivot origin, HeldPivot waveEnd, IReadOnlyList<Bar> bars, AnalysisRequest request)
+    private static HeldWave? SearchChild(HeldWave parent, int waveIndex, HeldPivot origin, HeldPivot waveEnd, IReadOnlyList<Bar> bars, AnalysisRequest request)
     {
         IReadOnlyList<Swing> swings = ZigZag.Detect(bars, Atr.Reversal(bars, request.AtrLength, request.AtrMultiple));
         Swing[] span = swings
@@ -229,12 +232,53 @@ public static class HeldCountUpdater
         Pattern? best = built
             .Where(pattern => pattern.Origin.TimeUtc.ToUniversalTime() == origin.TimeUtc.ToUniversalTime())
             .Where(pattern => pattern.End.TimeUtc.ToUniversalTime() == endUtc || !endConfirmed && pattern.End.TimeUtc.ToUniversalTime() <= endUtc)
+            .Where(pattern => FitsSlot(parent.Family, waveIndex, pattern))
             .Where(pattern => Passes(pattern.Family, pattern.Direction, pattern.Pivots.Select(pivot => new HeldPivot(pivot.TimeUtc, pivot.Kind, pivot.Price)).ToArray(), bars, out _))
             .OrderByDescending(pattern => pattern.End.TimeUtc.ToUniversalTime() == endUtc)
             .ThenByDescending(PatternRank.RankingScore)
             .ThenBy(pattern => pattern.End.BarIndex)
             .FirstOrDefault();
         return best is null ? null : HeldCount.TreeFrom(best);
+    }
+
+    private static bool SlotKeeps(PatternFamily parent, int waveIndex, HeldWave child, IReadOnlyList<Bar> bars)
+    {
+        if (child.Phase != PatternPhase.Complete)
+            return true;
+        var hold = new HeldCount(1, "", "", "", child.Family, child.Degree, child.Direction, child.Phase, DateTime.UnixEpoch, child);
+        Pattern? restored = HeldPattern.Restore(hold, bars, 0.01, 1);
+        return restored is null || FitsSlot(parent, waveIndex, restored);
+    }
+
+    private static bool FitsSlot(PatternFamily parent, int waveIndex, Pattern child)
+    {
+        WaveSlot slot = parent switch
+        {
+            PatternFamily.Impulse or PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal => waveIndex switch
+            {
+                0 => WaveSlot.Wave1,
+                1 => WaveSlot.Wave2,
+                2 => WaveSlot.Wave3,
+                3 => WaveSlot.Wave4,
+                _ => WaveSlot.Wave5,
+            },
+            PatternFamily.ContractingTriangle or PatternFamily.BarrierTriangle or PatternFamily.ExpandingTriangle => waveIndex switch
+            {
+                0 => WaveSlot.WaveA,
+                1 => WaveSlot.WaveB,
+                2 => WaveSlot.WaveC,
+                3 => WaveSlot.WaveD,
+                _ => WaveSlot.WaveE,
+            },
+            _ => waveIndex switch
+            {
+                0 => WaveSlot.WaveA,
+                1 => WaveSlot.WaveB,
+                _ => WaveSlot.WaveC,
+            },
+        };
+        Pattern probe = child.Phase == PatternPhase.Complete ? child : child with { Phase = PatternPhase.Complete };
+        return Structure.Allows(parent, slot, probe);
     }
 
     private static bool SameChildren(IReadOnlyList<HeldWave> left, IReadOnlyList<HeldWave> right)
