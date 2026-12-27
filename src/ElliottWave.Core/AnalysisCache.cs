@@ -188,6 +188,8 @@ public sealed class AnalysisCache
             return;
         }
 
+        if (HoldNotice.StartsWith("Held, needs review", StringComparison.Ordinal))
+            HoldNotice = "";
         HeldCount previous = storedHold;
         HeldCount updated = update.Count;
         storedHold = updated;
