@@ -1474,6 +1474,8 @@ public sealed class ElliottWaveIndicator : Indicator
         {
             cache.ReleaseHold();
             HoldText = "";
+            ScenarioId = "";
+            cache.SelectScenario("");
             ScenarioText = cache.ScenarioText;
             holdRevision = cache.HoldRevision;
             Pointer = PointerMode.Off;

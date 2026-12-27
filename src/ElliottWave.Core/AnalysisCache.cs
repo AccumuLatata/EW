@@ -98,6 +98,7 @@ public sealed class AnalysisCache
 
         scenarios.Add(new Scenario(id, saved, shown.InvalidationPrice, false, false));
         HoldNotice = "";
+        SyncScenarioHold();
         AttachScenarios();
         return true;
     }
@@ -285,7 +286,7 @@ public sealed class AnalysisCache
         string? empty = choice == "Alternate" && count is null && Counts.Held is null
             ? emptyReason ?? "No diverse alternate in this window."
             : null;
-        bool primary = Counts.Held is null && (choice is "Primary" or "Preferred" || string.IsNullOrWhiteSpace(choice));
+        bool primary = Counts.Held is null && Counts.ScenarioPattern is null && (choice is "Primary" or "Preferred" || string.IsNullOrWhiteSpace(choice));
         Pattern? context = primary ? Counts.Context : null;
         CountSet? sceneCounts = primary ? Counts : Counts with { Context = null, ContextChain = null };
         return SceneBuilder.Build(count, options, empty, Counts.Notice, emphasis, context, LastAtr, sceneCounts, slot, Bars, LastTick, choice);
