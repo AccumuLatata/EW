@@ -95,7 +95,10 @@ public static class HeldCountUpdater
         failed = "";
         Swing[] swings = Map(pivots, bars);
         if (swings.Length != pivots.Count)
-            return true;
+        {
+            failed = "Held pivot is missing from the current bars.";
+            return false;
+        }
 
         if (family == PatternFamily.Impulse)
             return ImpulseHolds(direction, swings, bars, out failed);
@@ -111,6 +114,30 @@ public static class HeldCountUpdater
                 failed = "Wave B does not pass the start of wave A.";
                 return false;
             }
+        }
+
+        if (family is PatternFamily.RegularFlat or PatternFamily.ExpandedFlat or PatternFamily.RunningFlat
+            && swings.Length == 4
+            && Corrective.Monowaves(direction, swings).All(item => item.Family != family))
+        {
+            failed = family.ToString();
+            return false;
+        }
+
+        if (family is PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal
+            && swings.Length == 6
+            && (Diagonal.Classify(direction, swings) is not Pattern diagonal || diagonal.Family != family))
+        {
+            failed = family.ToString();
+            return false;
+        }
+
+        if (family is PatternFamily.ContractingTriangle or PatternFamily.BarrierTriangle or PatternFamily.ExpandingTriangle
+            && swings.Length == 6
+            && (Triangle.Classify(direction, swings) is not Pattern triangle || triangle.Family != family))
+        {
+            failed = family.ToString();
+            return false;
         }
 
         return true;

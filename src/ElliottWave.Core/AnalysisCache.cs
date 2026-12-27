@@ -198,6 +198,8 @@ public sealed class AnalysisCache
         {
             storedHold = previous;
             Pattern? kept = HeldPattern.Restore(previous, Bars, LastTick, LastAtr);
+            if (kept is not null)
+                kept = ApplyHeldLevel(kept);
             Counts = Counts with
             {
                 Held = previous,
