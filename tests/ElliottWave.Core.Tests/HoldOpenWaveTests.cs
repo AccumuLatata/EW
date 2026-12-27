@@ -200,6 +200,25 @@ public class HoldOpenWaveTests
     }
 
     [Fact]
+    public void Hold_keeps_the_shown_phase_while_the_end_is_still_the_latest_bar()
+    {
+        Bar[] bars = Points(CleanImpulse);
+        var cache = new AnalysisCache();
+        cache.OnBarClose(bars, Depth1(), "TEST", "1m");
+        Pattern impulse = cache.Counts.Members.Select(member => member.Count).First(count =>
+            count.Family == PatternFamily.Impulse && count.Origin.BarIndex == 0 && count.End.BarIndex == 5);
+        Assert.Equal(PatternPhase.Complete, impulse.Phase);
+        Assert.True(cache.TryHoldShown(LatticeMember.StableId(impulse), "TEST", "1m", bars[^1].TimeUtc));
+        cache.OnBarClose(bars, Depth1(), "TEST", "1m");
+
+        Assert.NotNull(cache.Counts.HeldPattern);
+        Assert.Equal(PatternPhase.Complete, cache.Counts.Held!.Phase);
+        Assert.Equal(PatternPhase.Complete, cache.Counts.HeldPattern.Phase);
+        Assert.Contains("phase Complete", CountNarrative.Sentences(cache.Counts, CountSlot.Primary)[0], StringComparison.Ordinal);
+        Assert.Contains("the pattern is complete", CountNarrative.NextWaveSentence(cache.Counts.HeldPattern), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Held_update_plus_proposal_search_stays_inside_the_budget()
     {
         var bars = new Bar[2000];
@@ -236,6 +255,8 @@ public class HoldOpenWaveTests
         Assert.True(elapsed < 250, $"held update plus proposal search elapsed {elapsed:0} ms");
     }
 
+    private static readonly double[] CleanImpulse = [100, 120, 110, 160, 145, 175];
+
     private static readonly double[] NestedImpulse =
     [
         100, 130, 110, 170, 140, 190,
@@ -254,6 +275,8 @@ public class HoldOpenWaveTests
     }
 
     private static AnalysisRequest Depth3() => new(3, 0.05, 400, 5, 3, Degree.Minute);
+
+    private static AnalysisRequest Depth1() => new(3, 0.05, 400, 5, 1, Degree.Minute);
 
     private static Bar[] Points(double[] prices)
     {

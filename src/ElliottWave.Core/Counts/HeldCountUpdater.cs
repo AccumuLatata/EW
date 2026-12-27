@@ -106,7 +106,9 @@ public static class HeldCountUpdater
         if (!Passes(stored.Family, stored.Direction, pivots, bars, out string failed))
             return new HeldUpdate(stored, true, failed);
 
-        PatternPhase phase = PhaseOf(stored.Family, pivots.Count, bars, pivots[^1].TimeUtc);
+        PatternPhase phase = Same(stored.Tree.Pivots, pivots)
+            ? stored.Phase
+            : PhaseOf(stored.Family, pivots.Count, bars, pivots[^1].TimeUtc);
         IReadOnlyList<HeldWave> children = UpdateChildren(stored, stored.Tree, pivots, phase, bars, request);
         if (Same(stored.Tree.Pivots, pivots) && SameChildren(stored.Tree.Children, children) && stored.Phase == phase)
             return new HeldUpdate(stored, false, "");
@@ -191,7 +193,7 @@ public static class HeldCountUpdater
                 continue;
             }
 
-            if (request.ClampedDepth <= 1)
+            if (request.ClampedDepth <= 1 || (!open && !childOpen))
             {
                 if (existing is not null && ChildKeeps(wave.Family, i, waves, existing, bars, style))
                 {

@@ -269,13 +269,13 @@ public sealed class AnalysisCache
 
     private static bool Deepened(Pattern before, Pattern after)
     {
-        if (before.Children.Count != after.Children.Count)
-            return after.Children.Count > 0;
+        if (before.Family != after.Family
+            || before.Children.Count != after.Children.Count
+            || !before.Pivots.Select(pivot => pivot.TimeUtc).SequenceEqual(after.Pivots.Select(pivot => pivot.TimeUtc)))
+            return before.Children.Count > 0 || after.Children.Count > 0 || before.Family != after.Family;
         for (int i = 0; i < before.Children.Count; i++)
         {
-            if (before.Children[i].Family != after.Children[i].Family
-                || before.Children[i].Children.Count != after.Children[i].Children.Count
-                || !before.Children[i].Pivots.Select(pivot => pivot.TimeUtc).SequenceEqual(after.Children[i].Pivots.Select(pivot => pivot.TimeUtc)))
+            if (Deepened(before.Children[i], after.Children[i]))
                 return true;
         }
 
