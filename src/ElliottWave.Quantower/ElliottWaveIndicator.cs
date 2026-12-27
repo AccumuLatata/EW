@@ -22,6 +22,7 @@ public sealed class ElliottWaveIndicator : Indicator
     private IReadOnlyList<Bar> drawnBars = [];
     private string analysisSignature = "";
     private bool pendingHold;
+    private bool pendingNext;
     private int holdRevision;
     private string displaySignature = "";
     private ChartPreset appliedPreset = ChartPreset.Intraday;
@@ -185,6 +186,7 @@ public sealed class ElliottWaveIndicator : Indicator
         "Clear analyst pivots", PointerMode.ClearAnalystPivots,
         "Hold shown count", PointerMode.HoldShown,
         "Release hold", PointerMode.ReleaseHold,
+        "Hold next count", PointerMode.HoldNext,
     })]
     public PointerMode Pointer { get; set; } = PointerMode.Off;
 
@@ -489,7 +491,7 @@ public sealed class ElliottWaveIndicator : Indicator
             holdRevision);
         EvidenceSelection? emphasis = SharedCounts.Read(SymbolName(), PeriodName())?.Selection;
         string display = $"{Shown}|{LatticeCount}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowChartReading}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}|{LabelPlate.ToArgb()}|{LabelText.ToArgb()}";
-        bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis) || pendingHold;
+        bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis) || pendingHold || pendingNext;
         if (analyzed)
         {
             Rebuild();
@@ -733,6 +735,8 @@ public sealed class ElliottWaveIndicator : Indicator
         string consensus = CountPicker.ConsensusStatus(cache.Counts, count, cache.LastPrice, cache.LastAtr);
         string hold = HoldLabel.Name(cache.Counts) is string proposal ? proposal + ", " : "";
         string status = $"Elliott Wave: {hold}{count.Degree} {count.Family}, {fibs}, {channels}{targets}{consensus}{scale}";
+        if (hold.StartsWith(HoldLabel.Complete, StringComparison.Ordinal))
+            status += "\n" + CountNarrative.NextWaveSentence(count);
         if (!string.IsNullOrEmpty(cache.Counts.Notice))
             status += "\n" + cache.Counts.Notice;
         return WithHoldNotice(status);
@@ -1013,6 +1017,17 @@ public sealed class ElliottWaveIndicator : Indicator
             }
         }
 
+        if (pendingNext)
+        {
+            pendingNext = false;
+            DateTime holdTime = drawnBars.Count == 0 ? DateTime.UtcNow : drawnBars[^1].TimeUtc;
+            if (cache.TryHoldNext(ShownChoice(), SymbolName(), PeriodName(), holdTime))
+            {
+                HoldText = cache.HoldText;
+                holdRevision = cache.HoldRevision;
+            }
+        }
+
         if (cache.HoldEnded)
         {
             HoldText = "";
@@ -1259,6 +1274,11 @@ public sealed class ElliottWaveIndicator : Indicator
         else if (Pointer == PointerMode.HoldShown)
         {
             pendingHold = true;
+            Pointer = PointerMode.Off;
+        }
+        else if (Pointer == PointerMode.HoldNext)
+        {
+            pendingNext = true;
             Pointer = PointerMode.Off;
         }
         else if (Pointer == PointerMode.ReleaseHold)
@@ -1626,4 +1646,5 @@ public enum PointerMode
     ClearAnalystPivots,
     HoldShown,
     ReleaseHold,
+    HoldNext,
 }

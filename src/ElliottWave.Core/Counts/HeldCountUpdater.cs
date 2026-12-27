@@ -43,6 +43,9 @@ public static class HeldCountUpdater
             return Finish(stored, pivots, bars, request);
         }
 
+        if (!CanExtend(stored.Family, pivots.Count))
+            return MoveCompletedEnd(stored, pivots, swings, lastSwing, bars, request);
+
         for (int i = lastSwing + 1; i < swings.Count; i++)
         {
             Swing next = swings[i];
@@ -62,6 +65,36 @@ public static class HeldCountUpdater
                 break;
         }
 
+        return Finish(stored, pivots, bars, request);
+    }
+
+    private static HeldUpdate MoveCompletedEnd(
+        HeldCount stored,
+        List<HeldPivot> pivots,
+        IReadOnlyList<Swing> swings,
+        int lastSwing,
+        IReadOnlyList<Bar> bars,
+        AnalysisRequest request)
+    {
+        HeldPivot end = pivots[^1];
+        Swing? moved = null;
+        for (int i = lastSwing + 1; i < swings.Count; i++)
+        {
+            if (swings[i].Kind != end.Kind)
+                break;
+            bool farther = end.Kind == SwingKind.High
+                ? swings[i].Price > end.Price
+                : swings[i].Price < end.Price;
+            if (farther)
+                moved = swings[i];
+        }
+
+        if (moved is null)
+            return Finish(stored, pivots, bars, request);
+
+        pivots[^1] = new HeldPivot(moved.Value.TimeUtc.ToUniversalTime(), moved.Value.Kind, moved.Value.Price);
+        if (!Passes(stored.Family, stored.Direction, pivots, bars, out string failed))
+            return new HeldUpdate(stored, true, failed);
         return Finish(stored, pivots, bars, request);
     }
 

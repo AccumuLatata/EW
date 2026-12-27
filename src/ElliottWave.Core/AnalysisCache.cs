@@ -80,6 +80,34 @@ public sealed class AnalysisCache
         return true;
     }
 
+    public bool TryHoldNext(string? choice, string symbol, string period, DateTime holdTimeUtc)
+    {
+        if (HoldLabel.Name(Counts) != HoldLabel.Complete || Counts.HeldPattern is not Pattern completed)
+            return false;
+
+        Pattern? proposal = Counts.Choose(choice);
+        if (proposal is null || proposal.Origin.TimeUtc.ToUniversalTime() < completed.End.TimeUtc.ToUniversalTime())
+        {
+            HoldNotice = "The next count must start at or after the completed count.";
+            return false;
+        }
+
+        HeldCount? held = HoldAction.TryHold(proposal, symbol, period, holdTimeUtc, out string notice);
+        if (held is null)
+        {
+            HoldNotice = notice;
+            return false;
+        }
+
+        storedHold = held;
+        HoldNotice = "";
+        HoldEnded = false;
+        HoldRevision++;
+        ClearHeldLevel();
+        ApplyHold();
+        return true;
+    }
+
     public void ReleaseHold()
     {
         if (storedHold is null && Counts.Held is null)

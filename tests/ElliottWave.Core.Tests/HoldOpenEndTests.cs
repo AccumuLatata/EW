@@ -28,7 +28,7 @@ public class HoldOpenEndTests
         }
 
         Assert.Equal(PatternFamily.DoubleZigzag, cache.Counts.Primary!.Family);
-        Assert.Equal("Held", HoldLabel.Name(cache.Counts));
+        Assert.Equal("Held, complete", HoldLabel.Name(cache.Counts));
     }
 
     [Fact]

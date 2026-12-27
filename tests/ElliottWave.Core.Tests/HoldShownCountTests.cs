@@ -65,16 +65,16 @@ public class HoldShownCountTests
         Assert.Contains(scene.Lines, line => line.Bar1 == 0);
         Assert.DoesNotContain(scene.Lines, line => line.Kind == StrokeKind.Impulse && line.Bar1 == 2 && line.Bar2 == 7);
         IReadOnlyList<string> sentences = CountNarrative.Sentences(cache.Counts, CountSlot.Primary);
-        Assert.StartsWith("Held.", sentences[0], StringComparison.Ordinal);
+        Assert.StartsWith("Held, complete.", sentences[0], StringComparison.Ordinal);
         Assert.Contains("impulse", sentences[0], StringComparison.Ordinal);
-        Assert.Equal("Held", HoldLabel.Name(cache.Counts));
+        Assert.Equal("Held, complete", HoldLabel.Name(cache.Counts));
 
         SharedCounts.Clear();
         SharedCounts.Publish("TEST", "1m", cache.Counts, CountSlot.Primary);
         PanelRow seriesRow = PanelChecklist.Rows(SharedCounts.Read("TEST", "1m")!).Single(row => row.Kind == "Series");
-        Assert.Equal("Held TEST 1m", seriesRow.Text);
+        Assert.Equal("Held, complete TEST 1m", seriesRow.Text);
         PanelRow narrative = PanelChecklist.Rows(SharedCounts.Read("TEST", "1m")!).First(row => row.Kind == "Narrative");
-        Assert.StartsWith("Held.", narrative.Text, StringComparison.Ordinal);
+        Assert.StartsWith("Held, complete.", narrative.Text, StringComparison.Ordinal);
         Assert.Contains("impulse", narrative.Text, StringComparison.Ordinal);
     }
 
@@ -105,7 +105,7 @@ public class HoldShownCountTests
         Assert.Equal(2, cache.Counts.Primary.Origin.BarIndex);
         Assert.Equal(7, cache.Counts.Primary.End.BarIndex);
         Assert.Same(cache.Counts.HeldPattern, cache.Counts.Shown("Alternate"));
-        Assert.Equal("Held", HoldLabel.Name(cache.Counts));
+        Assert.StartsWith("Held", HoldLabel.Name(cache.Counts), StringComparison.Ordinal);
         ChartScene scene = cache.Scene("Alternate", SceneOptions.LabelsOnly);
         Assert.Contains(scene.Lines, line => line.Kind == StrokeKind.Impulse && line.Bar1 == 2 && line.Bar2 == 3);
         Assert.DoesNotContain(scene.Lines, line => line.Kind == StrokeKind.Impulse && line.Bar1 == 2 && line.Bar2 == 7);
