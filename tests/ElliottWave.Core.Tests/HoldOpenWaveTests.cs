@@ -1,0 +1,138 @@
+using System.Diagnostics;
+using Xunit;
+
+namespace ElliottWave.Tests;
+
+public class HoldOpenWaveTests
+{
+    [Fact]
+    public void Held_nested_count_keeps_a_completed_child()
+    {
+        Bar[] prefix = Points(NestedImpulse.Take(16).ToArray());
+        var cache = new AnalysisCache();
+        cache.OnBarClose(prefix, Depth3(), "TEST", "1m");
+
+        Assert.NotNull(cache.Counts.Primary);
+        Assert.Equal(PatternFamily.Zigzag, cache.Counts.Primary.Family);
+        Assert.True(cache.Counts.Primary.Children.Count >= 2);
+        Assert.Equal(PivotStatus.Confirmed, cache.Counts.Primary.Children[0].Status);
+        Assert.True(cache.TryHoldShown("Primary", "TEST", "1m", prefix[^1].TimeUtc));
+        DateTime[] completed = cache.Counts.Held!.Tree.Children[0].Pivots.Select(pivot => pivot.TimeUtc).ToArray();
+        PatternFamily family = cache.Counts.Held.Tree.Children[0].Family;
+
+        cache.OnBarClose(Points(NestedImpulse), Depth3(), "TEST", "1m");
+
+        Assert.NotNull(cache.Counts.Held);
+        Assert.NotNull(cache.Counts.HeldPattern);
+        Assert.Equal(PatternFamily.Zigzag, cache.Counts.HeldPattern.Family);
+        Assert.Equal(0, cache.Counts.HeldPattern.Origin.BarIndex);
+        Assert.Equal(family, cache.Counts.Held.Tree.Children[0].Family);
+        Assert.Equal(completed, cache.Counts.Held.Tree.Children[0].Pivots.Select(pivot => pivot.TimeUtc).ToArray());
+        Assert.Equal(completed, cache.Counts.HeldPattern.Children[0].Pivots.Select(pivot => pivot.TimeUtc).ToArray());
+        Assert.Equal(PivotStatus.Confirmed, cache.Counts.HeldPattern.Children[0].Status);
+        Assert.Equal(PatternFamily.Impulse, cache.Counts.Primary!.Family);
+        Assert.Equal(0, cache.Counts.Primary.Origin.BarIndex);
+        Assert.Equal(21, cache.Counts.Primary.End.BarIndex);
+
+        Pattern held = cache.Counts.HeldPattern;
+        Pattern other = held.Children[1];
+        DateTime[] otherPivots = other.Pivots.Select(pivot => pivot.TimeUtc).ToArray();
+        cache.OnBarClose(
+            Points(NestedImpulse),
+            Depth3() with
+            {
+                DeepenOriginUtc = held.Children[0].Origin.TimeUtc,
+                DeepenEndUtc = held.Children[0].End.TimeUtc,
+                DeepenFamily = held.Children[0].Family,
+            },
+            "TEST",
+            "1m");
+        Assert.NotNull(cache.Counts.HeldPattern);
+        Assert.Equal(0, cache.Counts.HeldPattern.Origin.BarIndex);
+        Assert.Equal(completed, cache.Counts.HeldPattern.Children[0].Pivots.Select(pivot => pivot.TimeUtc).ToArray());
+        Assert.Equal(otherPivots, cache.Counts.HeldPattern.Children[1].Pivots.Select(pivot => pivot.TimeUtc).ToArray());
+    }
+
+    [Fact]
+    public void Open_wave_can_gain_a_confirmed_child()
+    {
+        Bar[] prefix = Points(NestedImpulse.Take(14).ToArray());
+        var cache = new AnalysisCache();
+        cache.OnBarClose(prefix, Depth3(), "TEST", "1m");
+        Pattern zigzag = cache.Counts.Members.Select(member => member.Count).First(count =>
+            count.Family == PatternFamily.Zigzag
+            && count.Origin.BarIndex == 0
+            && count.Children.Count > 0
+            && double.IsFinite(count.InvalidationPrice));
+        Assert.Equal(PivotStatus.Developing, zigzag.Children[^1].Status);
+        int confirmed = zigzag.Children.Count(child => child.Status == PivotStatus.Confirmed);
+        Assert.True(cache.TryHoldShown(LatticeMember.StableId(zigzag), "TEST", "1m", prefix[^1].TimeUtc));
+        DateTime[] completed = cache.Counts.Held!.Tree.Children[0].Pivots.Select(pivot => pivot.TimeUtc).ToArray();
+
+        cache.OnBarClose(Points(NestedImpulse.Take(16).ToArray()), Depth3(), "TEST", "1m");
+
+        Assert.NotNull(cache.Counts.HeldPattern);
+        Assert.Equal(completed, cache.Counts.Held!.Tree.Children[0].Pivots.Select(pivot => pivot.TimeUtc).ToArray());
+        Assert.True(cache.Counts.HeldPattern.Children.Count(child => child.Status == PivotStatus.Confirmed) > confirmed);
+        Assert.Equal(PivotStatus.Confirmed, cache.Counts.HeldPattern.Children[^1].Status);
+        Assert.False(cache.Counts.HoldNeedsReview);
+    }
+
+    [Fact]
+    public void Held_update_plus_proposal_search_stays_inside_the_budget()
+    {
+        var bars = new Bar[2000];
+        for (int i = 0; i < bars.Length; i++)
+        {
+            double price = 100 + Math.Sin(i / 3.0) * 8 + (i % 17) * 0.15;
+            bars[i] = Bar.Point(i, price);
+        }
+
+        var session = new AnalysisRequest(14, 1.5, 2000, 5, 3, Degree.Minute);
+        var cache = new AnalysisCache();
+        cache.OnBarClose(bars, session, "TEST", "1m");
+        Pattern? holdable = cache.Counts.Primary is Pattern primary && double.IsFinite(primary.InvalidationPrice)
+            ? primary
+            : cache.Counts.Members.Select(member => member.Count).FirstOrDefault(count => double.IsFinite(count.InvalidationPrice));
+        Assert.NotNull(holdable);
+        Assert.True(cache.TryHoldShown(
+            holdable.Origin.BarIndex == cache.Counts.Primary?.Origin.BarIndex && holdable.Family == cache.Counts.Primary?.Family
+                ? "Primary"
+                : LatticeMember.StableId(holdable),
+            "TEST",
+            "1m",
+            bars[^1].TimeUtc));
+
+        var watch = Stopwatch.StartNew();
+        cache.OnBarClose(bars, session, "TEST", "1m");
+        watch.Stop();
+        double elapsed = watch.Elapsed.TotalMilliseconds;
+        Console.WriteLine($"H-09 held update plus proposal search, 2000 bars depth 3: {elapsed:0} ms");
+        Assert.NotNull(cache.Counts.Held);
+        Assert.True(elapsed < 250, $"held update plus proposal search elapsed {elapsed:0} ms");
+    }
+
+    private static readonly double[] NestedImpulse =
+    [
+        100, 130, 110, 170, 140, 190,
+        170, 180, 150,
+        180, 160, 250, 200, 300,
+        270, 285, 240,
+        280, 250, 360, 310, 400,
+    ];
+
+    private static AnalysisRequest Depth3() => new(3, 0.05, 400, 5, 3, Degree.Minute);
+
+    private static Bar[] Points(double[] prices)
+    {
+        var bars = new Bar[prices.Length];
+        DateTime time = new(2026, 6, 1, 14, 0, 0, DateTimeKind.Utc);
+        for (int i = 0; i < prices.Length; i++)
+        {
+            bars[i] = new Bar(i, time, prices[i], prices[i], prices[i], prices[i], 1);
+            time = time.AddMinutes(1);
+        }
+
+        return bars;
+    }
+}

@@ -918,6 +918,28 @@ public static class ElliottWaveAnalyzer
     private static string Join(string? left, string right) =>
         string.IsNullOrEmpty(left) ? right : left + "\n" + right;
 
+    /// <summary>
+    /// Deepens one wave of a held count. The other waves stay as they are.
+    /// The swing list is the full zigzag, so a held origin older than the proposal cap can still deepen.
+    /// </summary>
+    public static Pattern DeepenHeld(
+        Pattern held,
+        IReadOnlyList<Bar> bars,
+        IReadOnlyList<Swing> swings,
+        AnalysisRequest request,
+        double lastAtr)
+    {
+        ArgumentNullException.ThrowIfNull(held);
+        ArgumentNullException.ThrowIfNull(bars);
+        ArgumentNullException.ThrowIfNull(swings);
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.DeepenOriginUtc is not DateTime origin || request.DeepenEndUtc is not DateTime end || bars.Count == 0)
+            return held;
+
+        Pattern deepened = DeepenWave(bars, swings, held, origin, end, request, lastAtr, bars[^1].Index);
+        return deepened with { Degree = held.Degree };
+    }
+
     public static IReadOnlyList<Swing> RetainRecent(IReadOnlyList<Swing> swings)
     {
         ArgumentNullException.ThrowIfNull(swings);

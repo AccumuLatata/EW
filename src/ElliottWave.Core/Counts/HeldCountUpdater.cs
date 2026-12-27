@@ -106,15 +106,16 @@ public static class HeldCountUpdater
         if (!Passes(stored.Family, stored.Direction, pivots, bars, out string failed))
             return new HeldUpdate(stored, true, failed);
 
-        if (Same(stored.Tree.Pivots, pivots))
+        PatternPhase phase = PhaseOf(stored.Family, pivots.Count, bars, pivots[^1].TimeUtc);
+        IReadOnlyList<HeldWave> children = UpdateChildren(stored, stored.Tree, pivots, phase, bars, request);
+        if (Same(stored.Tree.Pivots, pivots) && SameChildren(stored.Tree.Children, children) && stored.Phase == phase)
             return new HeldUpdate(stored, false, "");
 
-        PatternPhase phase = PhaseOf(stored.Family, pivots.Count, bars, pivots[^1].TimeUtc);
         HeldWave tree = stored.Tree with
         {
             Pivots = pivots,
             Phase = phase,
-            Children = [],
+            Children = children,
         };
         HeldCount updated = stored with
         {
@@ -122,8 +123,118 @@ public static class HeldCountUpdater
             Tree = tree,
             Id = HeldCount.Identity(stored.Family, tree),
         };
-        _ = request;
         return new HeldUpdate(updated, false, "");
+    }
+
+    private static IReadOnlyList<HeldWave> UpdateChildren(
+        HeldCount stored,
+        HeldWave wave,
+        IReadOnlyList<HeldPivot> pivots,
+        PatternPhase phase,
+        IReadOnlyList<Bar> bars,
+        AnalysisRequest request)
+    {
+        if (pivots.Count < 2)
+            return wave.Children;
+
+        bool lastDeveloping = bars.Count > 0 && bars[^1].TimeUtc.ToUniversalTime() == pivots[^1].TimeUtc.ToUniversalTime();
+        bool parentOpen = lastDeveloping || phase != PatternPhase.Complete;
+        int waves = pivots.Count - 1;
+        var children = new List<HeldWave>();
+        for (int i = 0; i < waves; i++)
+        {
+            bool open = parentOpen && i == waves - 1;
+            HeldWave? existing = wave.Children.FirstOrDefault(child =>
+                child.Pivots.Count > 0 && child.Pivots[0].TimeUtc.ToUniversalTime() == pivots[i].TimeUtc.ToUniversalTime());
+            bool childOpen = existing is not null && ChildStillOpen(existing, pivots[i + 1], bars);
+            if (!open && !childOpen)
+            {
+                if (existing is not null)
+                    children.Add(existing);
+                continue;
+            }
+
+            if (existing is not null)
+            {
+                children.Add(UpdateOpenChild(stored, existing, bars, request));
+                continue;
+            }
+
+            if (request.ClampedDepth <= 1)
+                continue;
+
+            HeldWave? found = SearchChild(wave, pivots[i], bars, request);
+            if (found is not null)
+                children.Add(found);
+        }
+
+        return children;
+    }
+
+    private static bool ChildStillOpen(HeldWave child, HeldPivot waveEnd, IReadOnlyList<Bar> bars)
+    {
+        if (child.Pivots.Count == 0)
+            return true;
+        if (child.Phase != PatternPhase.Complete)
+            return true;
+        DateTime end = child.Pivots[^1].TimeUtc.ToUniversalTime();
+        if (bars.Count > 0 && bars[^1].TimeUtc.ToUniversalTime() == end)
+            return true;
+        return end != waveEnd.TimeUtc.ToUniversalTime() && waveEnd.TimeUtc.ToUniversalTime() > end;
+    }
+
+    private static HeldWave UpdateOpenChild(HeldCount stored, HeldWave child, IReadOnlyList<Bar> bars, AnalysisRequest request)
+    {
+        var childHold = new HeldCount(
+            stored.Version,
+            HeldCount.Identity(child.Family, child),
+            stored.Symbol,
+            stored.Period,
+            child.Family,
+            child.Degree,
+            child.Direction,
+            child.Phase,
+            stored.HoldTimeUtc,
+            child);
+        HeldUpdate update = Update(childHold, bars, request);
+        return update.NeedsReview ? child : update.Count.Tree;
+    }
+
+    private static HeldWave? SearchChild(HeldWave parent, HeldPivot origin, IReadOnlyList<Bar> bars, AnalysisRequest request)
+    {
+        IReadOnlyList<Swing> swings = ZigZag.Detect(bars, Atr.Reversal(bars, request.AtrLength, request.AtrMultiple));
+        Swing[] span = swings
+            .Where(swing => swing.TimeUtc.ToUniversalTime() >= origin.TimeUtc.ToUniversalTime())
+            .ToArray();
+        if (span.Length < 3)
+            return null;
+
+        var scanned = ImpulseScanner.Find(bars, span, request.ClampedSwingStep);
+        scanned.AddRange(CorrectiveScanner.Find(bars, span, request.ClampedSwingStep));
+        scanned.AddRange(TriangleScanner.Find(span, request.ClampedSwingStep, scanned));
+        scanned.AddRange(DiagonalScanner.Find(span, request.ClampedSwingStep));
+        int depth = Math.Max(1, request.ClampedDepth - 1);
+        List<Pattern> built = NestedSearch.Complete(bars, span, scanned, depth, Degree.Child(parent.Degree));
+        Pattern? best = built
+            .Where(pattern => pattern.Origin.TimeUtc.ToUniversalTime() == origin.TimeUtc.ToUniversalTime())
+            .Where(pattern => Passes(pattern.Family, pattern.Direction, pattern.Pivots.Select(pivot => new HeldPivot(pivot.TimeUtc, pivot.Kind, pivot.Price)).ToArray(), bars, out _))
+            .OrderByDescending(PatternRank.RankingScore)
+            .ThenBy(pattern => pattern.End.BarIndex)
+            .FirstOrDefault();
+        return best is null ? null : HeldCount.TreeFrom(best);
+    }
+
+    private static bool SameChildren(IReadOnlyList<HeldWave> left, IReadOnlyList<HeldWave> right)
+    {
+        if (left.Count != right.Count)
+            return false;
+        for (int i = 0; i < left.Count; i++)
+        {
+            if (left[i].Family != right[i].Family || !Same(left[i].Pivots, right[i].Pivots) || !SameChildren(left[i].Children, right[i].Children))
+                return false;
+        }
+
+        return true;
     }
 
     private static bool Passes(PatternFamily family, WaveDirection direction, IReadOnlyList<HeldPivot> pivots, IReadOnlyList<Bar> bars, out string failed)
