@@ -382,3 +382,5 @@ These names are reserved by `docs/elwave-plan.md`. E-01 records the names. The p
 | LatticeCap | 12 | Implemented | E-13 |
 | TimeClusterBars | 2 | Implemented | E-15 |
 | VisitWindowPad | 1 | Implemented | E-07 |
+| ScenarioCap | 6 | Planned | H-11 |
+| ChangeLogCap | 20 | Planned | H-12 |
