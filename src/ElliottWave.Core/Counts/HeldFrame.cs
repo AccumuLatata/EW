@@ -9,7 +9,8 @@ public sealed record HeldFrame(
     int HoldRevision,
     DateTime LastBarTimeUtc,
     string Degree,
-    IReadOnlyList<HeldPivot> Pivots);
+    IReadOnlyList<HeldPivot> Pivots,
+    IReadOnlyList<DateTime>? PivotEnds = null);
 
 /// <summary>Maps a higher held count onto the lower chart and names the frame status.</summary>
 public static class HigherFrame
@@ -44,8 +45,7 @@ public static class HigherFrame
         HeldFrame? published = SharedCounts.ReadFrame(symbol, framePeriod);
         if (published is not null)
             return published;
-        SharedCount? higher = SharedCounts.Read(symbol, framePeriod);
-        if (higher is not null && higher.Counts.Held is null)
+        if (SharedCounts.Read(symbol, framePeriod) is not null)
             return null;
         return snapshot is not null
             && string.Equals(snapshot.Symbol, symbol, StringComparison.Ordinal)
@@ -65,12 +65,15 @@ public static class HigherFrame
             .Append(frame.HoldRevision).Append('\t')
             .Append(frame.LastBarTimeUtc.ToString("o", System.Globalization.CultureInfo.InvariantCulture)).Append('\t')
             .Append(frame.Degree);
-        foreach (HeldPivot pivot in frame.Pivots)
+        for (int i = 0; i < frame.Pivots.Count; i++)
         {
+            HeldPivot pivot = frame.Pivots[i];
             text.Append('\n')
                 .Append(pivot.TimeUtc.ToString("o", System.Globalization.CultureInfo.InvariantCulture)).Append('\t')
                 .Append(pivot.Kind).Append('\t')
                 .Append(pivot.Price.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            if (frame.PivotEnds is not null && i < frame.PivotEnds.Count)
+                text.Append('\t').Append(frame.PivotEnds[i].ToString("o", System.Globalization.CultureInfo.InvariantCulture));
         }
 
         return text.ToString();
@@ -90,22 +93,29 @@ public static class HigherFrame
             return false;
 
         var pivots = new List<HeldPivot>();
+        var ends = new List<DateTime>();
         for (int i = 1; i < lines.Length; i++)
         {
             if (string.IsNullOrWhiteSpace(lines[i]))
                 continue;
             string[] parts = lines[i].Split('\t');
-            if (parts.Length != 3
+            if (parts.Length is not (3 or 4)
                 || !DateTime.TryParse(parts[0], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out DateTime time)
                 || !Enum.TryParse(parts[1], out SwingKind kind)
                 || !double.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double price))
                 return false;
             pivots.Add(new HeldPivot(DateTime.SpecifyKind(time, DateTimeKind.Utc), kind, price));
+            if (parts.Length == 4)
+            {
+                if (!DateTime.TryParse(parts[3], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out DateTime end))
+                    return false;
+                ends.Add(DateTime.SpecifyKind(end, DateTimeKind.Utc));
+            }
         }
 
-        if (pivots.Count == 0)
+        if (pivots.Count == 0 || (ends.Count != 0 && ends.Count != pivots.Count))
             return false;
-        frame = new HeldFrame(head[0], head[1], head[2], TimeSpan.FromTicks(ticks), revision, DateTime.SpecifyKind(lastBar, DateTimeKind.Utc), head[6], pivots);
+        frame = new HeldFrame(head[0], head[1], head[2], TimeSpan.FromTicks(ticks), revision, DateTime.SpecifyKind(lastBar, DateTimeKind.Utc), head[6], pivots, ends.Count == 0 ? null : ends);
         return true;
     }
 
@@ -119,33 +129,45 @@ public static class HigherFrame
     private static bool TryInside(HeldCount lower, IReadOnlyList<Bar> lowerBars, HeldFrame frame, out bool inside)
     {
         inside = false;
-        if (lower.Tree.Pivots.Count < 2 || frame.Pivots.Count < 2 || frame.PeriodDuration <= TimeSpan.Zero)
+        if (lower.Tree.Pivots.Count < 2 || frame.Pivots.Count < 2)
             return false;
-        if (!TryMap(frame.Pivots[0], frame.PeriodDuration, lowerBars, out DateTime higherOrigin))
+        if (lower.Tree.Pivots[0].TimeUtc < frame.Pivots[0].TimeUtc)
+            return true;
+        if (!TryMap(frame, 0, lowerBars, out DateTime higherOrigin))
             return false;
         if (lower.Tree.Pivots[0].TimeUtc < higherOrigin)
             return true;
 
-        HeldPivot frameOpenStart = frame.Pivots[^2];
-        HeldPivot frameOpenEnd = frame.Pivots[^1];
+        int open = frame.Pivots.Count - 2;
         HeldPivot lowerOpenStart = lower.Tree.Pivots[^2];
         HeldPivot lowerOpenEnd = lower.Tree.Pivots[^1];
-        if (!TryMap(frameOpenStart, frame.PeriodDuration, lowerBars, out DateTime mappedOpenStart))
+        DateTime openEndBound = SpanEnd(frame, frame.Pivots.Count - 1);
+        if (lowerOpenEnd.TimeUtc >= openEndBound || lowerOpenStart.TimeUtc < frame.Pivots[open].TimeUtc)
+            return true;
+        if (!TryMap(frame, open, lowerBars, out DateTime mappedOpenStart))
             return false;
-        if (!TryMap(frameOpenEnd, frame.PeriodDuration, lowerBars, out _))
+        if (!TryMap(frame, frame.Pivots.Count - 1, lowerBars, out _))
             return false;
-        DateTime openEndBound = frameOpenEnd.TimeUtc + frame.PeriodDuration;
         inside = lowerOpenStart.TimeUtc >= mappedOpenStart && lowerOpenEnd.TimeUtc < openEndBound;
         return true;
     }
 
-    private static bool TryMap(HeldPivot pivot, TimeSpan duration, IReadOnlyList<Bar> bars, out DateTime time)
+    private static DateTime SpanEnd(HeldFrame frame, int index)
+    {
+        DateTime start = frame.Pivots[index].TimeUtc;
+        if (frame.PivotEnds is not null && index < frame.PivotEnds.Count && frame.PivotEnds[index] > start)
+            return frame.PivotEnds[index];
+        return frame.PeriodDuration > TimeSpan.Zero ? start + frame.PeriodDuration : start;
+    }
+
+    private static bool TryMap(HeldFrame frame, int index, IReadOnlyList<Bar> bars, out DateTime time)
     {
         time = default;
-        if (duration <= TimeSpan.Zero)
+        DateTime start = frame.Pivots[index].TimeUtc;
+        DateTime end = SpanEnd(frame, index);
+        if (end <= start)
             return false;
-        DateTime start = pivot.TimeUtc;
-        DateTime end = start + duration;
+        HeldPivot pivot = frame.Pivots[index];
         bool found = false;
         Bar chosen = default;
         foreach (Bar bar in bars)

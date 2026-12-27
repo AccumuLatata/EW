@@ -25,6 +25,7 @@ public sealed class ElliottWaveIndicator : Indicator
     private bool pendingNext;
     private int holdRevision;
     private bool chartClaimed;
+    private string claimedChartId = "";
     private string displaySignature = "";
     private ChartPreset appliedPreset = ChartPreset.Intraday;
     private Font? font;
@@ -381,7 +382,8 @@ public sealed class ElliottWaveIndicator : Indicator
         }
 
         mouseHooked = false;
-        SharedCounts.ReleaseChartId(ChartId);
+        if (chartClaimed)
+            SharedCounts.ReleaseChartId(claimedChartId);
         chartClaimed = false;
         base.Dispose();
     }
@@ -1277,26 +1279,30 @@ public sealed class ElliottWaveIndicator : Indicator
 
     private void PublishFrame()
     {
-        if (!chartClaimed)
+        if (!chartClaimed || !string.Equals(ChartId, claimedChartId, StringComparison.Ordinal))
         {
+            if (chartClaimed)
+                SharedCounts.ReleaseChartId(claimedChartId);
             ChartId = SharedCounts.ClaimChartId(ChartId);
+            claimedChartId = ChartId;
             chartClaimed = true;
         }
         if (cache.Counts.Held is not HeldCount held || drawnBars.Count == 0)
         {
-            SharedCounts.ClearFrame(ChartId);
+            SharedCounts.ClearFrame(claimedChartId);
             return;
         }
 
         SharedCounts.PublishFrame(new HeldFrame(
-            ChartId,
+            claimedChartId,
             SymbolName(),
             PeriodName(),
             PeriodDuration(),
             cache.HoldRevision,
             drawnBars[^1].TimeUtc,
             held.Degree,
-            held.Tree.Pivots));
+            held.Tree.Pivots,
+            PivotEnds(held.Tree.Pivots)));
     }
 
     private string? FrameNotice()
@@ -1311,10 +1317,33 @@ public sealed class ElliottWaveIndicator : Indicator
             if (!string.Equals(FrameSnapshot, text, StringComparison.Ordinal))
                 FrameSnapshot = text;
         }
-        else if (!string.IsNullOrEmpty(FrameSnapshot) && SharedCounts.Read(SymbolName(), FramePeriod) is SharedCount higher && higher.Counts.Held is null)
+        else if (!string.IsNullOrEmpty(FrameSnapshot) && SharedCounts.Read(SymbolName(), FramePeriod) is not null)
             FrameSnapshot = "";
 
         return HigherFrame.Notice(cache.Counts.Held, drawnBars, FramePeriod, frame);
+    }
+
+    private DateTime[] PivotEnds(IReadOnlyList<HeldPivot> pivots)
+    {
+        TimeSpan duration = PeriodDuration();
+        var ends = new DateTime[pivots.Count];
+        for (int i = 0; i < pivots.Count; i++)
+        {
+            DateTime start = pivots[i].TimeUtc;
+            DateTime end = duration > TimeSpan.Zero ? start + duration : start;
+            for (int bar = 0; bar < drawnBars.Count; bar++)
+            {
+                if (drawnBars[bar].TimeUtc != start)
+                    continue;
+                if (bar + 1 < drawnBars.Count && drawnBars[bar + 1].TimeUtc > start)
+                    end = drawnBars[bar + 1].TimeUtc;
+                break;
+            }
+
+            ends[i] = end;
+        }
+
+        return ends;
     }
 
     private TimeSpan PeriodDuration()

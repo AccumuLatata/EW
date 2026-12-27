@@ -80,6 +80,9 @@ public class HoldFrameTests
         Assert.Equal(snapshot, HigherFrame.Current("TEST", "5m", snapshot));
         proposalPublish(bars);
         Assert.Null(HigherFrame.Current("TEST", "5m", snapshot));
+        SharedCounts.Clear();
+        SharedCounts.Publish("TEST", "5m", held.Counts, CountSlot.Primary);
+        Assert.Null(HigherFrame.Current("TEST", "5m", snapshot));
         Assert.Equal(HigherFrame.Missing, HigherFrame.Notice(held.Counts.Held, bars, "5m", HigherFrame.Current("TEST", "5m", snapshot)));
 
         var proposal = new AnalysisCache();
