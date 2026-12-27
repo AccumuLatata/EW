@@ -189,7 +189,7 @@ public sealed class AnalysisCache
 
     private void RecordHoldState()
     {
-        string state = HoldLabel.Name(Counts) ?? "";
+        string state = HoldLabel.Name(Counts with { ScenarioPattern = null, ScenarioHeld = false }) ?? "";
         DateTime time = Bars.Count == 0 ? DateTime.UtcNow : Bars[^1].TimeUtc;
         if (Counts.Held is not null && state != loggedHoldState)
         {
