@@ -20,6 +20,9 @@ public sealed class AnalysisCache
     private PatternPhase? heldPhase;
     private bool heldOpen;
     private readonly HashSet<DateTime> heldDeveloping = [];
+    private readonly List<Scenario> scenarios = [];
+    private string selectedScenarioId = "";
+    private string heldScenarioId = "";
 
     public int AnalyzeCalls { get; private set; }
 
@@ -47,11 +50,166 @@ public sealed class AnalysisCache
 
     public string HoldText => storedHold?.ToText() ?? "";
 
+    public string ScenarioText => ScenarioBook.Format(scenarios);
+
+    public IReadOnlyList<Scenario> Scenarios => scenarios;
+
     public string HoldId => storedHold?.Id ?? "";
 
     public bool HoldEnded { get; private set; }
 
     public void ReplaceNotice(string notice) => Counts = Counts with { Notice = notice };
+
+    public void LoadScenarios(string? text)
+    {
+        scenarios.Clear();
+        scenarios.AddRange(ScenarioBook.Parse(text));
+        heldScenarioId = scenarios.FirstOrDefault(item => item.Held)?.Id ?? "";
+        AttachScenarios();
+    }
+
+    public void SelectScenario(string? id)
+    {
+        selectedScenarioId = id ?? "";
+        AttachScenarios();
+    }
+
+    public bool TrySaveScenario(string? choice, string symbol, string period, DateTime savedAtUtc)
+    {
+        Pattern? shown = Counts.ScenarioPattern ?? (Counts.Held is not null ? Counts.HeldPattern : Counts.Choose(choice));
+        if (shown is null)
+        {
+            HoldNotice = HoldAction.NoInvalidation;
+            return false;
+        }
+
+        HeldCount saved = HeldCount.FromPattern(shown, symbol, period, savedAtUtc);
+
+        string id = ScenarioBook.IdOf(saved);
+        if (scenarios.Any(item => item.Id == id))
+        {
+            HoldNotice = "That scenario is already saved.";
+            return false;
+        }
+
+        if (scenarios.Count >= ScenarioBook.ScenarioCap)
+        {
+            HoldNotice = "The scenario list is full.";
+            return false;
+        }
+
+        scenarios.Add(new Scenario(id, saved, shown.InvalidationPrice, false, false));
+        HoldNotice = "";
+        SyncScenarioHold();
+        AttachScenarios();
+        return true;
+    }
+
+    public bool TryHoldScenario(string? id, DateTime holdTimeUtc)
+    {
+        Scenario? scenario = FindScenario(id);
+        if (scenario is null || scenario.Invalidated || !double.IsFinite(scenario.InvalidationPrice))
+        {
+            HoldNotice = scenario is null
+                ? "No saved scenario matches Scenario id."
+                : scenario.Invalidated ? "That scenario is invalidated." : HoldAction.NoInvalidation;
+            return false;
+        }
+
+        storedHold = scenario.Count with { HoldTimeUtc = holdTimeUtc };
+        heldScenarioId = scenario.Id;
+        HoldNotice = "";
+        HoldEnded = false;
+        HoldRevision++;
+        ClearHeldLevel();
+        for (int i = 0; i < scenarios.Count; i++)
+            scenarios[i] = scenarios[i] with { Held = scenarios[i].Id == scenario.Id };
+        ApplyHold();
+        AttachScenarios();
+        return Counts.Held is not null;
+    }
+
+    public bool TryDeleteScenario(string? id)
+    {
+        Scenario? found = FindScenario(id);
+        int removed = found is null ? 0 : scenarios.RemoveAll(item => item.Id == found.Id);
+        if (removed == 0)
+            return false;
+        if (selectedScenarioId == id)
+            selectedScenarioId = "";
+        AttachScenarios();
+        return true;
+    }
+
+    private void MarkScenarios()
+    {
+        for (int i = 0; i < scenarios.Count; i++)
+        {
+            Scenario scenario = scenarios[i];
+            if (scenario.Held || scenario.Invalidated)
+                continue;
+            Pattern? pattern = HeldPattern.Restore(scenario.Count, Bars, LastTick, LastAtr);
+            if (pattern is null)
+                continue;
+            if (!double.IsFinite(scenario.InvalidationPrice))
+                continue;
+            pattern = pattern with { InvalidationPrice = scenario.InvalidationPrice };
+            foreach (Bar bar in Bars)
+            {
+                if (bar.TimeUtc.ToUniversalTime() < scenario.Count.HoldTimeUtc.ToUniversalTime())
+                    continue;
+                if (!HeldInvalidation.BarTouched(pattern, bar))
+                    continue;
+                scenarios[i] = scenario with { Invalidated = true };
+                break;
+            }
+        }
+    }
+
+    private Scenario? FindScenario(string? id)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+            return null;
+        return scenarios.FirstOrDefault(item => item.Id == id || id.StartsWith(item.Id + " ", StringComparison.Ordinal));
+    }
+
+    private void ClearScenarioHold()
+    {
+        heldScenarioId = "";
+        for (int i = 0; i < scenarios.Count; i++)
+            scenarios[i] = scenarios[i] with { Held = false };
+    }
+
+    private void SyncScenarioHold()
+    {
+        if (storedHold is null)
+        {
+            ClearScenarioHold();
+            return;
+        }
+
+        if (heldScenarioId.Length == 0 || scenarios.All(item => item.Id != heldScenarioId))
+            heldScenarioId = scenarios.FirstOrDefault(item => item.Count.Id == storedHold.Id)?.Id ?? "";
+        for (int i = 0; i < scenarios.Count; i++)
+            scenarios[i] = scenarios[i] with { Held = scenarios[i].Id == heldScenarioId && heldScenarioId.Length > 0 };
+    }
+
+    private void AttachScenarios()
+    {
+        Pattern? shown = null;
+        bool scenarioHeld = false;
+        if (!string.IsNullOrEmpty(selectedScenarioId))
+        {
+            Scenario? scenario = FindScenario(selectedScenarioId);
+            if (scenario is not null)
+            {
+                scenarioHeld = scenario.Held && Counts.Held is not null;
+                shown = scenarioHeld ? Counts.HeldPattern : HeldPattern.Restore(scenario.Count, Bars, LastTick, LastAtr);
+            }
+        }
+
+        Counts = Counts with { Scenarios = scenarios.ToArray(), ScenarioPattern = shown, ScenarioHeld = scenarioHeld };
+    }
 
     public void LoadHoldText(string? text)
     {
@@ -82,6 +240,9 @@ public sealed class AnalysisCache
         HoldRevision++;
         ClearHeldLevel();
         ApplyHold();
+        heldScenarioId = "";
+        SyncScenarioHold();
+        AttachScenarios();
         return true;
     }
 
@@ -113,6 +274,9 @@ public sealed class AnalysisCache
         HoldRevision++;
         ClearHeldLevel();
         ApplyHold();
+        heldScenarioId = "";
+        SyncScenarioHold();
+        AttachScenarios();
         return true;
     }
 
@@ -126,6 +290,7 @@ public sealed class AnalysisCache
         HoldEnded = false;
         HoldRevision++;
         ClearHeldLevel();
+        ClearScenarioHold();
         Counts = Counts with { Held = null, HeldPattern = null, HoldNeedsReview = false, HoldReviewRule = null };
         DrawnInvalidation = Counts.Primary is null ? double.NaN : Counts.Primary.InvalidationPrice;
     }
@@ -142,7 +307,7 @@ public sealed class AnalysisCache
         string? empty = choice == "Alternate" && count is null && Counts.Held is null
             ? emptyReason ?? "No diverse alternate in this window."
             : null;
-        bool primary = Counts.Held is null && (choice is "Primary" or "Preferred" || string.IsNullOrWhiteSpace(choice));
+        bool primary = Counts.Held is null && Counts.ScenarioPattern is null && (choice is "Primary" or "Preferred" || string.IsNullOrWhiteSpace(choice));
         Pattern? context = primary ? Counts.Context : null;
         CountSet? sceneCounts = primary ? Counts : Counts with { Context = null, ContextChain = null };
         return SceneBuilder.Build(count, options, empty, Counts.Notice, emphasis, context, LastAtr, sceneCounts, slot, Bars, LastTick, choice);
@@ -192,6 +357,8 @@ public sealed class AnalysisCache
         else if (!HoldEnded)
             CollectProposalWaveComplete(run.Swings, symbol, period, alerts);
 
+        MarkScenarios();
+        AttachScenarios();
         Pending = alerts;
     }
 
@@ -351,7 +518,9 @@ public sealed class AnalysisCache
         HoldRevision++;
         HoldNotice = HeldInvalidation.Ended(touchedPrice);
         ClearHeldLevel();
+        ClearScenarioHold();
         Counts = Counts with { Held = null, HeldPattern = null, HoldNeedsReview = false, HoldReviewRule = null };
+        AttachScenarios();
         DrawnInvalidation = Counts.Primary is null ? double.NaN : Counts.Primary.InvalidationPrice;
     }
 

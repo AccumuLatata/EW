@@ -325,7 +325,7 @@ In scope:
 - Add setting Scenario id, default empty. The panel lists saved scenarios by degree, family, and origin time. Choosing a scenario id shows that scenario and does not call `Analyze`. Holding it calls `Analyze`.
 - The Count setting stays unchanged.
 - A saved scenario that is not held stays frozen at its saved pivots. Its invalidation is still checked on bar highs and lows. A touch marks that scenario invalidated and does not delete it.
-- Saving the alternate stores it. Saving does not hold it.
+- Saving the alternate stores it. Saving does not hold it. A count with no finite invalidation may be saved and cannot be held. H-04 still refuses to hold a count with no invalidation, and a saved scenario still stores the invalidation price when the count has one.
 - Add `Scenario_list_keeps_two_origins`.
 - Add `Only_one_scenario_is_held`.
 - Add `Unheld_scenario_stays_frozen_until_touched`.

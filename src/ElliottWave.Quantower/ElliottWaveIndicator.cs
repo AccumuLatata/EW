@@ -23,6 +23,9 @@ public sealed class ElliottWaveIndicator : Indicator
     private string analysisSignature = "";
     private bool pendingHold;
     private bool pendingNext;
+    private bool pendingSave;
+    private bool pendingScenarioHold;
+    private bool pendingDelete;
     private int holdRevision;
     private bool chartClaimed;
     private string claimedChartId = "";
@@ -189,6 +192,9 @@ public sealed class ElliottWaveIndicator : Indicator
         "Hold shown count", PointerMode.HoldShown,
         "Release hold", PointerMode.ReleaseHold,
         "Hold next count", PointerMode.HoldNext,
+        "Save shown count as scenario", PointerMode.SaveScenario,
+        "Hold saved scenario", PointerMode.HoldScenario,
+        "Delete scenario", PointerMode.DeleteScenario,
     })]
     public PointerMode Pointer { get; set; } = PointerMode.Off;
 
@@ -203,6 +209,12 @@ public sealed class ElliottWaveIndicator : Indicator
 
     [InputParameter("Chart id", 169)]
     public string ChartId { get; set; } = "";
+
+    [InputParameter("Scenario id", 170)]
+    public string ScenarioId { get; set; } = "";
+
+    [InputParameter("Scenario text", 171)]
+    public string ScenarioText { get; set; } = "";
 
     [InputParameter("Log scale", 155)]
     public bool LogScale { get; set; }
@@ -402,6 +414,9 @@ public sealed class ElliottWaveIndicator : Indicator
                 if (cache.HoldEnded)
                 {
                     HoldText = "";
+                    ScenarioId = "";
+                    cache.SelectScenario("");
+                    ScenarioText = cache.ScenarioText;
                     holdRevision = cache.HoldRevision;
                 }
 
@@ -504,8 +519,8 @@ public sealed class ElliottWaveIndicator : Indicator
             HoldId(),
             holdRevision);
         EvidenceSelection? emphasis = SharedCounts.Read(SymbolName(), PeriodName())?.Selection;
-        string display = $"{Shown}|{LatticeCount}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowChartReading}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}|{LabelPlate.ToArgb()}|{LabelText.ToArgb()}";
-        bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis) || pendingHold || pendingNext;
+        string display = $"{Shown}|{LatticeCount}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowChartReading}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}|{LabelPlate.ToArgb()}|{LabelText.ToArgb()}|{ScenarioId}";
+        bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis) || pendingHold || pendingNext || pendingSave || pendingScenarioHold || pendingDelete;
         if (analyzed)
         {
             Rebuild();
@@ -549,6 +564,7 @@ public sealed class ElliottWaveIndicator : Indicator
 
         if (scene is null || analyzed || display != displaySignature)
         {
+            cache.SelectScenario(ScenarioId);
             scene = cache.Scene(ShownChoice(), DisplayOptions(), NoAlternate, emphasis);
             displaySignature = display;
         }
@@ -990,6 +1006,8 @@ public sealed class ElliottWaveIndicator : Indicator
         double tickSize = Symbol != null && Symbol.TickSize > 0 ? Symbol.TickSize : 0.01;
         bool forming = SessionWindow.LastBarIsForming(bars, selected);
         cache.LoadHoldText(HoldText);
+        cache.LoadScenarios(ScenarioText);
+        cache.SelectScenario(ScenarioId);
         cache.OnBarClose(
             selected,
             new AnalysisRequest(
@@ -1036,6 +1054,7 @@ public sealed class ElliottWaveIndicator : Indicator
             if (cache.TryHoldShown(ShownChoice(), SymbolName(), PeriodName(), holdTime))
             {
                 HoldText = cache.HoldText;
+                ScenarioText = cache.ScenarioText;
                 holdRevision = cache.HoldRevision;
             }
         }
@@ -1047,19 +1066,51 @@ public sealed class ElliottWaveIndicator : Indicator
             if (cache.TryHoldNext(ShownChoice(), SymbolName(), PeriodName(), holdTime))
             {
                 HoldText = cache.HoldText;
+                ScenarioText = cache.ScenarioText;
                 holdRevision = cache.HoldRevision;
             }
+        }
+
+        if (pendingSave)
+        {
+            pendingSave = false;
+            DateTime savedAt = drawnBars.Count == 0 ? DateTime.UtcNow : drawnBars[^1].TimeUtc;
+            cache.TrySaveScenario(ShownChoice(), SymbolName(), PeriodName(), savedAt);
+            ScenarioText = cache.ScenarioText;
+        }
+
+        if (pendingScenarioHold)
+        {
+            pendingScenarioHold = false;
+            DateTime holdTime = drawnBars.Count == 0 ? DateTime.UtcNow : drawnBars[^1].TimeUtc;
+            if (cache.TryHoldScenario(ScenarioId, holdTime))
+            {
+                HoldText = cache.HoldText;
+                holdRevision = cache.HoldRevision;
+                ScenarioText = cache.ScenarioText;
+            }
+        }
+
+        if (pendingDelete)
+        {
+            pendingDelete = false;
+            cache.TryDeleteScenario(ScenarioId);
+            ScenarioText = cache.ScenarioText;
         }
 
         if (cache.HoldEnded)
         {
             HoldText = "";
+            ScenarioId = "";
+            cache.SelectScenario("");
             holdRevision = cache.HoldRevision;
         }
         else if (cache.Counts.Held is not null)
         {
             HoldText = cache.HoldText;
         }
+
+        ScenarioText = cache.ScenarioText;
 
         if (AlertOnWaveComplete)
             Publish(cache.Pending);
@@ -1404,10 +1455,28 @@ public sealed class ElliottWaveIndicator : Indicator
             pendingNext = true;
             Pointer = PointerMode.Off;
         }
+        else if (Pointer == PointerMode.SaveScenario)
+        {
+            pendingSave = true;
+            Pointer = PointerMode.Off;
+        }
+        else if (Pointer == PointerMode.HoldScenario)
+        {
+            pendingScenarioHold = true;
+            Pointer = PointerMode.Off;
+        }
+        else if (Pointer == PointerMode.DeleteScenario)
+        {
+            pendingDelete = true;
+            Pointer = PointerMode.Off;
+        }
         else if (Pointer == PointerMode.ReleaseHold)
         {
             cache.ReleaseHold();
             HoldText = "";
+            ScenarioId = "";
+            cache.SelectScenario("");
+            ScenarioText = cache.ScenarioText;
             holdRevision = cache.HoldRevision;
             Pointer = PointerMode.Off;
         }
@@ -1770,4 +1839,7 @@ public enum PointerMode
     HoldShown,
     ReleaseHold,
     HoldNext,
+    SaveScenario,
+    HoldScenario,
+    DeleteScenario,
 }

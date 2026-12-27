@@ -108,11 +108,13 @@ public static class PanelChecklist
         rows.Add(new PanelRow("Series", series, null));
         if (!string.IsNullOrEmpty(shared.FrameNotice))
             rows.Add(new PanelRow("Frame", shared.FrameNotice, null));
+        foreach (Scenario scenario in shared.Counts.Scenarios ?? [])
+            rows.Add(new PanelRow("Scenario", ScenarioBook.Label(scenario), null));
         foreach (DegreeSummaryRow summary in DegreeSummary.Rows(shared.Counts, shared.LastPrice, shared.LastAtr))
             rows.Add(new PanelRow("SummaryDegree", DegreeSummary.Format(summary, shared.PriceFormat), null));
-        Pattern? count = shared.Counts.Held is not null
+        Pattern? count = shared.Counts.ScenarioPattern ?? (shared.Counts.Held is not null
             ? shared.Counts.HeldPattern
-            : string.IsNullOrWhiteSpace(shared.LatticeId) ? shared.Counts.Choose(shared.Slot) : shared.Counts.Choose(shared.LatticeId);
+            : string.IsNullOrWhiteSpace(shared.LatticeId) ? shared.Counts.Choose(shared.Slot) : shared.Counts.Choose(shared.LatticeId));
         if (count is not null)
         {
             IReadOnlyList<string> sentences = CountNarrative.SentencesFor(shared.Counts, shared.Slot, shared.LatticeId, shared.PriceFormat);

@@ -12,7 +12,10 @@ public sealed record CountSet(
     HeldCount? Held = null,
     Pattern? HeldPattern = null,
     bool HoldNeedsReview = false,
-    string? HoldReviewRule = null)
+    string? HoldReviewRule = null,
+    IReadOnlyList<Scenario>? Scenarios = null,
+    Pattern? ScenarioPattern = null,
+    bool ScenarioHeld = false)
 {
     public static CountSet Empty { get; } = new(null, null);
 
@@ -40,9 +43,9 @@ public sealed record CountSet(
     }
 
     /// <summary>The count the chart paints. A hold replaces the proposal choice and leaves Primary stored.</summary>
-    public Pattern? Shown(string? choice) => Held is not null ? HeldPattern : Choose(choice);
+    public Pattern? Shown(string? choice) => ScenarioPattern ?? (Held is not null ? HeldPattern : Choose(choice));
 
-    public Pattern? Shown(CountSlot slot) => Held is not null ? HeldPattern : Choose(slot);
+    public Pattern? Shown(CountSlot slot) => ScenarioPattern ?? (Held is not null ? HeldPattern : Choose(slot));
 
     public CountSlot SlotOf(string? choice) =>
         choice == "Alternate" ? CountSlot.Alternate : CountSlot.Primary;
