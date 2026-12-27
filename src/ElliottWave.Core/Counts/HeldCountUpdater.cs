@@ -139,15 +139,22 @@ public static class HeldCountUpdater
 
         bool lastDeveloping = bars.Count > 0 && bars[^1].TimeUtc.ToUniversalTime() == pivots[^1].TimeUtc.ToUniversalTime();
         bool parentOpen = lastDeveloping || phase != PatternPhase.Complete;
-        int waves = pivots.Count - 1;
+        bool combination = wave.Family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree;
+        int waves = combination ? wave.Children.Count : pivots.Count - 1;
+        if (waves <= 0)
+            return wave.Children;
         DiagonalStyle style = StyleOf(wave, pivots, bars);
         var children = new List<HeldWave>();
         for (int i = 0; i < waves; i++)
         {
             bool open = parentOpen && i == waves - 1;
+            HeldPivot waveStart = combination ? wave.Children[i].Pivots[0] : pivots[i];
+            HeldPivot waveEnd = combination
+                ? (i == waves - 1 ? pivots[^1] : wave.Children[i].Pivots[^1])
+                : pivots[i + 1];
             HeldWave? existing = wave.Children.FirstOrDefault(child =>
-                child.Pivots.Count > 0 && child.Pivots[0].TimeUtc.ToUniversalTime() == pivots[i].TimeUtc.ToUniversalTime());
-            bool childOpen = existing is not null && ChildStillOpen(existing, pivots[i + 1], bars);
+                child.Pivots.Count > 0 && child.Pivots[0].TimeUtc.ToUniversalTime() == waveStart.TimeUtc.ToUniversalTime());
+            bool childOpen = existing is not null && ChildStillOpen(existing, waveEnd, bars);
             if (!open && !childOpen)
             {
                 if (existing is not null)
@@ -157,7 +164,7 @@ public static class HeldCountUpdater
 
             if (existing is not null)
             {
-                if (UpdateOpenChild(stored, existing, bars, request) is HeldWave updatedChild
+                if (UpdateOpenChild(stored, existing, bars, request, waveEnd) is HeldWave updatedChild
                     && SlotKeeps(wave.Family, i, waves, updatedChild, bars, style))
                 {
                     children.Add(updatedChild);
@@ -168,7 +175,7 @@ public static class HeldCountUpdater
             if (request.ClampedDepth <= 1)
                 continue;
 
-            HeldWave? found = SearchChild(wave, i, waves, pivots[i], pivots[i + 1], bars, request, style);
+            HeldWave? found = SearchChild(wave, i, waves, waveStart, waveEnd, bars, request, style);
             if (found is not null)
                 children.Add(found);
         }
@@ -188,8 +195,11 @@ public static class HeldCountUpdater
         return end != waveEnd.TimeUtc.ToUniversalTime() && waveEnd.TimeUtc.ToUniversalTime() > end;
     }
 
-    private static HeldWave? UpdateOpenChild(HeldCount stored, HeldWave child, IReadOnlyList<Bar> bars, AnalysisRequest request)
+    private static HeldWave? UpdateOpenChild(HeldCount stored, HeldWave child, IReadOnlyList<Bar> bars, AnalysisRequest request, HeldPivot waveEnd)
     {
+        if (child.Family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree)
+            return UpdateCombinationChild(stored, child, bars, request, waveEnd);
+
         var childHold = new HeldCount(
             stored.Version,
             HeldCount.Identity(child.Family, child),
@@ -205,6 +215,27 @@ public static class HeldCountUpdater
         if (update.NeedsReview)
             return null;
         return update.Count.Tree;
+    }
+
+    private static HeldWave? UpdateCombinationChild(
+        HeldCount stored,
+        HeldWave child,
+        IReadOnlyList<Bar> bars,
+        AnalysisRequest request,
+        HeldPivot waveEnd)
+    {
+        List<HeldPivot> pivots = [.. child.Pivots];
+        if (pivots.Count == 0)
+            return null;
+        if (pivots[^1] != waveEnd)
+            pivots[^1] = waveEnd;
+        if (!Passes(child.Family, child.Direction, pivots, bars, out _))
+            return null;
+
+        PatternPhase phase = PhaseOf(child.Family, pivots.Count, bars, pivots[^1].TimeUtc);
+        HeldWave moved = child with { Pivots = pivots, Phase = phase };
+        IReadOnlyList<HeldWave> children = UpdateChildren(stored, moved, pivots, phase, bars, request);
+        return moved with { Children = children };
     }
 
     private static HeldWave? SearchChild(HeldWave parent, int waveIndex, int waves, HeldPivot origin, HeldPivot waveEnd, IReadOnlyList<Bar> bars, AnalysisRequest request, DiagonalStyle style)
@@ -312,7 +343,12 @@ public static class HeldCountUpdater
         Pattern probe = child.Phase == PatternPhase.Complete ? child : child with { Phase = PatternPhase.Complete };
         if (probe.Family is PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal
             && probe.Style == DiagonalStyle.Unassigned)
-            probe = probe with { Style = DiagonalStyle.Ending };
+        {
+            probe = probe with
+            {
+                Style = slot is WaveSlot.Wave1 or WaveSlot.WaveA ? DiagonalStyle.Leading : DiagonalStyle.Ending,
+            };
+        }
         return Structure.Allows(parent, slot, probe, style);
     }
 
@@ -457,6 +493,8 @@ public static class HeldCountUpdater
         PatternFamily.Zigzag => pivotCount < 4,
         PatternFamily.RegularFlat or PatternFamily.ExpandedFlat or PatternFamily.RunningFlat => pivotCount < 4,
         PatternFamily.ContractingTriangle or PatternFamily.BarrierTriangle or PatternFamily.ExpandingTriangle => pivotCount < 6,
+        PatternFamily.DoubleZigzag or PatternFamily.DoubleThree => false,
+        PatternFamily.TripleZigzag or PatternFamily.TripleThree => false,
         _ => pivotCount < 12,
     };
 
@@ -481,6 +519,8 @@ public static class HeldCountUpdater
             return PatternPhase.Complete;
         if (pivotCount >= 6 && !developing && family is PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal
             or PatternFamily.ContractingTriangle or PatternFamily.BarrierTriangle or PatternFamily.ExpandingTriangle)
+            return PatternPhase.Complete;
+        if (!developing && family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree)
             return PatternPhase.Complete;
         return pivotCount <= 2 ? PatternPhase.WaveA : pivotCount == 3 ? PatternPhase.WaveB : PatternPhase.WaveC;
     }
