@@ -6,6 +6,7 @@ namespace ElliottWave.Tests;
 /// Locks the current learner reading. A later learner pull request may change
 /// only the assertion named in the comment on that test.
 /// </summary>
+[Collection("SharedCounts")]
 public class LearnerLockTests
 {
     // L-06 keeps the default-scene assertion. No later learner pull request may change the fib labels.

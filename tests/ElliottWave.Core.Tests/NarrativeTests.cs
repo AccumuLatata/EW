@@ -3,6 +3,7 @@ using Xunit;
 
 namespace ElliottWave.Tests;
 
+[Collection("SharedCounts")]
 public class NarrativeTests
 {
     [Fact]

@@ -91,6 +91,7 @@ In scope:
 - `Open_child_fixture_records_the_proposal` records family, origin, and end on the cut NestedImpulse series and on the full series.
 - Write `ScenarioCap` and `ChangeLogCap` into `docs/rules.md` with status Planned. Do not use them in code.
 - The pull request body prints every recorded reading.
+- Tests that clear or publish `SharedCounts` share one non-parallel collection. Those tests already raced, and a raced suite cannot satisfy the invariant that `dotnet test ElliottWave.sln` passes. Counting stays unchanged.
 
 Out of scope: hold behavior, new settings, paint changes.
 
