@@ -16,8 +16,7 @@ public static class ScenarioBook
 {
     public const int ScenarioCap = 6;
 
-    public static string IdOf(HeldCount count) =>
-        count.Family + "|" + count.Tree.Pivots[0].TimeUtc.ToString("o", CultureInfo.InvariantCulture);
+    public static string IdOf(HeldCount count) => count.Id;
 
     public static string Format(IReadOnlyList<Scenario> scenarios)
     {
@@ -53,6 +52,18 @@ public static class ScenarioBook
                 || count is null)
                 continue;
             scenarios.Add(new Scenario(head[0], count, invalidation, head[1] == "1", head[2] == "1"));
+            if (scenarios.Count == ScenarioCap)
+                break;
+        }
+
+        bool heldSeen = false;
+        for (int i = 0; i < scenarios.Count; i++)
+        {
+            if (!scenarios[i].Held)
+                continue;
+            if (heldSeen)
+                scenarios[i] = scenarios[i] with { Held = false };
+            heldSeen = true;
         }
 
         return scenarios;

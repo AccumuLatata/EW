@@ -162,6 +162,13 @@ public sealed class AnalysisCache
             scenarios[i] = scenarios[i] with { Held = false };
     }
 
+    private void SyncScenarioHold()
+    {
+        string heldId = storedHold?.Id ?? "";
+        for (int i = 0; i < scenarios.Count; i++)
+            scenarios[i] = scenarios[i] with { Held = scenarios[i].Count.Id == heldId && heldId.Length > 0 };
+    }
+
     private void AttachScenarios()
     {
         Pattern? shown = null;
@@ -204,6 +211,8 @@ public sealed class AnalysisCache
         HoldRevision++;
         ClearHeldLevel();
         ApplyHold();
+        SyncScenarioHold();
+        AttachScenarios();
         return true;
     }
 
@@ -235,6 +244,8 @@ public sealed class AnalysisCache
         HoldRevision++;
         ClearHeldLevel();
         ApplyHold();
+        SyncScenarioHold();
+        AttachScenarios();
         return true;
     }
 
@@ -478,6 +489,7 @@ public sealed class AnalysisCache
         ClearHeldLevel();
         ClearScenarioHold();
         Counts = Counts with { Held = null, HeldPattern = null, HoldNeedsReview = false, HoldReviewRule = null };
+        AttachScenarios();
         DrawnInvalidation = Counts.Primary is null ? double.NaN : Counts.Primary.InvalidationPrice;
     }
 
