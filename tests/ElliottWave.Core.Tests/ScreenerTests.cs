@@ -2,6 +2,7 @@ using Xunit;
 
 namespace ElliottWave.Tests;
 
+[Collection("SharedCounts")]
 public class ScreenerTests
 {
     [Fact]
