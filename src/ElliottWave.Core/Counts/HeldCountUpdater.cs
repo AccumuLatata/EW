@@ -155,11 +155,7 @@ public static class HeldCountUpdater
                 ? previousEnd ?? pivots[0]
                 : pivots[i];
             HeldWave? existing = combination
-                ? wave.Children.FirstOrDefault(child =>
-                    child.Pivots.Count > 0
-                    && child.Pivots[0].TimeUtc.ToUniversalTime() >= waveStart.TimeUtc.ToUniversalTime()
-                    && SlotKeeps(wave.Family, i, waves, child, bars, style)
-                    && !children.Contains(child))
+                ? MatchCombinationChild(wave, i, waves, pivots, children, bars, style)
                 : wave.Children.FirstOrDefault(child =>
                     child.Pivots.Count > 0 && child.Pivots[0].TimeUtc.ToUniversalTime() == pivots[i].TimeUtc.ToUniversalTime());
             if (existing is { Pivots.Count: > 0 })
@@ -198,6 +194,34 @@ public static class HeldCountUpdater
         }
 
         return children;
+    }
+
+    private static HeldWave? MatchCombinationChild(
+        HeldWave wave,
+        int waveIndex,
+        int waves,
+        IReadOnlyList<HeldPivot> pivots,
+        List<HeldWave> taken,
+        IReadOnlyList<Bar> bars,
+        DiagonalStyle style)
+    {
+        DateTime parentEnd = pivots[^1].TimeUtc.ToUniversalTime();
+        if (waveIndex == waves - 1)
+        {
+            return wave.Children.LastOrDefault(child =>
+                child.Pivots.Count > 0
+                && child.Pivots[^1].TimeUtc.ToUniversalTime() == parentEnd
+                && !taken.Contains(child));
+        }
+
+        HeldWave? last = wave.Children.LastOrDefault(child =>
+            child.Pivots.Count > 0 && child.Pivots[^1].TimeUtc.ToUniversalTime() == parentEnd);
+        DateTime limit = last?.Pivots[0].TimeUtc.ToUniversalTime() ?? parentEnd;
+        return wave.Children.FirstOrDefault(child =>
+            child.Pivots.Count > 0
+            && !taken.Contains(child)
+            && child.Pivots[0].TimeUtc.ToUniversalTime() < limit
+            && SlotKeeps(wave.Family, waveIndex, waves, child, bars, style));
     }
 
     private static bool ChildStillOpen(HeldWave child, HeldPivot waveEnd, IReadOnlyList<Bar> bars)
@@ -341,6 +365,8 @@ public static class HeldCountUpdater
             return DiagonalStyle.Unassigned;
         if (wave.Children.Count == 5 && wave.Children.All(child => child.Family == PatternFamily.Zigzag))
             return DiagonalStyle.Ending;
+        if (wave.Children.Count == 5 && wave.Children.All(child => child.Family is not (PatternFamily.Impulse or PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal)))
+            return DiagonalStyle.Leading;
         if (wave.Children.Any(child => child.Family == PatternFamily.Impulse))
             return DiagonalStyle.Leading;
         return DiagonalStyle.Ending;
