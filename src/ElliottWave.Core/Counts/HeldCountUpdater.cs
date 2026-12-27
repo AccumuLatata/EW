@@ -183,14 +183,35 @@ public static class HeldCountUpdater
                 }
             }
 
-            if (request.ClampedDepth <= 1)
+            if (combination && LegFromPivots(wave, i, waves, pivots, bars) is HeldWave sliced
+                && ChildKeeps(wave.Family, i, waves, sliced, bars, style))
+            {
+                children.Add(sliced);
+                previousEnd = sliced.Pivots[^1];
                 continue;
+            }
+
+            if (request.ClampedDepth <= 1)
+            {
+                if (existing is not null && ChildKeeps(wave.Family, i, waves, existing, bars, style))
+                {
+                    children.Add(existing);
+                    previousEnd = existing.Pivots[^1];
+                }
+
+                continue;
+            }
 
             HeldWave? found = SearchChild(wave, i, waves, waveStart, waveEnd, bars, request, style);
             if (found is not null && !OverlapsLater(wave, found, children))
             {
                 children.Add(found);
                 previousEnd = found.Pivots[^1];
+            }
+            else if (existing is not null && ChildKeeps(wave.Family, i, waves, existing, bars, style))
+            {
+                children.Add(existing);
+                previousEnd = existing.Pivots[^1];
             }
         }
 
@@ -210,6 +231,9 @@ public static class HeldCountUpdater
         if (existing is { Pivots.Count: > 0 })
             return existing.Pivots[^1];
 
+        if (LegSlice(wave.Family, pivots, waveIndex + 1) is HeldPivot[] nextSlice)
+            return nextSlice[0];
+
         DateTime after = (previousEnd ?? pivots[0]).TimeUtc.ToUniversalTime();
         DateTime parentEnd = pivots[^1].TimeUtc.ToUniversalTime();
         HeldWave? next = wave.Children
@@ -220,6 +244,31 @@ public static class HeldCountUpdater
             .OrderBy(child => child.Pivots[0].TimeUtc)
             .FirstOrDefault();
         return next?.Pivots[0] ?? pivots[^1];
+    }
+
+    private static HeldWave? LegFromPivots(HeldWave wave, int waveIndex, int waves, IReadOnlyList<HeldPivot> pivots, IReadOnlyList<Bar> bars)
+    {
+        if (waveIndex >= waves || LegSlice(wave.Family, pivots, waveIndex) is not HeldPivot[] slice)
+            return null;
+        if (!Passes(PatternFamily.Zigzag, wave.Direction, slice, bars, out _))
+            return null;
+        return new HeldWave(
+            PatternFamily.Zigzag,
+            Degree.Child(wave.Degree),
+            wave.Direction,
+            PhaseOf(PatternFamily.Zigzag, slice.Length, bars, slice[^1].TimeUtc),
+            slice,
+            []);
+    }
+
+    private static HeldPivot[]? LegSlice(PatternFamily family, IReadOnlyList<HeldPivot> pivots, int waveIndex)
+    {
+        if (family is not (PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag))
+            return null;
+        int legs = family == PatternFamily.TripleZigzag ? 3 : 2;
+        if (waveIndex < 0 || waveIndex >= legs || pivots.Count != legs * 4)
+            return null;
+        return pivots.Skip(waveIndex * 4).Take(4).ToArray();
     }
 
     private static bool OverlapsLater(HeldWave wave, HeldWave found, List<HeldWave> taken)
@@ -355,11 +404,11 @@ public static class HeldCountUpdater
         if (request.ClampedDepth > 2)
         {
             List<Pattern> nested = NestedSearch.Complete(bars, span, scanned, request.ClampedDepth - 1, Degree.Child(parent.Degree));
-            if (PickChild(nested, parent.Family, waveIndex, waves, origin, endUtc, endConfirmed, bars, style) is not null)
+            if (PickChild(nested, parent, waveIndex, waves, origin, endUtc, endConfirmed, bars, style) is not null)
                 built = nested;
         }
 
-        Pattern? best = PickChild(built, parent.Family, waveIndex, waves, origin, endUtc, endConfirmed, bars, style);
+        Pattern? best = PickChild(built, parent, waveIndex, waves, origin, endUtc, endConfirmed, bars, style);
         return best is null ? null : HeldCount.TreeFrom(best);
     }
 
@@ -380,7 +429,7 @@ public static class HeldCountUpdater
 
     private static Pattern? PickChild(
         IReadOnlyList<Pattern> built,
-        PatternFamily parent,
+        HeldWave parent,
         int waveIndex,
         int waves,
         HeldPivot origin,
@@ -390,14 +439,15 @@ public static class HeldCountUpdater
         DiagonalStyle style) =>
         built
             .Where(pattern => pattern.Origin.TimeUtc.ToUniversalTime() == origin.TimeUtc.ToUniversalTime()
-                || parent is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree
+                || parent.Family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree
                     && pattern.Origin.TimeUtc.ToUniversalTime() >= origin.TimeUtc.ToUniversalTime())
-            .Where(pattern => CombinationEndFits(parent, waveIndex, waves, pattern, endUtc, endConfirmed))
-            .Where(pattern => FitsSlot(parent, waveIndex, waves, pattern, style))
+            .Where(pattern => CombinationEndFits(parent.Family, waveIndex, waves, pattern, endUtc, endConfirmed))
+            .Where(pattern => CombinationLegEndsOnParentPivot(parent, waveIndex, waves, pattern, endUtc))
+            .Where(pattern => FitsSlot(parent.Family, waveIndex, waves, pattern, style))
             .Where(pattern => Passes(pattern.Family, pattern.Direction, pattern.Pivots.Select(pivot => new HeldPivot(pivot.TimeUtc, pivot.Kind, pivot.Price)).ToArray(), bars, out _))
             .OrderByDescending(pattern => pattern.End.TimeUtc.ToUniversalTime() == endUtc)
             .ThenByDescending(pattern =>
-                parent is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree
+                parent.Family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree
                 && waveIndex < waves - 1
                     ? pattern.End.TimeUtc.ToUniversalTime().Ticks
                     : 0)
@@ -405,6 +455,15 @@ public static class HeldCountUpdater
             .ThenByDescending(PatternRank.RankingScore)
             .ThenBy(pattern => pattern.End.BarIndex)
             .FirstOrDefault();
+
+    private static bool CombinationLegEndsOnParentPivot(HeldWave parent, int waveIndex, int waves, Pattern pattern, DateTime endUtc)
+    {
+        if (parent.Family is not (PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree)
+            || waveIndex == waves - 1)
+            return true;
+        DateTime end = pattern.End.TimeUtc.ToUniversalTime();
+        return end < endUtc && parent.Pivots.Any(pivot => pivot.TimeUtc.ToUniversalTime() == end);
+    }
 
     private static bool CombinationLegsPresent(HeldWave child)
     {

@@ -160,6 +160,43 @@ public class HoldOpenWaveTests
         Assert.True(update.Count.Tree.Children[1].Pivots[^1].TimeUtc < lastStart);
         Assert.Equal(lastStart, update.Count.Tree.Children[2].Pivots[0].TimeUtc);
         Assert.Equal(lastEnd, update.Count.Tree.Children[2].Pivots[^1].TimeUtc);
+        Assert.Equal(
+            triple.Children[1].Pivots.Select(pivot => pivot.TimeUtc),
+            update.Count.Tree.Children[1].Pivots.Select(pivot => pivot.TimeUtc));
+    }
+
+    [Fact]
+    public void Completed_combination_wave_keeps_its_family_when_inner_legs_are_missing()
+    {
+        double[] prices = [.. NestedImpulse.Take(16), 250, 275, 255, 270];
+        Bar[] bars = Points(prices);
+        var request = Depth3();
+        Pattern combo = ElliottWaveAnalyzer.Analyze(Points(NestedImpulse.Take(17).ToArray()), request).Members
+            .Select(member => member.Count)
+            .First(count => count.Family == PatternFamily.DoubleZigzag && count.Origin.BarIndex == 0 && count.End.BarIndex == 15 && count.Children.Count == 2);
+        Swing[] six =
+        [
+            new(0, 0, bars[0].TimeUtc, bars[0].Close, SwingKind.Low, false),
+            new(15, 15, bars[15].TimeUtc, bars[15].Close, SwingKind.High, false),
+            new(16, 16, bars[16].TimeUtc, bars[16].Close, SwingKind.Low, false),
+            new(17, 17, bars[17].TimeUtc, bars[17].Close, SwingKind.High, false),
+            new(18, 18, bars[18].TimeUtc, bars[18].Close, SwingKind.Low, false),
+            new(19, 19, bars[19].TimeUtc, bars[19].Close, SwingKind.High, false),
+        ];
+        Pattern triangle = Triangle.Classify(WaveDirection.Bullish, six)!;
+        HeldCount stored = HeldCount.FromPattern(triangle, "TEST", "1m", bars[^1].TimeUtc);
+        HeldWave empty = HeldCount.TreeFrom(combo) with { Children = [] };
+        HeldWave tree = stored.Tree with { Children = [empty] };
+        var cache = new AnalysisCache();
+        cache.LoadHoldText((stored with { Tree = tree, Id = HeldCount.Identity(stored.Family, tree) }).ToText());
+        cache.OnBarClose(bars, request, "TEST", "1m");
+
+        Assert.NotNull(cache.Counts.Held);
+        HeldWave restored = Assert.Single(cache.Counts.Held.Tree.Children);
+        Assert.Equal(PatternFamily.DoubleZigzag, restored.Family);
+        Assert.Equal(2, restored.Children.Count);
+        Assert.Equal(combo.Children[0].Pivots.Select(pivot => pivot.TimeUtc), restored.Children[0].Pivots.Select(pivot => pivot.TimeUtc));
+        Assert.Equal(combo.Children[1].Pivots.Select(pivot => pivot.TimeUtc), restored.Children[1].Pivots.Select(pivot => pivot.TimeUtc));
     }
 
     [Fact]
