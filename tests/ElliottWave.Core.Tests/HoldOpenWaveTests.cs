@@ -276,6 +276,29 @@ public class HoldOpenWaveTests
     }
 
     [Fact]
+    public void Completed_wave_keeps_its_stored_child_when_that_child_is_marked_open()
+    {
+        Bar[] prefix = Points(NestedImpulse.Take(16).ToArray());
+        var cache = new AnalysisCache();
+        cache.OnBarClose(prefix, Depth3(), "TEST", "1m");
+        Assert.True(cache.TryHoldShown("Primary", "TEST", "1m", prefix[^1].TimeUtc));
+        HeldCount stored = cache.Counts.Held!;
+        HeldWave waveA = stored.Tree.Children[0];
+        HeldWave openChild = waveA with { Phase = PatternPhase.Wave1, Pivots = waveA.Pivots.Take(2).ToArray(), Children = [] };
+        HeldWave tree = stored.Tree with { Children = [openChild, .. stored.Tree.Children.Skip(1)] };
+        var restored = new AnalysisCache();
+        restored.LoadHoldText((stored with { Tree = tree, Id = HeldCount.Identity(stored.Family, tree) }).ToText());
+        restored.OnBarClose(Points(NestedImpulse), Depth3(), "TEST", "1m");
+
+        Assert.NotNull(restored.Counts.Held);
+        Assert.False(restored.Counts.HoldNeedsReview);
+        Assert.Equal(waveA.Pivots.Take(2).Select(pivot => pivot.TimeUtc), restored.Counts.Held.Tree.Children[0].Pivots.Select(pivot => pivot.TimeUtc));
+        Assert.Equal(1, restored.Counts.HeldPattern!.Children[0].End.BarIndex);
+        Assert.Equal(7, restored.Counts.HeldPattern.Pivots[1].BarIndex);
+        Assert.Equal(stored.Tree.Children[1].Pivots.Select(pivot => pivot.TimeUtc), restored.Counts.Held.Tree.Children[1].Pivots.Select(pivot => pivot.TimeUtc));
+    }
+
+    [Fact]
     public void Held_update_plus_proposal_search_stays_inside_the_budget()
     {
         var bars = new Bar[2000];

@@ -165,7 +165,7 @@ public static class HeldCountUpdater
             HeldPivot waveEnd = combination
                 ? CombinationEnd(wave, i, waves, pivots, existing, previousEnd)
                 : pivots[Math.Min(i + 1, pivots.Count - 1)];
-            bool childOpen = existing is not null && ChildStillOpen(existing, waveEnd, bars);
+            bool childOpen = open && existing is not null && ChildStillOpen(existing, waveEnd, bars);
             if (!open && !childOpen && existing is not null && ChildKeeps(wave.Family, i, waves, existing, bars, style) && CombinationLegsPresent(existing))
             {
                 children.Add(existing);
