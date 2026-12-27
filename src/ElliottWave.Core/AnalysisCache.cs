@@ -75,12 +75,13 @@ public sealed class AnalysisCache
     public bool TrySaveScenario(string? choice, string symbol, string period, DateTime savedAtUtc)
     {
         Pattern? shown = Counts.ScenarioPattern ?? (Counts.Held is not null ? Counts.HeldPattern : Counts.Choose(choice));
-        HeldCount? saved = HoldAction.TryHold(shown, symbol, period, savedAtUtc, out string notice);
-        if (saved is null || shown is null)
+        if (shown is null)
         {
-            HoldNotice = notice;
+            HoldNotice = HoldAction.NoInvalidation;
             return false;
         }
+
+        HeldCount saved = HeldCount.FromPattern(shown, symbol, period, savedAtUtc);
 
         string id = ScenarioBook.IdOf(saved);
         if (scenarios.Any(item => item.Id == id))
@@ -104,9 +105,11 @@ public sealed class AnalysisCache
     public bool TryHoldScenario(string? id, DateTime holdTimeUtc)
     {
         Scenario? scenario = scenarios.FirstOrDefault(item => item.Id == id);
-        if (scenario is null || scenario.Invalidated)
+        if (scenario is null || scenario.Invalidated || !double.IsFinite(scenario.InvalidationPrice))
         {
-            HoldNotice = scenario is null ? "No saved scenario matches Scenario id." : "That scenario is invalidated.";
+            HoldNotice = scenario is null
+                ? "No saved scenario matches Scenario id."
+                : scenario.Invalidated ? "That scenario is invalidated." : HoldAction.NoInvalidation;
             return false;
         }
 
@@ -143,6 +146,8 @@ public sealed class AnalysisCache
             Pattern? pattern = HeldPattern.Restore(scenario.Count, Bars, LastTick, LastAtr);
             if (pattern is null)
                 continue;
+            if (!double.IsFinite(scenario.InvalidationPrice))
+                continue;
             pattern = pattern with { InvalidationPrice = scenario.InvalidationPrice };
             foreach (Bar bar in Bars)
             {
@@ -172,14 +177,18 @@ public sealed class AnalysisCache
     private void AttachScenarios()
     {
         Pattern? shown = null;
+        bool scenarioHeld = false;
         if (!string.IsNullOrEmpty(selectedScenarioId))
         {
             Scenario? scenario = scenarios.FirstOrDefault(item => item.Id == selectedScenarioId);
             if (scenario is not null)
-                shown = HeldPattern.Restore(scenario.Count, Bars, LastTick, LastAtr);
+            {
+                scenarioHeld = scenario.Held && Counts.Held is not null;
+                shown = scenarioHeld ? Counts.HeldPattern : HeldPattern.Restore(scenario.Count, Bars, LastTick, LastAtr);
+            }
         }
 
-        Counts = Counts with { Scenarios = scenarios.ToArray(), ScenarioPattern = shown };
+        Counts = Counts with { Scenarios = scenarios.ToArray(), ScenarioPattern = shown, ScenarioHeld = scenarioHeld };
     }
 
     public void LoadHoldText(string? text)

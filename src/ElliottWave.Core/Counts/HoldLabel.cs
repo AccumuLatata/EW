@@ -14,6 +14,8 @@ public static class HoldLabel
     public static string? Name(CountSet counts)
     {
         ArgumentNullException.ThrowIfNull(counts);
+        if (counts.ScenarioPattern is not null && !counts.ScenarioHeld)
+            return Proposal;
         if (counts.Held is null)
             return Proposal;
         if (counts.HoldNeedsReview)

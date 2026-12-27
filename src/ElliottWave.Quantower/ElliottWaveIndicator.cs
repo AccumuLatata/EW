@@ -414,6 +414,8 @@ public sealed class ElliottWaveIndicator : Indicator
                 if (cache.HoldEnded)
                 {
                     HoldText = "";
+                    ScenarioId = "";
+                    cache.SelectScenario("");
                     ScenarioText = cache.ScenarioText;
                     holdRevision = cache.HoldRevision;
                 }
@@ -1099,6 +1101,8 @@ public sealed class ElliottWaveIndicator : Indicator
         if (cache.HoldEnded)
         {
             HoldText = "";
+            ScenarioId = "";
+            cache.SelectScenario("");
             holdRevision = cache.HoldRevision;
         }
         else if (cache.Counts.Held is not null)

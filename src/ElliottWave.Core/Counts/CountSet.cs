@@ -14,7 +14,8 @@ public sealed record CountSet(
     bool HoldNeedsReview = false,
     string? HoldReviewRule = null,
     IReadOnlyList<Scenario>? Scenarios = null,
-    Pattern? ScenarioPattern = null)
+    Pattern? ScenarioPattern = null,
+    bool ScenarioHeld = false)
 {
     public static CountSet Empty { get; } = new(null, null);
 
