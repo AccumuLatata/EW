@@ -71,6 +71,15 @@ public class HoldSwingCapTests
         Assert.Contains("pivot bar is missing", cache.HoldNotice, StringComparison.Ordinal);
         Assert.False(cache.HoldEnded);
         Assert.Null(cache.Counts.HeldPattern);
+
+        cache.OnBarClose([], Depth1(), "TEST", "1m");
+
+        Assert.NotNull(cache.Counts.Held);
+        Assert.Equal(times, cache.Counts.Held.Tree.Pivots.Select(pivot => pivot.TimeUtc).ToArray());
+        Assert.True(cache.Counts.HoldNeedsReview);
+        Assert.Equal("Held, needs review", HoldLabel.Name(cache.Counts));
+        Assert.Contains("pivot bar is missing", cache.HoldNotice, StringComparison.Ordinal);
+        Assert.False(cache.HoldEnded);
     }
 
     [Fact]

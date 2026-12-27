@@ -15,10 +15,9 @@ public static class HeldCountUpdater
         ArgumentNullException.ThrowIfNull(stored);
         ArgumentNullException.ThrowIfNull(bars);
         ArgumentNullException.ThrowIfNull(request);
-        if (bars.Count == 0 || stored.Tree.Pivots.Count == 0)
+        if (stored.Tree.Pivots.Count == 0)
             return new HeldUpdate(stored, false, "");
-
-        if (MissingPivotBar(stored, bars))
+        if (bars.Count == 0 || MissingPivotBar(stored, bars))
             return new HeldUpdate(stored, true, "The pivot bar is missing.");
 
         // Stored pivots stay available even when proposal search keeps only the last 64 swings.
