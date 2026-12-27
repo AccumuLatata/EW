@@ -214,13 +214,10 @@ public static class HeldCountUpdater
                 && !taken.Contains(child));
         }
 
-        HeldWave? last = wave.Children.LastOrDefault(child =>
-            child.Pivots.Count > 0 && child.Pivots[^1].TimeUtc.ToUniversalTime() == parentEnd);
-        DateTime limit = last?.Pivots[0].TimeUtc.ToUniversalTime() ?? parentEnd;
         return wave.Children.FirstOrDefault(child =>
             child.Pivots.Count > 0
             && !taken.Contains(child)
-            && child.Pivots[0].TimeUtc.ToUniversalTime() < limit
+            && child.Pivots[^1].TimeUtc.ToUniversalTime() != parentEnd
             && SlotKeeps(wave.Family, waveIndex, waves, child, bars, style));
     }
 
@@ -329,6 +326,9 @@ public static class HeldCountUpdater
                 || parent is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree
                     && pattern.Origin.TimeUtc.ToUniversalTime() >= origin.TimeUtc.ToUniversalTime())
             .Where(pattern => pattern.End.TimeUtc.ToUniversalTime() == endUtc || !endConfirmed && pattern.End.TimeUtc.ToUniversalTime() <= endUtc)
+            .Where(pattern => parent is not (PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree)
+                || waveIndex == waves - 1
+                || pattern.End.TimeUtc.ToUniversalTime() != endUtc)
             .Where(pattern => FitsSlot(parent, waveIndex, waves, pattern, style))
             .Where(pattern => Passes(pattern.Family, pattern.Direction, pattern.Pivots.Select(pivot => new HeldPivot(pivot.TimeUtc, pivot.Kind, pivot.Price)).ToArray(), bars, out _))
             .OrderByDescending(pattern => pattern.End.TimeUtc.ToUniversalTime() == endUtc)
@@ -365,7 +365,9 @@ public static class HeldCountUpdater
             return DiagonalStyle.Unassigned;
         if (wave.Children.Count == 5 && wave.Children.All(child => child.Family == PatternFamily.Zigzag))
             return DiagonalStyle.Ending;
-        if (wave.Children.Count == 5 && wave.Children.All(child => child.Family is not (PatternFamily.Impulse or PatternFamily.ContractingDiagonal or PatternFamily.ExpandingDiagonal)))
+        if (wave.Children.Any(child => child.Family is PatternFamily.RegularFlat or PatternFamily.ExpandedFlat or PatternFamily.RunningFlat
+            or PatternFamily.ContractingTriangle or PatternFamily.BarrierTriangle or PatternFamily.ExpandingTriangle
+            or PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree))
             return DiagonalStyle.Leading;
         if (wave.Children.Any(child => child.Family == PatternFamily.Impulse))
             return DiagonalStyle.Leading;
