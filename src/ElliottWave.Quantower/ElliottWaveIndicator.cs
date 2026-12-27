@@ -523,7 +523,7 @@ public sealed class ElliottWaveIndicator : Indicator
             HoldId(),
             holdRevision);
         EvidenceSelection? emphasis = SharedCounts.Read(SymbolName(), PeriodName())?.Selection;
-        string display = $"{Shown}|{LatticeCount}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowChartReading}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}|{LabelPlate.ToArgb()}|{LabelText.ToArgb()}|{ScenarioId}";
+        string display = $"{Shown}|{LatticeCount}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowChartReading}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}|{LabelPlate.ToArgb()}|{LabelText.ToArgb()}|{ScenarioId}|{FramePeriod}";
         bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis) || pendingHold || pendingNext || pendingSave || pendingScenarioHold || pendingDelete;
         if (analyzed)
         {
@@ -575,7 +575,7 @@ public sealed class ElliottWaveIndicator : Indicator
 
         PublishFrame();
         string? frameNotice = FrameNotice();
-        if (analyzed && drawnBars.Count > 0)
+        if (drawnBars.Count > 0)
             cache.RecordFrameOutside(drawnBars[^1].TimeUtc, frameNotice is not null && frameNotice.Contains(HigherFrame.Outside, StringComparison.Ordinal));
         ChangeLogText = cache.ChangeLogText;
         SharedCounts.Publish(SymbolName(), PeriodName(), cache.Counts, Shown, cache.LastAtr, PriceFormat(), cache.LastPrice, ShownChoice(), frameNotice, cache.Events);
