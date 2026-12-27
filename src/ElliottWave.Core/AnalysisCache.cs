@@ -22,6 +22,7 @@ public sealed class AnalysisCache
     private readonly HashSet<DateTime> heldDeveloping = [];
     private readonly List<Scenario> scenarios = [];
     private string selectedScenarioId = "";
+    private string heldScenarioId = "";
 
     public int AnalyzeCalls { get; private set; }
 
@@ -63,6 +64,7 @@ public sealed class AnalysisCache
     {
         scenarios.Clear();
         scenarios.AddRange(ScenarioBook.Parse(text));
+        heldScenarioId = scenarios.FirstOrDefault(item => item.Held)?.Id ?? "";
         AttachScenarios();
     }
 
@@ -115,6 +117,7 @@ public sealed class AnalysisCache
         }
 
         storedHold = scenario.Count with { HoldTimeUtc = holdTimeUtc };
+        heldScenarioId = scenario.Id;
         HoldNotice = "";
         HoldEnded = false;
         HoldRevision++;
@@ -164,15 +167,23 @@ public sealed class AnalysisCache
 
     private void ClearScenarioHold()
     {
+        heldScenarioId = "";
         for (int i = 0; i < scenarios.Count; i++)
             scenarios[i] = scenarios[i] with { Held = false };
     }
 
     private void SyncScenarioHold()
     {
-        string heldId = storedHold?.Id ?? "";
+        if (storedHold is null)
+        {
+            ClearScenarioHold();
+            return;
+        }
+
+        if (heldScenarioId.Length == 0 || scenarios.All(item => item.Id != heldScenarioId))
+            heldScenarioId = scenarios.FirstOrDefault(item => item.Count.Id == storedHold.Id)?.Id ?? "";
         for (int i = 0; i < scenarios.Count; i++)
-            scenarios[i] = scenarios[i] with { Held = scenarios[i].Count.Id == heldId && heldId.Length > 0 };
+            scenarios[i] = scenarios[i] with { Held = scenarios[i].Id == heldScenarioId && heldScenarioId.Length > 0 };
     }
 
     private void AttachScenarios()
@@ -181,7 +192,7 @@ public sealed class AnalysisCache
         bool scenarioHeld = false;
         if (!string.IsNullOrEmpty(selectedScenarioId))
         {
-            Scenario? scenario = scenarios.FirstOrDefault(item => item.Id == selectedScenarioId);
+            Scenario? scenario = scenarios.FirstOrDefault(item => item.Id == selectedScenarioId || ScenarioBook.Label(item) == selectedScenarioId);
             if (scenario is not null)
             {
                 scenarioHeld = scenario.Held && Counts.Held is not null;

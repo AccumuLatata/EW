@@ -73,6 +73,6 @@ public static class ScenarioBook
     {
         HeldPivot origin = scenario.Count.Tree.Pivots[0];
         string state = scenario.Invalidated ? "invalidated" : scenario.Held ? "held" : "saved";
-        return $"{scenario.Count.Degree} {scenario.Count.Family} {origin.TimeUtc.ToString("o", CultureInfo.InvariantCulture)} {state}";
+        return $"{scenario.Id} {scenario.Count.Degree} {scenario.Count.Family} {origin.TimeUtc.ToString("o", CultureInfo.InvariantCulture)} {state}";
     }
 }
