@@ -76,6 +76,19 @@ public class HoldOpenWaveTests
         Assert.True(cache.Counts.HeldPattern.Children.Count(child => child.Status == PivotStatus.Confirmed) > confirmed);
         Assert.Equal(PivotStatus.Confirmed, cache.Counts.HeldPattern.Children[^1].Status);
         Assert.False(cache.Counts.HoldNeedsReview);
+
+        var open = new AnalysisCache();
+        Bar[] developing = Points(NestedImpulse.Take(16).ToArray());
+        open.OnBarClose(developing, Depth3(), "TEST", "1m");
+        Assert.True(open.TryHoldShown("Primary", "TEST", "1m", developing[^1].TimeUtc));
+        HeldCount stored = open.Counts.Held!;
+        HeldWave stripped = stored.Tree with { Children = stored.Tree.Children.Take(stored.Tree.Children.Count - 1).ToArray() };
+        var restored = new AnalysisCache();
+        restored.LoadHoldText((stored with { Tree = stripped, Id = HeldCount.Identity(stored.Family, stripped) }).ToText());
+        restored.OnBarClose(developing, Depth3(), "TEST", "1m");
+        Assert.NotNull(restored.Counts.HeldPattern);
+        Assert.True(restored.Counts.HeldPattern.Children.Count > stripped.Children.Count);
+        Assert.Equal(stored.Tree.Children[0].Pivots.Select(pivot => pivot.TimeUtc), restored.Counts.Held!.Tree.Children[0].Pivots.Select(pivot => pivot.TimeUtc));
     }
 
     [Fact]

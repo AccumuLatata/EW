@@ -156,14 +156,17 @@ public static class HeldCountUpdater
 
             if (existing is not null)
             {
-                children.Add(UpdateOpenChild(stored, existing, bars, request));
-                continue;
+                if (UpdateOpenChild(stored, existing, bars, request) is HeldWave updatedChild)
+                {
+                    children.Add(updatedChild);
+                    continue;
+                }
             }
 
             if (request.ClampedDepth <= 1)
                 continue;
 
-            HeldWave? found = SearchChild(wave, pivots[i], bars, request);
+            HeldWave? found = SearchChild(wave, pivots[i], pivots[i + 1], bars, request);
             if (found is not null)
                 children.Add(found);
         }
@@ -183,7 +186,7 @@ public static class HeldCountUpdater
         return end != waveEnd.TimeUtc.ToUniversalTime() && waveEnd.TimeUtc.ToUniversalTime() > end;
     }
 
-    private static HeldWave UpdateOpenChild(HeldCount stored, HeldWave child, IReadOnlyList<Bar> bars, AnalysisRequest request)
+    private static HeldWave? UpdateOpenChild(HeldCount stored, HeldWave child, IReadOnlyList<Bar> bars, AnalysisRequest request)
     {
         var childHold = new HeldCount(
             stored.Version,
@@ -197,10 +200,10 @@ public static class HeldCountUpdater
             stored.HoldTimeUtc,
             child);
         HeldUpdate update = Update(childHold, bars, request);
-        return update.NeedsReview ? child : update.Count.Tree;
+        return update.NeedsReview ? null : update.Count.Tree;
     }
 
-    private static HeldWave? SearchChild(HeldWave parent, HeldPivot origin, IReadOnlyList<Bar> bars, AnalysisRequest request)
+    private static HeldWave? SearchChild(HeldWave parent, HeldPivot origin, HeldPivot waveEnd, IReadOnlyList<Bar> bars, AnalysisRequest request)
     {
         IReadOnlyList<Swing> swings = ZigZag.Detect(bars, Atr.Reversal(bars, request.AtrLength, request.AtrMultiple));
         Swing[] span = swings
@@ -213,12 +216,22 @@ public static class HeldCountUpdater
         scanned.AddRange(CorrectiveScanner.Find(bars, span, request.ClampedSwingStep));
         scanned.AddRange(TriangleScanner.Find(span, request.ClampedSwingStep, scanned));
         scanned.AddRange(DiagonalScanner.Find(span, request.ClampedSwingStep));
-        int depth = Math.Max(1, request.ClampedDepth - 1);
-        List<Pattern> built = NestedSearch.Complete(bars, span, scanned, depth, Degree.Child(parent.Degree));
+        // Depth 1 finds the open-wave child. A deeper Complete can return no pattern on a short span.
+        List<Pattern> built = NestedSearch.Complete(bars, span, scanned, 1, Degree.Child(parent.Degree));
+        if (request.ClampedDepth > 2)
+        {
+            List<Pattern> nested = NestedSearch.Complete(bars, span, scanned, request.ClampedDepth - 1, Degree.Child(parent.Degree));
+            if (nested.Count > 0)
+                built = nested;
+        }
+        DateTime endUtc = waveEnd.TimeUtc.ToUniversalTime();
+        bool endConfirmed = bars.Count == 0 || bars[^1].TimeUtc.ToUniversalTime() != endUtc;
         Pattern? best = built
             .Where(pattern => pattern.Origin.TimeUtc.ToUniversalTime() == origin.TimeUtc.ToUniversalTime())
+            .Where(pattern => pattern.End.TimeUtc.ToUniversalTime() == endUtc || !endConfirmed && pattern.End.TimeUtc.ToUniversalTime() <= endUtc)
             .Where(pattern => Passes(pattern.Family, pattern.Direction, pattern.Pivots.Select(pivot => new HeldPivot(pivot.TimeUtc, pivot.Kind, pivot.Price)).ToArray(), bars, out _))
-            .OrderByDescending(PatternRank.RankingScore)
+            .OrderByDescending(pattern => pattern.End.TimeUtc.ToUniversalTime() == endUtc)
+            .ThenByDescending(PatternRank.RankingScore)
             .ThenBy(pattern => pattern.End.BarIndex)
             .FirstOrDefault();
         return best is null ? null : HeldCount.TreeFrom(best);
