@@ -66,10 +66,12 @@ public static class PointerMarks
             return false;
 
         int from = start + prefix.Length;
-        int end = notice.IndexOf('.', from);
+        int end = notice.IndexOf('\n', from);
         if (end < 0)
             end = notice.Length;
-        string text = notice[from..end];
+        string text = notice[from..end].Trim();
+        if (text.EndsWith('.'))
+            text = text[..^1];
         return DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out time);
     }
 

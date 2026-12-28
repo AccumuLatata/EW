@@ -33,6 +33,10 @@ public class PointerMarkTests
         Assert.Equal(nearest.TimeUtc, pin.TimeUtc);
         Assert.Equal(nearest.Price, pin.Price);
 
+        DateTime fractional = new(2026, 6, 1, 14, 0, 0, 250, DateTimeKind.Utc);
+        Assert.True(PointerMarks.TryPinnedTime("Origin pinned at " + fractional.ToString("o", CultureInfo.InvariantCulture) + ".", out DateTime parsed));
+        Assert.Equal(fractional, parsed);
+
         Bar[] impulse =
         [
             Bar.Point(0, 100),
