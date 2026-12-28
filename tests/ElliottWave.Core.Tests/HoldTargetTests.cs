@@ -56,6 +56,24 @@ public class HoldTargetTests
         ChartLine[] clusters = two.Lines.Where(line => line.Cluster).ToArray();
         Assert.NotEmpty(clusters);
         Assert.All(clusters, line => Assert.Contains("saved scenarios", line.Label, StringComparison.Ordinal));
+
+        Bar[] prefix = Points(CleanImpulse);
+        var open = new AnalysisCache();
+        open.OnBarClose(prefix, Depth1(), "TEST", "1m");
+        Assert.True(open.TryHoldShown("Primary", "TEST", "1m", prefix[^1].TimeUtc));
+        Bar[] fifth = Points(HeldImpulse);
+        open.OnBarClose(fifth, Depth1(), "TEST", "1m");
+        Assert.Equal(PatternPhase.Wave5, open.Counts.HeldPattern!.Phase);
+        Assert.Equal(ImpliedTrend.Up, CountNarrative.NextWaveDirection(open.Counts.HeldPattern));
+        Assert.True(open.TrySaveScenario("Primary", "TEST", "1m", fifth[^1].TimeUtc));
+        open.ReleaseHold();
+        Bar[] later = Points([100, 120, 110, 160, 145, 175, 168, 182, 170, 195]);
+        open.OnBarClose(later, Depth1(), "TEST", "1m");
+        LatticeMember complete = open.Counts.Members.First(item => item.Id == "Impulse|Minuette|2|9|2,3,4,5,6,9");
+        Assert.Equal(ImpliedTrend.Down, CountNarrative.NextWaveDirection(complete.Count));
+        Assert.True(open.TrySaveScenario(complete.Id, "TEST", "1m", later[^1].TimeUtc));
+        ChartScene split = open.Scene("Primary", new SceneOptions(false, false, false, ShowInvalidation: false, Targets: TargetMode.Clusters));
+        Assert.DoesNotContain(split.Lines, line => line.Cluster);
     }
 
     [Fact]

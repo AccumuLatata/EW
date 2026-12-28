@@ -79,7 +79,9 @@ public static class CountNarrative
         if (count.Phase == PatternPhase.Complete)
             return count.Direction == WaveDirection.Bullish ? ImpliedTrend.Down : ImpliedTrend.Up;
 
-        bool withPattern = count.Phase is PatternPhase.Wave2 or PatternPhase.Wave4 or PatternPhase.WaveB or PatternPhase.WaveD or PatternPhase.Connector;
+        bool withPattern = count.Phase is PatternPhase.Wave2 or PatternPhase.Wave4 or PatternPhase.Wave5
+            or PatternPhase.WaveB or PatternPhase.WaveC or PatternPhase.WaveD or PatternPhase.WaveE
+            or PatternPhase.Connector;
         bool bullish = withPattern
             ? count.Direction == WaveDirection.Bullish
             : count.Direction == WaveDirection.Bearish;
