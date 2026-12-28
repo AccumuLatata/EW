@@ -127,6 +127,23 @@ public class HoldTargetTests
         Assert.Equal(tripleLive.Max(line => Math.Max(line.Price1, line.Price2)), tripleStored.Max(line => Math.Max(line.Price1, line.Price2)));
         ChartScene tripleClusters = triple.Scene("Primary", new SceneOptions(false, false, false, ShowInvalidation: false, Targets: TargetMode.Clusters));
         Assert.Contains(tripleClusters.Lines, line => line.Cluster && line.Label.Contains("saved scenarios", StringComparison.Ordinal));
+
+        Bar[] sideways = Points([100, 80, 95, 85, 98, 88, 96, 86, 99, 89, 97]);
+        var sidewaysCache = new AnalysisCache();
+        sidewaysCache.OnBarClose(sideways, Depth3(), "TEST", "1m");
+        LatticeMember doubleThree = sidewaysCache.Counts.Members.First(item => item.Id == "DoubleThree|Subminuette|1|10|1,2,3,4,7,8,9,10");
+        LatticeMember nearby = sidewaysCache.Counts.Members.First(item => item.Id == "DoubleZigzag|Subminuette|3|10|3,4,5,6,7,8,9,10");
+        IReadOnlyList<ChartLine> threeLive = SceneBuilder.Targets(doubleThree.Count, sidewaysCache.LastAtr, sideways);
+        Assert.NotEmpty(threeLive);
+        Assert.True(sidewaysCache.TrySaveScenario(doubleThree.Id, "TEST", "1m", sideways[^1].TimeUtc));
+        Pattern? threeRestored = HeldPattern.Restore(sidewaysCache.Counts.Scenarios![0].Count, sideways, sidewaysCache.LastTick, sidewaysCache.LastAtr);
+        Assert.NotNull(threeRestored);
+        IReadOnlyList<ChartLine> threeStored = SceneBuilder.Targets(threeRestored, sidewaysCache.LastAtr, sideways);
+        Assert.Equal(threeLive.Min(line => Math.Min(line.Price1, line.Price2)), threeStored.Min(line => Math.Min(line.Price1, line.Price2)));
+        Assert.Equal(threeLive.Max(line => Math.Max(line.Price1, line.Price2)), threeStored.Max(line => Math.Max(line.Price1, line.Price2)));
+        Assert.True(sidewaysCache.TrySaveScenario(nearby.Id, "TEST", "1m", sideways[^1].TimeUtc));
+        ChartScene threeClusters = sidewaysCache.Scene("Primary", new SceneOptions(false, false, false, ShowInvalidation: false, Targets: TargetMode.Clusters));
+        Assert.DoesNotContain(threeClusters.Lines, line => line.Cluster);
     }
 
     [Fact]

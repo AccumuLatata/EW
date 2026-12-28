@@ -54,7 +54,7 @@ public static class HeldPattern
                 : PivotStatus.Developing,
         };
         if (IsCombination(wave.Family) && children.Count > 0)
-            pattern = pattern with { Fibs = CombinationFibs(children), Channels = children.SelectMany(child => child.Channels).ToArray() };
+            pattern = pattern with { Fibs = CombinationFibs(wave.Family, children), Channels = children.SelectMany(child => child.Channels).ToArray() };
         int latest = bars.Count == 0 ? -1 : bars[^1].Index;
         return LiveRules.Apply(pattern, tick, latest);
     }
@@ -62,22 +62,42 @@ public static class HeldPattern
     private static bool IsCombination(PatternFamily family) =>
         family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree;
 
-    private static FibEvidence[] CombinationFibs(IReadOnlyList<Pattern> children)
+    private static FibEvidence[] CombinationFibs(PatternFamily family, IReadOnlyList<Pattern> children)
     {
         var fibs = new List<FibEvidence>();
-        Pattern? previous = null;
         foreach (Pattern child in children)
-        {
             fibs.AddRange(child.Fibs);
-            if (previous is not null && previous.Direction == child.Direction)
-            {
-                fibs.AddRange(CorrectiveScorer.YVersusW(previous, child).Fibs);
-                previous = null;
-                continue;
-            }
 
-            if (previous is null || previous.Direction == child.Direction)
-                previous = child;
+        if (family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag)
+        {
+            Pattern? previous = null;
+            foreach (Pattern child in children)
+            {
+                if (previous is not null && previous.Direction == child.Direction)
+                {
+                    fibs.AddRange(CorrectiveScorer.YVersusW(previous, child).Fibs);
+                    break;
+                }
+
+                if (previous is null || previous.Direction == child.Direction)
+                    previous = child;
+            }
+        }
+        else if (family == PatternFamily.DoubleThree && children.Count >= 2)
+        {
+            Pattern w = children[0];
+            Pattern y = children[1];
+            double x = Math.Abs(y.Origin.Price - w.End.Price);
+            double wLength = Math.Abs(w.End.Price - w.Origin.Price);
+            fibs.Add(new FibEvidence(
+                "Combination X",
+                w.End.TimeUtc,
+                y.Origin.TimeUtc,
+                w.End.Price,
+                y.Origin.Price,
+                1,
+                wLength > 0 ? x / wLength : 0,
+                0));
         }
 
         return fibs.ToArray();
