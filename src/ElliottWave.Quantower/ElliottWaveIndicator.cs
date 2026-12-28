@@ -35,6 +35,9 @@ public sealed class ElliottWaveIndicator : Indicator
     private bool presetReady;
     private bool presetChanged;
     private string actionNotice = "";
+    private string pointerNotice = "";
+    private PointerMode seenPointer = PointerMode.Off;
+    private bool pointerChangedByClick;
     private bool menuActed;
     private int drawnHistoryCount = -1;
     private string? appliedDegreeText;
@@ -835,9 +838,9 @@ public sealed class ElliottWaveIndicator : Indicator
     {
         Pattern? count = cache.Counts.Shown(ShownChoice());
         if (count is null)
-            return WithActionNotice(WithCorrection(WithFrameNotice(WithHoldNotice("Elliott Wave: " + EmptyStatus() + (LogScale ? ", Log" : "")))));
+            return WithPointerFeedback(WithActionNotice(WithCorrection(WithFrameNotice(WithHoldNotice("Elliott Wave: " + EmptyStatus() + (LogScale ? ", Log" : ""))))));
         if (scene is null || (scene.Lines.Count == 0 && scene.Labels.Count == 0))
-            return WithActionNotice(WithCorrection(WithFrameNotice(WithHoldNotice("Elliott Wave: " + EmptyStatus() + (LogScale ? ", Log" : "")))));
+            return WithPointerFeedback(WithActionNotice(WithCorrection(WithFrameNotice(WithHoldNotice("Elliott Wave: " + EmptyStatus() + (LogScale ? ", Log" : ""))))));
 
         string fibs = ShowFibs ? "fibs on" : "fibs off";
         string channels = ShowChannels ? "channels on" : "channels off";
@@ -859,8 +862,33 @@ public sealed class ElliottWaveIndicator : Indicator
             status += "\n" + cache.Counts.Notice;
         if (!string.IsNullOrEmpty(actionNotice))
             status += "\n" + actionNotice;
-        return WithCorrection(WithFrameNotice(WithHoldNotice(status)));
+        return WithPointerFeedback(WithCorrection(WithFrameNotice(WithHoldNotice(status))));
     }
+
+    private string WithPointerFeedback(string status)
+    {
+        bool conflict = string.Equals(actionNotice, "Choose one action.", StringComparison.Ordinal);
+        string mode = PointerPrompt.Sentence(
+            PointerName(Pointer),
+            ParseAnalystPivots(AnalystPivotsUtc).Count,
+            cache.SelectedHeldPivot is not null,
+            conflict);
+        if (!string.IsNullOrEmpty(mode))
+            status += "\n" + mode;
+        if (!string.IsNullOrEmpty(pointerNotice))
+            status += "\n" + pointerNotice;
+        return status;
+    }
+
+    private static string PointerName(PointerMode mode) => mode switch
+    {
+        PointerMode.PinOrigin => "Pin origin",
+        PointerMode.ForcePivot => "Force pivot",
+        PointerMode.DeepenWave => "Deepen wave",
+        PointerMode.MarkAnalystPivot => "Mark analyst pivot",
+        PointerMode.MovePivot => "Move held pivot",
+        _ => "Off",
+    };
 
     private string WithActionNotice(string status) =>
         string.IsNullOrEmpty(actionNotice) ? status : status + "\n" + actionNotice;
@@ -1658,6 +1686,10 @@ public sealed class ElliottWaveIndicator : Indicator
     {
         menuActed = false;
         AdoptShiftedPointer(Pointer);
+        if (Pointer != seenPointer && !pointerChangedByClick)
+            pointerNotice = "";
+        pointerChangedByClick = false;
+        seenPointer = Pointer;
         int armed = (Pointer != PointerMode.Off ? 1 : 0)
             + (Hold != HoldMenu.Off ? 1 : 0)
             + (Scenario != ScenarioMenu.Off ? 1 : 0)
@@ -1675,6 +1707,7 @@ public sealed class ElliottWaveIndicator : Indicator
             }
 
             actionNotice = "Choose one action.";
+            pointerNotice = "";
             menuActed = true;
             return;
         }
@@ -1993,6 +2026,8 @@ public sealed class ElliottWaveIndicator : Indicator
         if (!CurrentChart.MainWindow.ClientRectangle.Contains(args.Location))
             return;
 
+        pointerNotice = "";
+        pointerChangedByClick = true;
         DateTime time = CurrentChart.MainWindow.CoordinatesConverter.GetTime(args.Location.X);
         DateTime barTime = NearestBarTime(time);
         string text = barTime.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
@@ -2005,6 +2040,8 @@ public sealed class ElliottWaveIndicator : Indicator
                     : null;
                 if (nearest is not null)
                     cache.SelectHeldPivot(nearest.TimeUtc);
+                else
+                    pointerNotice = PointerPrompt.NoHeldCount;
             }
             else if (cache.SelectedHeldPivot is DateTime selected)
             {
@@ -2024,6 +2061,7 @@ public sealed class ElliottWaveIndicator : Indicator
             }
 
             args.Handled = true;
+            CurrentChart?.RedrawBuffer();
             return;
         }
         else if (Pointer == PointerMode.DeepenWave)
@@ -2037,6 +2075,8 @@ public sealed class ElliottWaveIndicator : Indicator
                 DeepenOriginUtc = wave.Origin.TimeUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
                 DeepenEndUtc = wave.End.TimeUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
             }
+            else
+                pointerNotice = PointerPrompt.NoWave;
         }
         else if (Pointer == PointerMode.PinOrigin)
             PinnedOriginUtc = text;
@@ -2045,12 +2085,14 @@ public sealed class ElliottWaveIndicator : Indicator
             string mark = AnalystMark(barTime, args.Location.Y);
             AnalystPivotsUtc = string.IsNullOrEmpty(AnalystPivotsUtc) ? mark : AnalystPivotsUtc + "|" + mark;
             args.Handled = true;
+            CurrentChart?.RedrawBuffer();
             return;
         }
         else
             ForcedPivotsUtc = string.IsNullOrEmpty(ForcedPivotsUtc) ? text : ForcedPivotsUtc + "|" + text;
         Pointer = PointerMode.Off;
         args.Handled = true;
+        CurrentChart?.RedrawBuffer();
     }
 
     private static Pattern? WaveAt(Pattern pattern, DateTime barTime)
