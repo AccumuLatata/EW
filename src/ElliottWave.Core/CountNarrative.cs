@@ -69,6 +69,23 @@ public static class CountNarrative
 
     public static string NextWaveSentence(Pattern count) => NextWave(count);
 
+    /// <summary>
+    /// Direction of the next wave. A completed count points opposite its own direction.
+    /// An open count points with the wave that is still due.
+    /// </summary>
+    public static ImpliedTrend NextWaveDirection(Pattern count)
+    {
+        ArgumentNullException.ThrowIfNull(count);
+        if (count.Phase == PatternPhase.Complete)
+            return count.Direction == WaveDirection.Bullish ? ImpliedTrend.Down : ImpliedTrend.Up;
+
+        bool withPattern = count.Phase is PatternPhase.Wave2 or PatternPhase.Wave4 or PatternPhase.WaveB or PatternPhase.WaveD or PatternPhase.Connector;
+        bool bullish = withPattern
+            ? count.Direction == WaveDirection.Bullish
+            : count.Direction == WaveDirection.Bearish;
+        return bullish ? ImpliedTrend.Up : ImpliedTrend.Down;
+    }
+
     private static string NextWave(Pattern count)
     {
         if (count.Phase != PatternPhase.Complete)

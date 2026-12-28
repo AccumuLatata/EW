@@ -79,11 +79,19 @@ public static class DegreeSummary
         }
 
         string state = counts.Held is null ? HoldLabel.Proposal : HoldLabel.Held;
-        if (counts.Held is not null && counts.HeldPattern is Pattern held && string.Equals(held.Degree, degree, StringComparison.Ordinal))
+        if (counts.Held is not null && string.Equals(counts.Held.Degree, degree, StringComparison.Ordinal))
         {
-            exit = counts.HoldNeedsReview ? double.NaN : held.InvalidationPrice;
-            target = counts.HoldNeedsReview ? double.NaN : NearTarget(held, latestAtr);
-            current = held.Phase.ToString();
+            if (counts.HoldNeedsReview || counts.HeldPattern is null)
+            {
+                exit = double.NaN;
+                target = double.NaN;
+            }
+            else
+            {
+                exit = counts.HeldPattern.InvalidationPrice;
+                target = NearTarget(counts.HeldPattern, latestAtr);
+                current = counts.HeldPattern.Phase.ToString();
+            }
         }
 
         double rewardRisk = double.NaN;

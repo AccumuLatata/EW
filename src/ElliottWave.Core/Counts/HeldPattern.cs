@@ -112,7 +112,7 @@ public static class HeldPattern
             };
         }
 
-        return new Pattern(
+        Pattern bare = new(
             wave.Family,
             wave.Direction,
             wave.Degree,
@@ -128,6 +128,7 @@ public static class HeldPattern
             [],
             [],
             []);
+        return PhaseScore.Apply(bare, bars);
     }
 
     private static Swing[]? Map(IReadOnlyList<HeldPivot> pivots, IReadOnlyList<Bar> bars)

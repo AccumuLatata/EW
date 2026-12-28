@@ -80,7 +80,7 @@ public static class ConsensusClusters
             Pattern? pattern = HeldPattern.Restore(scenario.Count, bars ?? [], tickSize, latestAtr);
             if (pattern is null || SceneBuilder.Targets(pattern, latestAtr, bars).Count == 0)
                 continue;
-            restored.Add((scenario.Id, pattern, ElliottWave.Trend.Of(pattern)));
+            restored.Add((scenario.Id, pattern, CountNarrative.NextWaveDirection(pattern)));
         }
 
         if (restored.Count < 2)

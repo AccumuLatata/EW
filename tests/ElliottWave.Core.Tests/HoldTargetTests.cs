@@ -11,8 +11,8 @@ public class HoldTargetTests
         Bar[] prefix = Points(CleanImpulse);
         var cache = new AnalysisCache();
         cache.OnBarClose(prefix, Depth1(), "TEST", "1m");
-        Pattern lattice = LatticeImpulse(cache.Counts);
-        Assert.True(cache.TryHoldShown(LatticeMember.StableId(lattice), "TEST", "1m", prefix[^1].TimeUtc));
+        Assert.True(cache.TryHoldShown("Primary", "TEST", "1m", prefix[^1].TimeUtc));
+        Assert.NotEmpty(SceneBuilder.Targets(cache.Counts.HeldPattern!, cache.LastAtr, cache.Bars));
         ChartScene heldScene = cache.Scene("Primary", Targets());
         ChartLine[] heldTargets = heldScene.Lines.Where(line => line.Kind == StrokeKind.Target && !line.Cluster).ToArray();
         Assert.NotEmpty(heldTargets);
@@ -42,16 +42,20 @@ public class HoldTargetTests
         Bar[] bars = Points(CleanImpulse);
         var cache = new AnalysisCache();
         cache.OnBarClose(bars, Depth1(), "TEST", "1m");
-        Assert.True(cache.TrySaveScenario("Primary", "TEST", "1m", bars[^1].TimeUtc));
+        LatticeMember zigzag = cache.Counts.Members.First(item => item.Family == PatternFamily.Zigzag && item.Count.Origin.BarIndex == 2 && item.Count.End.BarIndex == 5);
+        Assert.True(cache.TrySaveScenario(zigzag.Id, "TEST", "1m", bars[^1].TimeUtc));
         ChartScene one = cache.Scene("Primary", new SceneOptions(false, false, false, ShowInvalidation: false, Targets: TargetMode.Clusters));
         Assert.DoesNotContain(one.Lines, line => line.Cluster);
 
         Pattern lattice = LatticeImpulse(cache.Counts);
         Assert.True(cache.TrySaveScenario(LatticeMember.StableId(lattice), "TEST", "1m", bars[^1].TimeUtc));
+        Assert.Equal(ImpliedTrend.Down, CountNarrative.NextWaveDirection(zigzag.Count));
+        Assert.Equal(ImpliedTrend.Down, CountNarrative.NextWaveDirection(lattice));
+        Assert.NotEqual(ElliottWave.Trend.Of(zigzag.Count), ElliottWave.Trend.Of(lattice));
         ChartScene two = cache.Scene("Primary", new SceneOptions(false, false, false, ShowInvalidation: false, Targets: TargetMode.Clusters));
         ChartLine[] clusters = two.Lines.Where(line => line.Cluster).ToArray();
-        if (clusters.Length > 0)
-            Assert.All(clusters, line => Assert.Contains("saved scenarios", line.Label, StringComparison.Ordinal));
+        Assert.NotEmpty(clusters);
+        Assert.All(clusters, line => Assert.Contains("saved scenarios", line.Label, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -78,6 +82,22 @@ public class HoldTargetTests
         Assert.Equal(summary.NearTarget, held.Target);
         Assert.Equal(cache.Counts.HeldPattern!.InvalidationPrice, held.Exit);
         Assert.Contains(HoldLabel.Held, DegreeSummary.Format(summary, "0.##"), StringComparison.Ordinal);
+
+        DateTime origin = cache.Counts.Held!.Tree.Pivots[0].TimeUtc;
+        cache.OnBarClose(bars.Where(bar => bar.TimeUtc != origin).ToArray(), Depth1(), "TEST", "1m");
+        Assert.True(cache.Counts.HoldNeedsReview);
+        Assert.Null(cache.Counts.HeldPattern);
+        SharedCounts.Publish("TEST", "1m", cache.Counts, CountSlot.Primary, cache.LastAtr, "0.##", cache.LastPrice);
+        ScreenerRow review = Assert.Single(Screener.Rows());
+        Assert.Equal(HoldLabel.Held, review.State);
+        Assert.False(double.IsFinite(review.Target));
+        Assert.False(double.IsFinite(review.Exit));
+        DegreeSummaryRow reviewSummary = DegreeSummary.Rows(cache.Counts, cache.LastPrice, cache.LastAtr)
+            .First(row => row.Degree == cache.Counts.Held!.Degree);
+        Assert.False(double.IsFinite(reviewSummary.NearTarget));
+        Assert.False(double.IsFinite(reviewSummary.Exit));
+        ChartScene reviewScene = cache.Scene("Primary", Targets());
+        Assert.DoesNotContain(reviewScene.Lines, line => line.Kind == StrokeKind.Target);
     }
 
     private static SceneOptions Targets() => new(false, false, false, ShowInvalidation: false, Targets: TargetMode.Selected);
