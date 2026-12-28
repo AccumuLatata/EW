@@ -46,6 +46,18 @@ public class HoldCorrectionTests
         Assert.Equal(112, cache.Counts.Held.Tree.Pivots[2].Price);
         Assert.Contains(cache.Events, item => item.Action == ChangeLog.Corrected && item.BarTimeUtc == legal);
 
+        var scenario = new AnalysisCache();
+        scenario.OnBarClose(bars, Depth1(), "TEST", "1m");
+        Assert.True(scenario.TrySaveScenario(LatticeMember.StableId(lattice), "TEST", "1m", bars[^1].TimeUtc));
+        string scenarioId = scenario.Counts.Scenarios![0].Id;
+        Assert.True(scenario.TryHoldScenario(scenarioId, bars[^1].TimeUtc));
+        Assert.True(scenario.TryMoveHeldPivot(wave2, legal, SwingKind.Low, 112));
+        Assert.Equal(112, scenario.Counts.Held!.Tree.Pivots[2].Price);
+        Assert.Equal(112, scenario.Counts.Scenarios![0].Count.Tree.Pivots[2].Price);
+        scenario.ReleaseHold();
+        scenario.SelectScenario(scenarioId);
+        Assert.Equal(112, scenario.Counts.ScenarioPattern!.Pivots[2].Price);
+
         cache.OnBarClose(bars, Depth1(), "TEST", "1m");
         Assert.Equal(legal, cache.Counts.Held!.Tree.Pivots[2].TimeUtc);
         Assert.Equal(112, cache.Counts.Held.Tree.Pivots[2].Price);

@@ -36,7 +36,7 @@ public static class SceneBuilder
     public static IReadOnlyList<ChartLine> Targets(Pattern count, double latestAtr = double.NaN, IReadOnlyList<Bar>? bars = null)
     {
         var lines = new List<ChartLine>();
-        AddTargets(count, lines, latestAtr, bars: bars);
+        AddTargets(count, lines, double.IsFinite(count.VisitAtr) ? count.VisitAtr : latestAtr, bars: bars);
         return lines;
     }
 
@@ -147,7 +147,7 @@ public static class SceneBuilder
             }
 
             if (options.ShowsSelectedTargets && !context)
-                AddTargets(count, lines, latestAtr, context, bars);
+                AddTargets(count, lines, double.IsFinite(count.VisitAtr) ? count.VisitAtr : latestAtr, context, bars);
 
             if (options.ShowFibs)
             {
@@ -316,7 +316,7 @@ public static class SceneBuilder
         }
 
         bool triangleOpen = PatternPositions.IsTriangle(count)
-            && (count.Status == PivotStatus.Developing || count.End.IsDeveloping || count.Phase != PatternPhase.Complete);
+            && (count.Status == PivotStatus.Developing || count.End.IsDeveloping || count.VisitDeveloping || count.Phase != PatternPhase.Complete);
         FibEvidence[] thrust = count.Fibs.Where(fib => fib.Name == "Triangle thrust").ToArray();
         if (!triangleOpen && thrust.Length >= 2)
         {
@@ -365,7 +365,7 @@ public static class SceneBuilder
     private static int ExpectedSign(Pattern count)
     {
         int sign = count.Direction == WaveDirection.Bullish ? 1 : -1;
-        if (count.End.IsDeveloping || count.Status == PivotStatus.Developing)
+        if (count.End.IsDeveloping || count.Status == PivotStatus.Developing || count.VisitDeveloping)
             return count.End.Kind == SwingKind.High ? 1 : -1;
         if (PatternPositions.IsTriangle(count) && count.Phase == PatternPhase.Complete)
             return sign;

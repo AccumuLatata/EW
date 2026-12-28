@@ -34,6 +34,9 @@ public static class ConsensusClusters
         IReadOnlyList<Bar>? bars)
     {
         ArgumentNullException.ThrowIfNull(counts);
+        if (counts.Scenarios is { Count: > 0 })
+            return FromScenarios(counts, latestAtr, tickSize, bars);
+
         var clusters = new List<VisitCluster>();
         foreach (ImpliedTrend direction in new[] { ImpliedTrend.Up, ImpliedTrend.Down })
         {
@@ -56,6 +59,57 @@ public static class ConsensusClusters
                     if (overlap.Length == 0)
                         continue;
                     clusters.Add(Visit(direction, overlap, bars));
+                }
+            }
+        }
+
+        return clusters;
+    }
+
+    private static IReadOnlyList<VisitCluster> FromScenarios(
+        CountSet counts,
+        double latestAtr,
+        double tickSize,
+        IReadOnlyList<Bar>? bars)
+    {
+        var restored = new List<(string Id, Pattern Count, ImpliedTrend Trend)>();
+        foreach (Scenario scenario in counts.Scenarios ?? [])
+        {
+            if (scenario.Invalidated)
+                continue;
+            HeldCount record = scenario.Held && counts.Held is not null ? counts.Held : scenario.Count;
+            Pattern? pattern = HeldPattern.Restore(record, bars ?? [], tickSize, latestAtr);
+            if (pattern is null || SceneBuilder.Targets(pattern, latestAtr, bars).Count == 0)
+                continue;
+            restored.Add((scenario.Id, pattern, CountNarrative.NextWaveDirection(pattern)));
+        }
+
+        if (restored.Count < 2)
+            return [];
+
+        var clusters = new List<VisitCluster>();
+        foreach (ImpliedTrend direction in new[] { ImpliedTrend.Up, ImpliedTrend.Down })
+        {
+            MemberTarget[] members = restored
+                .Where(item => item.Trend == direction)
+                .Select(item => TargetOf(new LatticeMember(item.Id, item.Count.Family, item.Count.Degree, 0, 0, item.Count.InvalidationPrice, "", item.Trend, item.Count), latestAtr, bars))
+                .Where(target => target is not null)
+                .Cast<MemberTarget>()
+                .ToArray();
+            if (members.Length < 2)
+                continue;
+
+            List<MemberTarget[]> priceClusters = ClusterPrices(members, Tolerance(tickSize, latestAtr));
+            List<MemberTarget[]> timeClusters = ClusterTimes(members);
+            foreach (MemberTarget[] price in priceClusters)
+            {
+                foreach (MemberTarget[] time in timeClusters)
+                {
+                    MemberTarget[] overlap = price.Where(item => time.Any(other => other.Id == item.Id)).ToArray();
+                    if (overlap.Length < 2)
+                        continue;
+                    VisitCluster cluster = Visit(direction, overlap, bars);
+                    clusters.Add(cluster with { Label = cluster.Label.Replace("Cluster ", "Cluster saved scenarios ", StringComparison.Ordinal) });
                 }
             }
         }

@@ -72,7 +72,9 @@ public sealed record Pattern(
     double GuidelineDenominator = 0,
     double GuidelinePenalty = 0,
     double? LimitPrice = null,
-    string LimitRule = "")
+    string LimitRule = "",
+    bool VisitDeveloping = false,
+    double VisitAtr = double.NaN)
 {
     public const string UnassignedDegree = "Unassigned";
 

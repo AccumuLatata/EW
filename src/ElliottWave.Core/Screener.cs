@@ -12,7 +12,8 @@ public sealed record ScreenerRow(
     double Target,
     double Exit,
     double RewardRisk,
-    bool Published);
+    bool Published,
+    string State = "");
 
 /// <summary>
 /// Ranks published charts from stored DAY-28 summary fields. It does not analyze.
@@ -50,16 +51,21 @@ public static class Screener
         string reward = double.IsFinite(row.RewardRisk) ? row.RewardRisk.ToString("0.##", CultureInfo.InvariantCulture) : "none";
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{row.Symbol} {row.Period} {row.Degree} {row.CurrentWave} {row.Agreement} {row.Trend} target {target} exit {exit} R/R {reward}");
+            $"{row.Symbol} {row.Period} {row.State} {row.Degree} {row.CurrentWave} {row.Agreement} {row.Trend} target {target} exit {exit} R/R {reward}");
     }
 
     private static ScreenerRow FromPublished(SharedCount shared)
     {
         IReadOnlyList<DegreeSummaryRow> summary = DegreeSummary.Rows(shared.Counts, shared.LastPrice, shared.LastAtr);
-        Pattern? shown = string.IsNullOrWhiteSpace(shared.LatticeId) ? shared.Counts.Choose(shared.Slot) : shared.Counts.Choose(shared.LatticeId);
-        DegreeSummaryRow? row = shown is null
+        string choice = string.IsNullOrWhiteSpace(shared.LatticeId)
+            ? (shared.Slot == CountSlot.Alternate ? "Alternate" : "Primary")
+            : shared.LatticeId;
+        Pattern? shown = shared.Counts.Shown(choice);
+        string? degree = shared.Counts.Held?.Degree ?? shown?.Degree;
+        DegreeSummaryRow? row = degree is null
             ? summary.FirstOrDefault()
-            : summary.FirstOrDefault(item => item.Degree == shown.Degree) ?? summary.FirstOrDefault();
+            : summary.FirstOrDefault(item => item.Degree == degree)
+                ?? (shared.Counts.Held is null ? summary.FirstOrDefault() : null);
         if (row is null)
             return Empty(shared.Symbol, shared.Period) with { Published = true };
 
@@ -73,7 +79,8 @@ public static class Screener
             row.NearTarget,
             row.Exit,
             row.RewardRisk,
-            true);
+            true,
+            row.State);
     }
 
     public static string PriceFormat(string symbol, string period) =>

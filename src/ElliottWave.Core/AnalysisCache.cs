@@ -98,7 +98,22 @@ public sealed class AnalysisCache
             return false;
         }
 
-        HeldCount saved = HeldCount.FromPattern(shown, symbol, period, savedAtUtc);
+        HeldCount saved = HeldCount.FromPattern(shown, symbol, period, savedAtUtc, LastAtr);
+        HeldCount? source = Counts.ScenarioPattern is not null
+            ? FindScenario(selectedScenarioId)?.Count
+            : Counts.Held is not null ? storedHold : null;
+        if (source is not null)
+        {
+            DateTime visitTime = (source.VisitTimeUtc ?? source.HoldTimeUtc).ToUniversalTime();
+            if (saved.Tree.Pivots.All(pivot => pivot.TimeUtc.ToUniversalTime() <= visitTime))
+            {
+                saved = saved with
+                {
+                    VisitTimeUtc = visitTime,
+                    VisitAtr = source.VisitAtr ?? saved.VisitAtr,
+                };
+            }
+        }
 
         string id = ScenarioBook.IdOf(saved);
         if (scenarios.Any(item => item.Id == id))
@@ -131,7 +146,11 @@ public sealed class AnalysisCache
             return false;
         }
 
-        storedHold = scenario.Count with { HoldTimeUtc = holdTimeUtc };
+        storedHold = scenario.Count with
+        {
+            HoldTimeUtc = holdTimeUtc,
+            VisitTimeUtc = scenario.Count.VisitTimeUtc ?? scenario.Count.HoldTimeUtc,
+        };
         heldScenarioId = scenario.Id;
         HoldNotice = "";
         HoldEnded = false;
@@ -352,11 +371,30 @@ public sealed class AnalysisCache
     public bool TryHoldShown(string? choice, string symbol, string period, DateTime holdTimeUtc)
     {
         Pattern? shown = Counts.Shown(choice);
-        HeldCount? held = HoldAction.TryHold(shown, symbol, period, holdTimeUtc, out string notice);
+        HeldCount? held = HoldAction.TryHold(shown, symbol, period, holdTimeUtc, out string notice, LastAtr);
         if (held is null)
         {
             HoldNotice = notice;
             return false;
+        }
+
+        Scenario? selected = FindScenario(selectedScenarioId);
+        if (selected is not null && Counts.ScenarioPattern is not null && selected.Invalidated)
+        {
+            HoldNotice = "That scenario is invalidated.";
+            return false;
+        }
+
+        bool holdingSelected = selected is not null && Counts.ScenarioPattern is not null && !selected.Held;
+        if (holdingSelected)
+        {
+            held = selected!.Count with
+            {
+                HoldTimeUtc = holdTimeUtc,
+                VisitTimeUtc = selected.Count.VisitTimeUtc ?? selected.Count.HoldTimeUtc,
+                Symbol = symbol,
+                Period = period,
+            };
         }
 
         storedHold = held;
@@ -365,7 +403,7 @@ public sealed class AnalysisCache
         HoldRevision++;
         ClearHeldLevel();
         ApplyHold();
-        heldScenarioId = "";
+        heldScenarioId = holdingSelected ? selected!.Id : "";
         SyncScenarioHold();
         AttachScenarios();
         Write(holdTimeUtc, ChangeLog.Hold, HoldPrice());
@@ -388,7 +426,7 @@ public sealed class AnalysisCache
             return false;
         }
 
-        HeldCount? held = HoldAction.TryHold(proposal, symbol, period, holdTimeUtc, out string notice);
+        HeldCount? held = HoldAction.TryHold(proposal, symbol, period, holdTimeUtc, out string notice, LastAtr);
         if (held is null)
         {
             HoldNotice = notice;

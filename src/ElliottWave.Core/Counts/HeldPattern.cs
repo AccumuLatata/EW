@@ -14,16 +14,25 @@ public static class HeldPattern
         if (restored is null)
             return null;
 
+        bool visitDeveloping = held.Tree.Pivots.Count > 0
+            && held.Tree.Pivots[^1].TimeUtc.ToUniversalTime() == (held.VisitTimeUtc ?? held.HoldTimeUtc).ToUniversalTime();
         restored = restored with
         {
             Family = held.Family,
             Degree = held.Degree,
             Direction = held.Direction,
             Phase = held.Phase,
+            VisitDeveloping = visitDeveloping,
         };
-        restored = GuidelinePass.Apply([restored], tick, atr)[0];
+        DateTime visitTime = (held.VisitTimeUtc ?? held.HoldTimeUtc).ToUniversalTime();
+        bool frozenVisit = held.VisitAtr is double storedAtr
+            && double.IsFinite(storedAtr)
+            && held.Tree.Pivots.All(pivot => pivot.TimeUtc.ToUniversalTime() <= visitTime);
+        double zoneAtr = frozenVisit ? held.VisitAtr!.Value : atr;
+        restored = GuidelinePass.Apply([restored], tick, zoneAtr)[0];
         int latest = bars.Count == 0 ? -1 : bars[^1].Index;
-        return LiveRules.Apply(restored, tick, latest);
+        restored = LiveRules.Apply(restored, tick, latest);
+        return frozenVisit ? restored with { VisitAtr = zoneAtr, VisitDeveloping = visitDeveloping } : restored;
     }
 
     private static Pattern? RestoreWave(HeldWave wave, IReadOnlyList<Bar> bars, double tick)
@@ -53,8 +62,54 @@ public static class HeldPattern
                 ? PivotStatus.Confirmed
                 : PivotStatus.Developing,
         };
+        if (IsCombination(wave.Family) && wave.Phase == PatternPhase.Complete && children.Count > 0)
+            pattern = pattern with { Fibs = CombinationFibs(wave.Family, children), Channels = children.SelectMany(child => child.Channels).ToArray() };
         int latest = bars.Count == 0 ? -1 : bars[^1].Index;
         return LiveRules.Apply(pattern, tick, latest);
+    }
+
+    private static bool IsCombination(PatternFamily family) =>
+        family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree;
+
+    private static FibEvidence[] CombinationFibs(PatternFamily family, IReadOnlyList<Pattern> children)
+    {
+        var fibs = new List<FibEvidence>();
+        foreach (Pattern child in children)
+            fibs.AddRange(child.Fibs);
+
+        if (family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag)
+        {
+            Pattern? previous = null;
+            foreach (Pattern child in children)
+            {
+                if (previous is not null && previous.Direction == child.Direction)
+                {
+                    fibs.AddRange(CorrectiveScorer.YVersusW(previous, child).Fibs);
+                    break;
+                }
+
+                if (previous is null || previous.Direction == child.Direction)
+                    previous = child;
+            }
+        }
+        else if (family == PatternFamily.DoubleThree && children.Count >= 2)
+        {
+            Pattern w = children[0];
+            Pattern y = children[1];
+            double x = Math.Abs(y.Origin.Price - w.End.Price);
+            double wLength = Math.Abs(w.End.Price - w.Origin.Price);
+            fibs.Add(new FibEvidence(
+                "Combination X",
+                w.End.TimeUtc,
+                y.Origin.TimeUtc,
+                w.End.Price,
+                y.Origin.Price,
+                1,
+                wLength > 0 ? x / wLength : 0,
+                0));
+        }
+
+        return fibs.ToArray();
     }
 
     private static Pattern Decorate(HeldWave wave, IReadOnlyList<Swing> pivots, IReadOnlyList<Bar> bars)
@@ -102,7 +157,8 @@ public static class HeldPattern
             return triangle with { Degree = wave.Degree, Phase = wave.Phase };
 
         if (wave.Family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree
-            && pivots.Count >= 2)
+            && pivots.Count >= 4
+            && wave.Phase == PatternPhase.Complete)
         {
             CorrectiveScorer.Scored scored = CorrectiveScorer.Score(wave.Family, wave.Direction, pivots);
             return Corrective.Join(wave.Family, wave.Direction, pivots, scored, wave.Family.ToString()) with
@@ -112,7 +168,7 @@ public static class HeldPattern
             };
         }
 
-        return new Pattern(
+        Pattern bare = new(
             wave.Family,
             wave.Direction,
             wave.Degree,
@@ -128,6 +184,7 @@ public static class HeldPattern
             [],
             [],
             []);
+        return PhaseScore.Apply(bare, bars);
     }
 
     private static Swing[]? Map(IReadOnlyList<HeldPivot> pivots, IReadOnlyList<Bar> bars)

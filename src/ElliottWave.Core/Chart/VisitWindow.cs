@@ -20,7 +20,7 @@ public static class VisitWindow
             return false;
 
         Swing confirmed = LastConfirmed(count);
-        int pad = count.End.IsDeveloping || count.Status == PivotStatus.Developing ? VisitWindowPad : 0;
+        int pad = count.End.IsDeveloping || count.Status == PivotStatus.Developing || count.VisitDeveloping ? VisitWindowPad : 0;
         barsLong = duration + pad;
         start = TimeAt(bars, confirmed.BarIndex, confirmed.TimeUtc);
         end = TimeAt(bars, confirmed.BarIndex + barsLong, start);
@@ -60,7 +60,10 @@ public static class VisitWindow
         {
             if (!HasStored(count, "Time of A and C") && !count.Children.Any(child => HasStored(child, "Time of A and C")))
                 return false;
-            Pattern? previous = count.Children.LastOrDefault(child => !child.End.IsDeveloping && child.Status != PivotStatus.Developing)
+            Pattern? previous = count.Children.LastOrDefault(child =>
+                    !child.End.IsDeveloping
+                    && child.Status != PivotStatus.Developing
+                    && !(count.VisitDeveloping && ReferenceEquals(child, count.Children[^1])))
                 ?? count.Children.LastOrDefault();
             if (previous is null)
                 return false;
@@ -113,7 +116,7 @@ public static class VisitWindow
     {
         for (int i = count.Pivots.Count - 1; i >= 0; i--)
         {
-            if (!count.Pivots[i].IsDeveloping)
+            if (!count.Pivots[i].IsDeveloping && !(i == count.Pivots.Count - 1 && count.VisitDeveloping))
                 return count.Pivots[i];
         }
 
