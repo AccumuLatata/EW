@@ -14,12 +14,15 @@ public static class HeldPattern
         if (restored is null)
             return null;
 
+        bool visitDeveloping = held.Tree.Pivots.Count > 0
+            && held.Tree.Pivots[^1].TimeUtc.ToUniversalTime() == held.HoldTimeUtc.ToUniversalTime();
         restored = restored with
         {
             Family = held.Family,
             Degree = held.Degree,
             Direction = held.Direction,
             Phase = held.Phase,
+            VisitDeveloping = visitDeveloping,
         };
         restored = GuidelinePass.Apply([restored], tick, atr)[0];
         int latest = bars.Count == 0 ? -1 : bars[^1].Index;

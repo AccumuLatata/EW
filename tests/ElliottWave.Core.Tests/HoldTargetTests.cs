@@ -204,6 +204,34 @@ public class HoldTargetTests
         Assert.Equal(PatternPhase.Wave3, updated.Counts.Scenarios!.First(item => item.Id == heldScenario.Id).Count.Phase);
         updated.SelectScenario(heldScenario.Id);
         Assert.Equal(PatternPhase.Wave3, updated.Counts.ScenarioPattern!.Phase);
+
+        Bar[] freezePrefix = Points(CleanImpulse);
+        var frozen = new AnalysisCache();
+        frozen.OnBarClose(freezePrefix, Depth1(), "TEST", "1m");
+        Pattern frozenLattice = LatticeImpulse(frozen.Counts);
+        IReadOnlyList<ChartLine> heldLive = SceneBuilder.Targets(frozenLattice, frozen.LastAtr, freezePrefix);
+        Assert.True(frozen.TryHoldShown(LatticeMember.StableId(frozenLattice), "TEST", "1m", freezePrefix[^1].TimeUtc));
+        frozen.OnBarClose(Points(HeldImpulse), Depth1(), "TEST", "1m");
+        Assert.False(frozen.HoldEnded);
+        Assert.Equal(frozenLattice.Pivots.Select(pivot => pivot.Price), frozen.Counts.HeldPattern!.Pivots.Select(pivot => pivot.Price));
+        ChartScene frozenScene = frozen.Scene("Primary", Targets());
+        ChartLine[] frozenTargets = frozenScene.Lines.Where(line => line.Kind == StrokeKind.Target && !line.Cluster).ToArray();
+        Assert.Equal(heldLive.Min(line => Math.Min(line.Price1, line.Price2)), frozenTargets.Min(line => Math.Min(line.Price1, line.Price2)));
+        Assert.Equal(heldLive.Max(line => Math.Max(line.Price1, line.Price2)), frozenTargets.Max(line => Math.Max(line.Price1, line.Price2)));
+
+        var saved = new AnalysisCache();
+        saved.OnBarClose(freezePrefix, Depth1(), "TEST", "1m");
+        LatticeMember frozenZigzag = saved.Counts.Members.First(item => item.Family == PatternFamily.Zigzag && item.Count.Origin.BarIndex == 2 && item.Count.End.BarIndex == 5);
+        Assert.True(saved.TrySaveScenario(frozenZigzag.Id, "TEST", "1m", freezePrefix[^1].TimeUtc));
+        Assert.True(saved.TrySaveScenario(LatticeMember.StableId(frozenLattice), "TEST", "1m", freezePrefix[^1].TimeUtc));
+        saved.OnBarClose(Points(HeldImpulse), Depth1(), "TEST", "1m");
+        ChartScene laterClusters = saved.Scene("Primary", new SceneOptions(false, false, false, ShowInvalidation: false, Targets: TargetMode.Clusters));
+        Assert.Contains(laterClusters.Lines, line => line.Cluster && line.Label.Contains("saved scenarios", StringComparison.Ordinal));
+        saved.SelectScenario(saved.Counts.Scenarios![0].Id);
+        ChartScene savedScene = saved.Scene("Primary", Targets());
+        IReadOnlyList<ChartLine> zigzagLive = SceneBuilder.Targets(frozenZigzag.Count, saved.LastAtr, freezePrefix);
+        ChartLine[] savedDrawn = savedScene.Lines.Where(line => line.Kind == StrokeKind.Target && !line.Cluster).ToArray();
+        Assert.Equal(zigzagLive.Min(line => Math.Min(line.Price1, line.Price2)), savedDrawn.Min(line => Math.Min(line.Price1, line.Price2)));
     }
 
     [Fact]
@@ -272,6 +300,19 @@ public class HoldTargetTests
         Assert.Equal("Minor", keptRow.Degree);
         Assert.Equal(kept.NearTarget, keptRow.Target);
         Assert.Equal(kept.Exit, keptRow.Exit);
+
+        SharedCounts.Clear();
+        var scenarioHold = new AnalysisCache();
+        scenarioHold.OnBarClose(minute, Depth1(), "TEST", "1m");
+        Assert.True(scenarioHold.TrySaveScenario("Impulse|Minute|2|5|2,3,4,5", "TEST", "1m", minute[^1].TimeUtc));
+        Assert.True(scenarioHold.TryHoldShown(minor.Id, "TEST", "1m", minute[^1].TimeUtc));
+        scenarioHold.SelectScenario(scenarioHold.Counts.Scenarios![0].Id);
+        SharedCounts.Publish("TEST", "1m", scenarioHold.Counts, CountSlot.Primary, scenarioHold.LastAtr, "0.##", scenarioHold.LastPrice);
+        ScreenerRow scenarioRow = Assert.Single(Screener.Rows());
+        Assert.Equal("Minor", scenarioRow.Degree);
+        Assert.Equal(scenarioHold.Counts.HeldPattern!.InvalidationPrice, scenarioRow.Exit);
+        IReadOnlyList<ChartLine> minorZone = SceneBuilder.Targets(scenarioHold.Counts.HeldPattern, scenarioHold.LastAtr, scenarioHold.Bars);
+        Assert.Equal(minorZone.Min(line => Math.Min(line.Price1, line.Price2)), scenarioRow.Target);
 
         DateTime origin = cache.Counts.Held!.Tree.Pivots[0].TimeUtc;
         cache.OnBarClose(bars.Where(bar => bar.TimeUtc != origin).ToArray(), Depth1(), "TEST", "1m");

@@ -61,7 +61,7 @@ public static class Screener
             ? (shared.Slot == CountSlot.Alternate ? "Alternate" : "Primary")
             : shared.LatticeId;
         Pattern? shown = shared.Counts.Shown(choice);
-        string? degree = shown?.Degree ?? shared.Counts.Held?.Degree;
+        string? degree = shared.Counts.Held?.Degree ?? shown?.Degree;
         DegreeSummaryRow? row = degree is null
             ? summary.FirstOrDefault()
             : summary.FirstOrDefault(item => item.Degree == degree)
