@@ -13,7 +13,8 @@ public sealed record DegreeSummaryRow(
     string Trend,
     double NearTarget,
     double Exit,
-    double RewardRisk);
+    double RewardRisk,
+    string State = "Proposal");
 
 public static class DegreeSummary
 {
@@ -42,7 +43,7 @@ public static class DegreeSummary
             : "none";
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{row.Degree} {row.CurrentWave} {row.Agree}/{row.DegreeCount} {row.Trend} target {target} exit {exit} R/R {reward}");
+            $"{row.State} {row.Degree} {row.CurrentWave} {row.Agree}/{row.DegreeCount} {row.Trend} target {target} exit {exit} R/R {reward}");
     }
 
     private static DegreeSummaryRow Row(
@@ -77,6 +78,14 @@ public static class DegreeSummary
                 target = Median(prices);
         }
 
+        string state = counts.Held is null ? HoldLabel.Proposal : HoldLabel.Held;
+        if (counts.Held is not null && counts.HeldPattern is Pattern held && string.Equals(held.Degree, degree, StringComparison.Ordinal))
+        {
+            exit = counts.HoldNeedsReview ? double.NaN : held.InvalidationPrice;
+            target = counts.HoldNeedsReview ? double.NaN : NearTarget(held, latestAtr);
+            current = held.Phase.ToString();
+        }
+
         double rewardRisk = double.NaN;
         if (double.IsFinite(lastPrice) && double.IsFinite(target) && double.IsFinite(exit))
         {
@@ -85,7 +94,7 @@ public static class DegreeSummary
                 rewardRisk = Math.Abs(target - lastPrice) / risk;
         }
 
-        return new DegreeSummaryRow(degree, current, agree, members.Length, trend, target, exit, rewardRisk);
+        return new DegreeSummaryRow(degree, current, agree, members.Length, trend, target, exit, rewardRisk, state);
     }
 
     private static string Consensus(LatticeMember[] members)

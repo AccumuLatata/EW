@@ -1,0 +1,113 @@
+using Xunit;
+
+namespace ElliottWave.Tests;
+
+[Collection("SharedCounts")]
+public class HoldTargetTests
+{
+    [Fact]
+    public void Held_target_uses_the_held_count()
+    {
+        Bar[] prefix = Points(CleanImpulse);
+        var cache = new AnalysisCache();
+        cache.OnBarClose(prefix, Depth1(), "TEST", "1m");
+        Pattern lattice = LatticeImpulse(cache.Counts);
+        Assert.True(cache.TryHoldShown(LatticeMember.StableId(lattice), "TEST", "1m", prefix[^1].TimeUtc));
+        ChartScene heldScene = cache.Scene("Primary", Targets());
+        ChartLine[] heldTargets = heldScene.Lines.Where(line => line.Kind == StrokeKind.Target && !line.Cluster).ToArray();
+        Assert.NotEmpty(heldTargets);
+        double heldLow = heldTargets.Min(line => Math.Min(line.Price1, line.Price2));
+        double heldHigh = heldTargets.Max(line => Math.Max(line.Price1, line.Price2));
+        IReadOnlyList<ChartLine> stored = SceneBuilder.Targets(cache.Counts.HeldPattern!, cache.LastAtr, cache.Bars);
+        Assert.Equal(stored.Min(line => Math.Min(line.Price1, line.Price2)), heldLow);
+        Assert.Equal(stored.Max(line => Math.Max(line.Price1, line.Price2)), heldHigh);
+
+        int calls = cache.AnalyzeCalls;
+        cache.Scene("Primary", Targets());
+        Assert.Equal(calls, cache.AnalyzeCalls);
+
+        cache.OnBarClose(Points(HeldImpulse), Depth1(), "TEST", "1m");
+        Assert.NotEqual(PatternFamily.Impulse, cache.Counts.Primary!.Family);
+        ChartScene later = cache.Scene("Primary", Targets());
+        ChartLine[] laterTargets = later.Lines.Where(line => line.Kind == StrokeKind.Target && !line.Cluster).ToArray();
+        Assert.NotEmpty(laterTargets);
+        IReadOnlyList<ChartLine> heldStored = SceneBuilder.Targets(cache.Counts.HeldPattern!, cache.LastAtr, cache.Bars);
+        Assert.Equal(heldStored.Min(line => Math.Min(line.Price1, line.Price2)), laterTargets.Min(line => Math.Min(line.Price1, line.Price2)));
+        Assert.Equal(heldStored.Max(line => Math.Max(line.Price1, line.Price2)), laterTargets.Max(line => Math.Max(line.Price1, line.Price2)));
+    }
+
+    [Fact]
+    public void One_scenario_draws_no_cluster()
+    {
+        Bar[] bars = Points(CleanImpulse);
+        var cache = new AnalysisCache();
+        cache.OnBarClose(bars, Depth1(), "TEST", "1m");
+        Assert.True(cache.TrySaveScenario("Primary", "TEST", "1m", bars[^1].TimeUtc));
+        ChartScene one = cache.Scene("Primary", new SceneOptions(false, false, false, ShowInvalidation: false, Targets: TargetMode.Clusters));
+        Assert.DoesNotContain(one.Lines, line => line.Cluster);
+
+        Pattern lattice = LatticeImpulse(cache.Counts);
+        Assert.True(cache.TrySaveScenario(LatticeMember.StableId(lattice), "TEST", "1m", bars[^1].TimeUtc));
+        ChartScene two = cache.Scene("Primary", new SceneOptions(false, false, false, ShowInvalidation: false, Targets: TargetMode.Clusters));
+        ChartLine[] clusters = two.Lines.Where(line => line.Cluster).ToArray();
+        if (clusters.Length > 0)
+            Assert.All(clusters, line => Assert.Contains("saved scenarios", line.Label, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Screener_names_a_held_count()
+    {
+        SharedCounts.Clear();
+        Bar[] bars = Points(CleanImpulse);
+        var cache = new AnalysisCache();
+        cache.OnBarClose(bars, Depth1(), "TEST", "1m");
+        SharedCounts.Publish("TEST", "1m", cache.Counts, CountSlot.Primary, cache.LastAtr, "0.##", cache.LastPrice);
+        ScreenerRow proposal = Assert.Single(Screener.Rows());
+        Assert.Equal(HoldLabel.Proposal, proposal.State);
+        Assert.Contains(HoldLabel.Proposal, Screener.Format(proposal), StringComparison.Ordinal);
+
+        Pattern lattice = LatticeImpulse(cache.Counts);
+        Assert.True(cache.TryHoldShown(LatticeMember.StableId(lattice), "TEST", "1m", bars[^1].TimeUtc));
+        SharedCounts.Publish("TEST", "1m", cache.Counts, CountSlot.Primary, cache.LastAtr, "0.##", cache.LastPrice);
+        ScreenerRow held = Assert.Single(Screener.Rows());
+        Assert.Equal(HoldLabel.Held, held.State);
+        Assert.Contains(HoldLabel.Held, Screener.Format(held), StringComparison.Ordinal);
+        DegreeSummaryRow summary = DegreeSummary.Rows(cache.Counts, cache.LastPrice, cache.LastAtr)
+            .First(row => row.Degree == cache.Counts.HeldPattern!.Degree);
+        Assert.Equal(HoldLabel.Held, summary.State);
+        Assert.Equal(summary.NearTarget, held.Target);
+        Assert.Equal(cache.Counts.HeldPattern!.InvalidationPrice, held.Exit);
+        Assert.Contains(HoldLabel.Held, DegreeSummary.Format(summary, "0.##"), StringComparison.Ordinal);
+    }
+
+    private static SceneOptions Targets() => new(false, false, false, ShowInvalidation: false, Targets: TargetMode.Selected);
+
+    private static Pattern LatticeImpulse(CountSet counts)
+    {
+        LatticeMember? member = counts.Members.FirstOrDefault(item =>
+            item.Family == PatternFamily.Impulse
+            && item.Count.Pivots.Count == 6
+            && item.Count.Origin.BarIndex == 0);
+        Assert.NotNull(member);
+        return member.Count;
+    }
+
+    private static AnalysisRequest Depth1() => new(3, 0.05, 400, 5, 1, Degree.Minute);
+
+    private static readonly double[] CleanImpulse = [100, 120, 110, 160, 145, 175];
+
+    private static readonly double[] HeldImpulse = [100, 120, 110, 160, 145, 175, 168, 182];
+
+    private static Bar[] Points(double[] prices)
+    {
+        var bars = new Bar[prices.Length];
+        DateTime time = new(2026, 6, 1, 14, 0, 0, DateTimeKind.Utc);
+        for (int i = 0; i < prices.Length; i++)
+        {
+            bars[i] = new Bar(i, time, prices[i], prices[i], prices[i], prices[i], 1);
+            time = time.AddMinutes(1);
+        }
+
+        return bars;
+    }
+}
