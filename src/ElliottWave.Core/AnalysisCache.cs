@@ -23,6 +23,13 @@ public sealed class AnalysisCache
     private readonly List<Scenario> scenarios = [];
     private string selectedScenarioId = "";
     private string heldScenarioId = "";
+    private readonly List<ChangeEvent> changeLog = [];
+    private string loggedHoldState = "";
+    private bool frameOutsideLogged;
+    private string loggedPhaseNotice = "";
+    private DateTime? reviewBarTime;
+    private bool suppressInitialState;
+    private DateTime lastBarTimeUtc = DateTime.UnixEpoch;
 
     public int AnalyzeCalls { get; private set; }
 
@@ -53,6 +60,10 @@ public sealed class AnalysisCache
     public string ScenarioText => ScenarioBook.Format(scenarios);
 
     public IReadOnlyList<Scenario> Scenarios => scenarios;
+
+    public IReadOnlyList<ChangeEvent> Events => changeLog.ToArray();
+
+    public string ChangeLogText => ChangeLog.Format(changeLog);
 
     public string HoldId => storedHold?.Id ?? "";
 
@@ -126,6 +137,12 @@ public sealed class AnalysisCache
             scenarios[i] = scenarios[i] with { Held = scenarios[i].Id == scenario.Id };
         ApplyHold();
         AttachScenarios();
+        if (Counts.Held is not null)
+        {
+            Write(holdTimeUtc, ChangeLog.Hold, HoldPrice());
+            loggedHoldState = HoldLabel.Name(Counts) ?? "";
+        }
+
         return Counts.Held is not null;
     }
 
@@ -171,6 +188,110 @@ public sealed class AnalysisCache
         if (string.IsNullOrWhiteSpace(id))
             return null;
         return scenarios.FirstOrDefault(item => item.Id == id || id.StartsWith(item.Id + " ", StringComparison.Ordinal));
+    }
+
+    private void RecordHoldState(DateTime? touchBar)
+    {
+        string state = HoldLabel.Name(Counts with { ScenarioPattern = null, ScenarioHeld = false }) ?? "";
+        DateTime time = MarketTime();
+        if (Counts.Held is not null && state != loggedHoldState)
+        {
+            DateTime eventTime = state == HoldLabel.Complete ? ConfirmationBar() : ReviewTime();
+            if (!suppressInitialState && (touchBar is null || eventTime < touchBar))
+            {
+                if (state == HoldLabel.Complete)
+                    Write(eventTime, ChangeLog.Completed, Counts.Held.Family.ToString());
+                else if (state == HoldLabel.NeedsReview)
+                    Write(eventTime, ChangeLog.NeedsReview, Counts.HoldReviewRule ?? "");
+            }
+
+            loggedHoldState = state;
+            suppressInitialState = false;
+        }
+
+        if (Counts.Held is not null
+            && HoldNotice.Contains("invalidation moved", StringComparison.Ordinal)
+            && HoldNotice != loggedPhaseNotice)
+        {
+            DateTime eventTime = ConfirmationBar();
+            if (touchBar is null || eventTime < touchBar)
+            {
+                loggedPhaseNotice = HoldNotice;
+                Write(eventTime, ChangeLog.PhaseChanged, HoldNotice);
+            }
+        }
+    }
+
+    private DateTime? TouchBar()
+    {
+        if (storedHold is null || Counts.HeldPattern is not Pattern held)
+            return null;
+        DateTime holdTime = storedHold.HoldTimeUtc.ToUniversalTime();
+        foreach (Bar bar in Bars)
+        {
+            if (bar.TimeUtc.ToUniversalTime() < holdTime)
+                continue;
+            if (HeldInvalidation.BarTouched(held, bar))
+                return bar.TimeUtc;
+        }
+
+        return null;
+    }
+
+    private DateTime ConfirmationBar()
+    {
+        if (Counts.HeldPattern is not Pattern held)
+            return MarketTime();
+        foreach (Bar bar in Bars)
+        {
+            if (bar.TimeUtc > held.End.TimeUtc)
+                return bar.TimeUtc;
+        }
+
+        return held.End.TimeUtc;
+    }
+
+    private static bool TryPrice(string detail, out double price)
+    {
+        price = double.NaN;
+        int moved = detail.IndexOf(" to ", StringComparison.Ordinal);
+        string text = moved >= 0 ? detail[(moved + 4)..].Split(' ')[0] : detail;
+        return double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out price);
+    }
+
+    private DateTime MarketTime() => Bars.Count == 0 ? lastBarTimeUtc : Bars[^1].TimeUtc;
+
+    private DateTime ReviewTime()
+    {
+        if (reviewBarTime is DateTime stamped)
+            return stamped;
+        if (Counts.HeldPattern is Pattern held && held.LimitPrice is double level)
+        {
+            DateTime holdTime = storedHold?.HoldTimeUtc.ToUniversalTime() ?? DateTime.MinValue;
+            foreach (Bar bar in Bars)
+            {
+                if (bar.TimeUtc.ToUniversalTime() < holdTime)
+                    continue;
+                if (held.Direction == WaveDirection.Bullish && bar.High >= level - PriceMath.Epsilon(level))
+                    return bar.TimeUtc;
+                if (held.Direction == WaveDirection.Bearish && bar.Low <= level + PriceMath.Epsilon(level))
+                    return bar.TimeUtc;
+            }
+        }
+
+        return MarketTime();
+    }
+
+    private string HoldPrice() =>
+        Counts.HeldPattern is Pattern held && double.IsFinite(held.InvalidationPrice)
+            ? held.InvalidationPrice.ToString("0.########", System.Globalization.CultureInfo.InvariantCulture)
+            : "";
+
+    private void Write(DateTime barTimeUtc, string action, string detail)
+    {
+        ChangeEvent[] next = ChangeLog.Append(changeLog, new ChangeEvent(barTimeUtc, action, heldScenarioId, detail)).ToArray();
+        changeLog.Clear();
+        changeLog.AddRange(next);
     }
 
     private void ClearScenarioHold()
@@ -243,6 +364,8 @@ public sealed class AnalysisCache
         heldScenarioId = "";
         SyncScenarioHold();
         AttachScenarios();
+        Write(holdTimeUtc, ChangeLog.Hold, HoldPrice());
+        loggedHoldState = HoldLabel.Name(Counts) ?? "";
         return true;
     }
 
@@ -277,6 +400,8 @@ public sealed class AnalysisCache
         heldScenarioId = "";
         SyncScenarioHold();
         AttachScenarios();
+        Write(holdTimeUtc, ChangeLog.Hold, HoldPrice());
+        loggedHoldState = HoldLabel.Name(Counts) ?? "";
         return true;
     }
 
@@ -290,8 +415,10 @@ public sealed class AnalysisCache
         HoldEnded = false;
         HoldRevision++;
         ClearHeldLevel();
+        Write(MarketTime(), ChangeLog.Release, "");
         ClearScenarioHold();
         Counts = Counts with { Held = null, HeldPattern = null, HoldNeedsReview = false, HoldReviewRule = null };
+        loggedHoldState = "";
         DrawnInvalidation = Counts.Primary is null ? double.NaN : Counts.Primary.InvalidationPrice;
     }
 
@@ -325,7 +452,7 @@ public sealed class AnalysisCache
             if (alert is not null)
                 alerts.Add(alert);
             if (Counts.Held is not null)
-                EndHold(price);
+                EndHold(price, MarketTime());
         }
 
         Pending = alerts;
@@ -347,9 +474,12 @@ public sealed class AnalysisCache
         LastAtr = run.LastAtr;
         LastTick = request.TickSize;
         Bars = bars;
+        if (bars.Count > 0)
+            lastBarTimeUtc = bars[^1].TimeUtc;
         LastPrice = bars.Count == 0 ? LastPrice : bars[^1].Close;
         DrawnInvalidation = run.Counts.Primary is null ? double.NaN : run.Counts.Primary.InvalidationPrice;
         ApplyHold();
+        RecordHoldState(TouchBar());
         var alerts = new List<AlertFlag>();
         EndHoldIfTouched(alerts);
         if (Counts.Held is not null && Counts.HeldPattern is Pattern heldPattern)
@@ -360,6 +490,42 @@ public sealed class AnalysisCache
         MarkScenarios();
         AttachScenarios();
         Pending = alerts;
+    }
+
+    public void LoadChangeLog(string? text)
+    {
+        changeLog.Clear();
+        changeLog.AddRange(ChangeLog.Parse(text));
+        suppressInitialState = changeLog.Count == 0 && storedHold is not null;
+        int lastHold = changeLog.FindLastIndex(item => item.Action is ChangeLog.Hold or ChangeLog.Release);
+        int lastOutside = changeLog.FindLastIndex(item => item.Action == ChangeLog.FrameOutside);
+        frameOutsideLogged = lastOutside > lastHold;
+        ChangeEvent? lastState = changeLog.LastOrDefault(item => item.Action is ChangeLog.Completed or ChangeLog.NeedsReview or ChangeLog.Hold);
+        loggedHoldState = lastState?.Action switch
+        {
+            ChangeLog.Completed => HoldLabel.Complete,
+            ChangeLog.NeedsReview => HoldLabel.NeedsReview,
+            ChangeLog.Hold => HoldLabel.Held,
+            _ => loggedHoldState,
+        };
+        loggedPhaseNotice = changeLog.LastOrDefault(item => item.Action == ChangeLog.PhaseChanged)?.Detail ?? "";
+        ChangeEvent? priced = changeLog.LastOrDefault(item => item.Action is ChangeLog.PhaseChanged or ChangeLog.Hold);
+        if (priced is not null && TryPrice(priced.Detail, out double price))
+            heldInvalidation = price;
+    }
+
+    public void RecordFrameOutside(DateTime barTimeUtc, bool outside)
+    {
+        if (!outside)
+        {
+            frameOutsideLogged = false;
+            return;
+        }
+
+        if (frameOutsideLogged)
+            return;
+        frameOutsideLogged = true;
+        Write(barTimeUtc, ChangeLog.FrameOutside, "");
     }
 
     private void ApplyHold()
@@ -377,12 +543,19 @@ public sealed class AnalysisCache
             return;
         }
 
+        if (!double.IsFinite(heldInvalidation))
+        {
+            Pattern? before = HeldPattern.Restore(storedHold, Bars, LastTick, LastAtr);
+            if (before is not null && double.IsFinite(before.InvalidationPrice))
+                heldInvalidation = before.InvalidationPrice;
+        }
+
         HeldUpdate update = HeldCountUpdater.Update(storedHold, Bars, lastRequest);
         if (update.NeedsReview)
         {
             Pattern? kept = HeldPattern.Restore(storedHold, Bars, LastTick, LastAtr);
             if (kept is not null)
-                kept = ApplyHeldLevel(kept);
+                kept = ApplyHeldLevel(kept, storedHold.Phase);
             Counts = Counts with
             {
                 Held = storedHold,
@@ -402,7 +575,7 @@ public sealed class AnalysisCache
         storedHold = updated;
         Pattern? restored = HeldPattern.Restore(updated, Bars, LastTick, LastAtr);
         if (restored is not null)
-            restored = ApplyHeldLevel(restored);
+            restored = ApplyHeldLevel(restored, previous.Phase);
         if (restored is not null && lastRequest.DeepenOriginUtc is not null && lastRequest.DeepenEndUtc is not null)
         {
             IReadOnlyList<Swing> swings = ZigZag.Detect(Bars, Atr.Reversal(Bars, lastRequest.AtrLength, lastRequest.AtrMultiple));
@@ -413,16 +586,17 @@ public sealed class AnalysisCache
                 updated = updated with { Tree = tree, Id = HeldCount.Identity(updated.Family, tree) };
                 storedHold = updated;
                 restored = deepened with { Degree = updated.Degree };
-                restored = ApplyHeldLevel(restored);
+                restored = ApplyHeldLevel(restored, previous.Phase);
             }
         }
 
         if (restored?.LimitPrice is double limit && LimitTouched(restored, limit))
         {
+            reviewBarTime = FirstLimitBar(restored, limit);
             storedHold = previous;
             Pattern? kept = HeldPattern.Restore(previous, Bars, LastTick, LastAtr);
             if (kept is not null)
-                kept = ApplyHeldLevel(kept);
+                kept = ApplyHeldLevel(kept, previous.Phase);
             Counts = Counts with
             {
                 Held = previous,
@@ -454,6 +628,22 @@ public sealed class AnalysisCache
         return false;
     }
 
+    private DateTime FirstLimitBar(Pattern pattern, double limit)
+    {
+        DateTime holdTime = storedHold?.HoldTimeUtc.ToUniversalTime() ?? DateTime.MinValue;
+        foreach (Bar bar in Bars)
+        {
+            if (bar.TimeUtc.ToUniversalTime() < holdTime)
+                continue;
+            if (pattern.Direction == WaveDirection.Bullish && bar.High >= limit - PriceMath.Epsilon(limit))
+                return bar.TimeUtc;
+            if (pattern.Direction == WaveDirection.Bearish && bar.Low <= limit + PriceMath.Epsilon(limit))
+                return bar.TimeUtc;
+        }
+
+        return MarketTime();
+    }
+
     private bool LimitTouched(Pattern pattern, double limit)
     {
         DateTime holdTime = storedHold?.HoldTimeUtc.ToUniversalTime() ?? DateTime.MinValue;
@@ -470,15 +660,16 @@ public sealed class AnalysisCache
         return false;
     }
 
-    private Pattern ApplyHeldLevel(Pattern restored)
+    private Pattern ApplyHeldLevel(Pattern restored, PatternPhase storedPhase)
     {
         bool open = HeldInvalidation.IsOpen(restored);
         bool phaseChanged = heldPhase is PatternPhase previous
             && (previous != restored.Phase || heldOpen != open);
         double table = restored.InvalidationPrice;
         Pattern kept = HeldInvalidation.KeepOrReplace(restored, heldInvalidation, heldInvalidationRule, phaseChanged || heldPhase is null);
-        if (phaseChanged && double.IsFinite(heldInvalidation) && double.IsFinite(kept.InvalidationPrice)
-            && Math.Abs(heldInvalidation - kept.InvalidationPrice) > PriceMath.Epsilon(heldInvalidation))
+        bool moved = double.IsFinite(heldInvalidation) && double.IsFinite(kept.InvalidationPrice)
+            && Math.Abs(heldInvalidation - kept.InvalidationPrice) > PriceMath.Epsilon(heldInvalidation);
+        if (moved && (phaseChanged || heldPhase is null || storedPhase != restored.Phase || !HeldInvalidation.IsOpen(restored)))
             HoldNotice = HeldInvalidation.PhaseMove(heldInvalidation, kept.InvalidationPrice, restored.Phase);
 
         heldPhase = restored.Phase;
@@ -506,19 +697,21 @@ public sealed class AnalysisCache
             AlertFlag? alert = Raise("InvalidationTouched", chartSymbol, chartPeriod, id, $"Invalidation touched at {id}");
             if (alert is not null)
                 alerts.Add(alert);
-            EndHold(touched);
+            EndHold(touched, bar.TimeUtc);
             return;
         }
     }
 
-    private void EndHold(double touchedPrice)
+    private void EndHold(double touchedPrice, DateTime barTimeUtc)
     {
         storedHold = null;
         HoldEnded = true;
         HoldRevision++;
         HoldNotice = HeldInvalidation.Ended(touchedPrice);
         ClearHeldLevel();
+        Write(barTimeUtc, ChangeLog.Invalidated, touchedPrice.ToString("0.########", System.Globalization.CultureInfo.InvariantCulture));
         ClearScenarioHold();
+        loggedHoldState = "";
         Counts = Counts with { Held = null, HeldPattern = null, HoldNeedsReview = false, HoldReviewRule = null };
         AttachScenarios();
         DrawnInvalidation = Counts.Primary is null ? double.NaN : Counts.Primary.InvalidationPrice;

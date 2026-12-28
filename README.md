@@ -67,6 +67,7 @@ dotnet build src\ElliottWave.Quantower.Panel\ElliottWave.Quantower.Panel.csproj 
 | Frame snapshot | empty |
 | Scenario id | empty |
 | Scenario text | empty |
+| Change log | empty |
 | Panel Font size | 12 |
 | Panel Background | (28, 28, 30) |
 | Panel Text | (245, 245, 245) |

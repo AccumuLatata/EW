@@ -11,7 +11,8 @@ public sealed record SharedCount(
     string PriceFormat = "0.########",
     double LastPrice = double.NaN,
     string? LatticeId = null,
-    string? FrameNotice = null);
+    string? FrameNotice = null,
+    IReadOnlyList<ChangeEvent>? ChangeLog = null);
 
 /// <summary>
 /// One result for one symbol and period, shared by the indicator and the panel in this process.
@@ -26,7 +27,7 @@ public static class SharedCounts
 
     public static string Key(string symbol, string period) => symbol + "|" + period;
 
-    public static void Publish(string symbol, string period, CountSet counts, CountSlot slot, double lastAtr = double.NaN, string priceFormat = "0.########", double lastPrice = double.NaN, string? latticeId = null, string? frameNotice = null)
+    public static void Publish(string symbol, string period, CountSet counts, CountSlot slot, double lastAtr = double.NaN, string priceFormat = "0.########", double lastPrice = double.NaN, string? latticeId = null, string? frameNotice = null, IReadOnlyList<ChangeEvent>? changeLog = null)
     {
         ArgumentNullException.ThrowIfNull(counts);
         lock (Gate)
@@ -37,12 +38,12 @@ public static class SharedCounts
             if (slots.TryGetValue(key, out SharedCount? existing))
             {
                 selection = existing.Selection;
-                if (ReferenceEquals(existing.Counts, counts) && existing.Slot == slot && existing.LastAtr == lastAtr && existing.PriceFormat == priceFormat && existing.LastPrice == lastPrice && existing.LatticeId == latticeId && existing.FrameNotice == frameNotice)
+                if (ReferenceEquals(existing.Counts, counts) && existing.Slot == slot && existing.LastAtr == lastAtr && existing.PriceFormat == priceFormat && existing.LastPrice == lastPrice && existing.LatticeId == latticeId && existing.FrameNotice == frameNotice && SameLog(existing.ChangeLog, changeLog))
                     return;
                 version = existing.Version + 1;
             }
 
-            slots[key] = new SharedCount(symbol, period, counts, slot, selection, version, lastAtr, priceFormat, lastPrice, latticeId, frameNotice);
+            slots[key] = new SharedCount(symbol, period, counts, slot, selection, version, lastAtr, priceFormat, lastPrice, latticeId, frameNotice, changeLog?.ToArray());
             latestKey = key;
         }
     }
@@ -164,6 +165,21 @@ public static class SharedCounts
 
             return chosen;
         }
+    }
+
+    private static bool SameLog(IReadOnlyList<ChangeEvent>? left, IReadOnlyList<ChangeEvent>? right)
+    {
+        if (ReferenceEquals(left, right))
+            return true;
+        if (left is null || right is null || left.Count != right.Count)
+            return false;
+        for (int i = 0; i < left.Count; i++)
+        {
+            if (left[i] != right[i])
+                return false;
+        }
+
+        return true;
     }
 
     public static void Clear()

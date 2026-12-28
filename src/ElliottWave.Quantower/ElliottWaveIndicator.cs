@@ -216,6 +216,9 @@ public sealed class ElliottWaveIndicator : Indicator
     [InputParameter("Scenario text", 171)]
     public string ScenarioText { get; set; } = "";
 
+    [InputParameter("Change log", 172)]
+    public string ChangeLogText { get; set; } = "";
+
     [InputParameter("Log scale", 155)]
     public bool LogScale { get; set; }
 
@@ -417,6 +420,7 @@ public sealed class ElliottWaveIndicator : Indicator
                     ScenarioId = "";
                     cache.SelectScenario("");
                     ScenarioText = cache.ScenarioText;
+                    ChangeLogText = cache.ChangeLogText;
                     holdRevision = cache.HoldRevision;
                 }
 
@@ -519,7 +523,7 @@ public sealed class ElliottWaveIndicator : Indicator
             HoldId(),
             holdRevision);
         EvidenceSelection? emphasis = SharedCounts.Read(SymbolName(), PeriodName())?.Selection;
-        string display = $"{Shown}|{LatticeCount}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowChartReading}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}|{LabelPlate.ToArgb()}|{LabelText.ToArgb()}|{ScenarioId}";
+        string display = $"{Shown}|{LatticeCount}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowChartReading}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}|{LabelPlate.ToArgb()}|{LabelText.ToArgb()}|{ScenarioId}|{FramePeriod}";
         bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis) || pendingHold || pendingNext || pendingSave || pendingScenarioHold || pendingDelete;
         if (analyzed)
         {
@@ -570,7 +574,11 @@ public sealed class ElliottWaveIndicator : Indicator
         }
 
         PublishFrame();
-        SharedCounts.Publish(SymbolName(), PeriodName(), cache.Counts, Shown, cache.LastAtr, PriceFormat(), cache.LastPrice, ShownChoice(), FrameNotice());
+        string? frameNotice = FrameNotice();
+        if (drawnBars.Count > 0)
+            cache.RecordFrameOutside(drawnBars[^1].TimeUtc, frameNotice is not null && frameNotice.Contains(HigherFrame.Outside, StringComparison.Ordinal));
+        ChangeLogText = cache.ChangeLogText;
+        SharedCounts.Publish(SymbolName(), PeriodName(), cache.Counts, Shown, cache.LastAtr, PriceFormat(), cache.LastPrice, ShownChoice(), frameNotice, cache.Events);
 
         if (scene is null)
         {
@@ -1007,6 +1015,7 @@ public sealed class ElliottWaveIndicator : Indicator
         bool forming = SessionWindow.LastBarIsForming(bars, selected);
         cache.LoadHoldText(HoldText);
         cache.LoadScenarios(ScenarioText);
+        cache.LoadChangeLog(ChangeLogText);
         cache.SelectScenario(ScenarioId);
         cache.OnBarClose(
             selected,
@@ -1111,6 +1120,7 @@ public sealed class ElliottWaveIndicator : Indicator
         }
 
         ScenarioText = cache.ScenarioText;
+        ChangeLogText = cache.ChangeLogText;
 
         if (AlertOnWaveComplete)
             Publish(cache.Pending);
@@ -1477,6 +1487,7 @@ public sealed class ElliottWaveIndicator : Indicator
             ScenarioId = "";
             cache.SelectScenario("");
             ScenarioText = cache.ScenarioText;
+            ChangeLogText = cache.ChangeLogText;
             holdRevision = cache.HoldRevision;
             Pointer = PointerMode.Off;
         }
