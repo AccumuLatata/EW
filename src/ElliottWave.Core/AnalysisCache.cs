@@ -27,6 +27,7 @@ public sealed class AnalysisCache
     private string loggedHoldState = "";
     private bool frameOutsideLogged;
     private string loggedPhaseNotice = "";
+    private DateTime? reviewBarTime;
     private bool suppressInitialState;
     private DateTime lastBarTimeUtc = DateTime.UnixEpoch;
 
@@ -221,46 +222,6 @@ public sealed class AnalysisCache
         }
     }
 
-    private bool ReplayHoldLog()
-    {
-        if (storedHold is null || Bars.Count == 0)
-            return false;
-        DateTime after = changeLog.Count == 0 ? storedHold.HoldTimeUtc : changeLog[^1].BarTimeUtc;
-        int start = 0;
-        while (start < Bars.Count && Bars[start].TimeUtc <= after)
-            start++;
-        if (start >= Bars.Count)
-            return false;
-
-        HeldCount origin = storedHold;
-        IReadOnlyList<Bar> full = Bars;
-        double savedInvalidation = heldInvalidation;
-        PatternPhase? savedPhase = heldPhase;
-        bool savedOpen = heldOpen;
-        string savedNotice = HoldNotice;
-        suppressInitialState = false;
-        for (int i = start; i < full.Count; i++)
-        {
-            Bars = full.Take(i + 1).ToArray();
-            storedHold = origin;
-            ApplyHold();
-            RecordHoldState(TouchBar());
-            if (TouchBar() is not null)
-                break;
-
-            if (storedHold is not null)
-                origin = storedHold;
-        }
-
-        Bars = full;
-        storedHold = origin;
-        heldInvalidation = savedInvalidation;
-        heldPhase = savedPhase;
-        heldOpen = savedOpen;
-        HoldNotice = savedNotice;
-        return true;
-    }
-
     private DateTime? TouchBar()
     {
         if (storedHold is null || Counts.HeldPattern is not Pattern held)
@@ -302,10 +263,9 @@ public sealed class AnalysisCache
 
     private DateTime ReviewTime()
     {
-        double? limit = Counts.HeldPattern?.LimitPrice;
-        if (limit is null && Counts.HoldReviewRule is not null && Counts.HeldPattern is Pattern reviewed)
-            limit = reviewed.End.Price;
-        if (Counts.HeldPattern is Pattern held && limit is double level)
+        if (reviewBarTime is DateTime stamped)
+            return stamped;
+        if (Counts.HeldPattern is Pattern held && held.LimitPrice is double level)
         {
             DateTime holdTime = storedHold?.HoldTimeUtc.ToUniversalTime() ?? DateTime.MinValue;
             foreach (Bar bar in Bars)
@@ -518,10 +478,8 @@ public sealed class AnalysisCache
             lastBarTimeUtc = bars[^1].TimeUtc;
         LastPrice = bars.Count == 0 ? LastPrice : bars[^1].Close;
         DrawnInvalidation = run.Counts.Primary is null ? double.NaN : run.Counts.Primary.InvalidationPrice;
-        bool replayed = ReplayHoldLog();
         ApplyHold();
-        if (!replayed)
-            RecordHoldState(TouchBar());
+        RecordHoldState(TouchBar());
         var alerts = new List<AlertFlag>();
         EndHoldIfTouched(alerts);
         if (Counts.Held is not null && Counts.HeldPattern is Pattern heldPattern)
@@ -585,6 +543,13 @@ public sealed class AnalysisCache
             return;
         }
 
+        if (!double.IsFinite(heldInvalidation))
+        {
+            Pattern? before = HeldPattern.Restore(storedHold, Bars, LastTick, LastAtr);
+            if (before is not null && double.IsFinite(before.InvalidationPrice))
+                heldInvalidation = before.InvalidationPrice;
+        }
+
         HeldUpdate update = HeldCountUpdater.Update(storedHold, Bars, lastRequest);
         if (update.NeedsReview)
         {
@@ -627,6 +592,7 @@ public sealed class AnalysisCache
 
         if (restored?.LimitPrice is double limit && LimitTouched(restored, limit))
         {
+            reviewBarTime = FirstLimitBar(restored, limit);
             storedHold = previous;
             Pattern? kept = HeldPattern.Restore(previous, Bars, LastTick, LastAtr);
             if (kept is not null)
@@ -660,6 +626,22 @@ public sealed class AnalysisCache
         }
 
         return false;
+    }
+
+    private DateTime FirstLimitBar(Pattern pattern, double limit)
+    {
+        DateTime holdTime = storedHold?.HoldTimeUtc.ToUniversalTime() ?? DateTime.MinValue;
+        foreach (Bar bar in Bars)
+        {
+            if (bar.TimeUtc.ToUniversalTime() < holdTime)
+                continue;
+            if (pattern.Direction == WaveDirection.Bullish && bar.High >= limit - PriceMath.Epsilon(limit))
+                return bar.TimeUtc;
+            if (pattern.Direction == WaveDirection.Bearish && bar.Low <= limit + PriceMath.Epsilon(limit))
+                return bar.TimeUtc;
+        }
+
+        return MarketTime();
     }
 
     private bool LimitTouched(Pattern pattern, double limit)
