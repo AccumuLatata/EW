@@ -150,6 +150,26 @@ public class HoldCorrectionTests
         Assert.Equal(earlier.TimeUtc, back.Counts.Held!.Tree.Pivots[^1].TimeUtc);
         Assert.Contains(back.Counts.Held.Tree.Children, child => child.Pivots[0].TimeUtc == waveBStart);
 
+        var backPivot = new AnalysisCache();
+        backPivot.OnBarClose(sixteen, new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute), "TEST", "1m");
+        Assert.True(backPivot.TryHoldShown("Primary", "TEST", "1m", sixteen[^1].TimeUtc));
+        HeldPivot waveBEnd = backPivot.Counts.Held!.Tree.Pivots[2];
+        var shiftedBack = new List<Bar>();
+        foreach (Bar bar in sixteen)
+        {
+            shiftedBack.Add(bar with { Index = shiftedBack.Count });
+            if (bar.TimeUtc == new DateTime(2026, 6, 1, 14, 8, 0, DateTimeKind.Utc))
+                shiftedBack.Add(new Bar(shiftedBack.Count, bar.TimeUtc.AddSeconds(30), 155, 155, 155, 155, 1));
+        }
+
+        backPivot.OnBarClose(shiftedBack, new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute), "TEST", "1m");
+        Assert.True(backPivot.TryMoveHeldPivot(waveBEnd.TimeUtc, new DateTime(2026, 6, 1, 14, 8, 30, DateTimeKind.Utc), SwingKind.Low, 155));
+        foreach (HeldWave child in backPivot.Counts.Held!.Tree.Children)
+        {
+            for (int i = 1; i < child.Pivots.Count; i++)
+                Assert.True(child.Pivots[i].TimeUtc > child.Pivots[i - 1].TimeUtc);
+        }
+
         string indicator = File.ReadAllText(Path.GetFullPath(Path.Combine(
             AppContext.BaseDirectory,
             "..", "..", "..", "..", "..",

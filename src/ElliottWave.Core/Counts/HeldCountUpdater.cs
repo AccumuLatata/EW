@@ -741,7 +741,7 @@ public static class HeldCountUpdater
             pivots[0] = moved;
         if (end)
             pivots[^1] = moved;
-        if (!Alternates(pivots) || !Passes(child.Family, child.Direction, pivots, bars, out _))
+        if (!Ordered(pivots) || !Alternates(pivots) || !Passes(child.Family, child.Direction, pivots, bars, out _))
             return null;
         HeldWave[] inner = child.Children.Select(item => Retarget(item, oldTime, moved, bars)).Where(item => item is not null).Select(item => item!).ToArray();
         return child with { Pivots = pivots, Children = inner };
@@ -767,6 +767,9 @@ public static class HeldCountUpdater
         {
             HeldPivot origin = wave.Pivots[i];
             HeldPivot end = wave.Pivots[i + 1];
+            children.RemoveAll(child => child.Pivots.Count > 0
+                && child.Pivots[0].TimeUtc.ToUniversalTime() == origin.TimeUtc.ToUniversalTime()
+                && (!Ordered(child.Pivots) || child.Pivots[^1].TimeUtc.ToUniversalTime() != end.TimeUtc.ToUniversalTime()));
             if (children.Any(child => child.Pivots.Count > 0 && child.Pivots[0].TimeUtc.ToUniversalTime() == origin.TimeUtc.ToUniversalTime()))
                 continue;
             HeldWave? found = SearchChild(wave, i, waves, origin, end, bars, request, StyleOf(wave, wave.Pivots, bars), clipEnd: true);
@@ -775,6 +778,17 @@ public static class HeldCountUpdater
         }
 
         return wave with { Children = children.OrderBy(child => child.Pivots.Count == 0 ? DateTime.MaxValue : child.Pivots[0].TimeUtc).ToArray() };
+    }
+
+    private static bool Ordered(IReadOnlyList<HeldPivot> pivots)
+    {
+        for (int i = 1; i < pivots.Count; i++)
+        {
+            if (pivots[i].TimeUtc.ToUniversalTime() <= pivots[i - 1].TimeUtc.ToUniversalTime())
+                return false;
+        }
+
+        return true;
     }
 
     private static bool Alternates(IReadOnlyList<HeldPivot> pivots)
