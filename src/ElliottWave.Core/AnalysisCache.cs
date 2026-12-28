@@ -221,6 +221,46 @@ public sealed class AnalysisCache
         }
     }
 
+    private bool ReplayHoldLog()
+    {
+        if (storedHold is null || Bars.Count == 0)
+            return false;
+        DateTime after = changeLog.Count == 0 ? storedHold.HoldTimeUtc : changeLog[^1].BarTimeUtc;
+        int start = 0;
+        while (start < Bars.Count && Bars[start].TimeUtc <= after)
+            start++;
+        if (start >= Bars.Count)
+            return false;
+
+        HeldCount origin = storedHold;
+        IReadOnlyList<Bar> full = Bars;
+        double savedInvalidation = heldInvalidation;
+        PatternPhase? savedPhase = heldPhase;
+        bool savedOpen = heldOpen;
+        string savedNotice = HoldNotice;
+        suppressInitialState = false;
+        for (int i = start; i < full.Count; i++)
+        {
+            Bars = full.Take(i + 1).ToArray();
+            storedHold = origin;
+            ApplyHold();
+            RecordHoldState(TouchBar());
+            if (TouchBar() is not null)
+                break;
+
+            if (storedHold is not null)
+                origin = storedHold;
+        }
+
+        Bars = full;
+        storedHold = origin;
+        heldInvalidation = savedInvalidation;
+        heldPhase = savedPhase;
+        heldOpen = savedOpen;
+        HoldNotice = savedNotice;
+        return true;
+    }
+
     private DateTime? TouchBar()
     {
         if (storedHold is null || Counts.HeldPattern is not Pattern held)
@@ -478,9 +518,10 @@ public sealed class AnalysisCache
             lastBarTimeUtc = bars[^1].TimeUtc;
         LastPrice = bars.Count == 0 ? LastPrice : bars[^1].Close;
         DrawnInvalidation = run.Counts.Primary is null ? double.NaN : run.Counts.Primary.InvalidationPrice;
+        bool replayed = ReplayHoldLog();
         ApplyHold();
-        DateTime? touch = TouchBar();
-        RecordHoldState(touch);
+        if (!replayed)
+            RecordHoldState(TouchBar());
         var alerts = new List<AlertFlag>();
         EndHoldIfTouched(alerts);
         if (Counts.Held is not null && Counts.HeldPattern is Pattern heldPattern)
