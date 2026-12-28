@@ -160,6 +160,7 @@ public sealed class AnalysisCache
         for (int i = 0; i < scenarios.Count; i++)
             scenarios[i] = scenarios[i] with { Held = scenarios[i].Id == scenario.Id };
         ApplyHold();
+        CopyHeldScenario();
         AttachScenarios();
         if (Counts.Held is not null)
         {
@@ -325,6 +326,32 @@ public sealed class AnalysisCache
             scenarios[i] = scenarios[i] with { Held = false };
     }
 
+    private void CopyHeldScenario()
+    {
+        if (storedHold is null || Counts.Held is null)
+            return;
+
+        if (heldScenarioId.Length == 0 || scenarios.All(item => item.Id != heldScenarioId))
+            heldScenarioId = scenarios.FirstOrDefault(item => item.Held)?.Id ?? "";
+        if (heldScenarioId.Length == 0)
+            return;
+
+        for (int i = 0; i < scenarios.Count; i++)
+        {
+            if (scenarios[i].Id != heldScenarioId)
+                continue;
+            double invalidation = Counts.HeldPattern is Pattern held && double.IsFinite(held.InvalidationPrice)
+                ? held.InvalidationPrice
+                : scenarios[i].InvalidationPrice;
+            scenarios[i] = scenarios[i] with
+            {
+                Count = storedHold,
+                InvalidationPrice = invalidation,
+                Held = true,
+            };
+        }
+    }
+
     private void SyncScenarioHold()
     {
         if (storedHold is null)
@@ -407,6 +434,7 @@ public sealed class AnalysisCache
         ApplyHold();
         heldScenarioId = holdingSelected ? selected!.Id : "";
         SyncScenarioHold();
+        CopyHeldScenario();
         AttachScenarios();
         Write(holdTimeUtc, ChangeLog.Hold, HoldPrice());
         loggedHoldState = HoldLabel.Name(Counts) ?? "";
@@ -443,6 +471,7 @@ public sealed class AnalysisCache
         ApplyHold();
         heldScenarioId = "";
         SyncScenarioHold();
+        CopyHeldScenario();
         AttachScenarios();
         Write(holdTimeUtc, ChangeLog.Hold, HoldPrice());
         loggedHoldState = HoldLabel.Name(Counts) ?? "";
@@ -497,14 +526,7 @@ public sealed class AnalysisCache
         CancelCorrection();
         HoldRevision++;
         ApplyHold();
-        if (heldScenarioId.Length > 0 && storedHold is not null)
-        {
-            for (int i = 0; i < scenarios.Count; i++)
-            {
-                if (scenarios[i].Id == heldScenarioId)
-                    scenarios[i] = scenarios[i] with { Count = storedHold, Held = true };
-            }
-        }
+        CopyHeldScenario();
 
         AttachScenarios();
         Write(barTimeUtc, ChangeLog.Corrected, extreme.ToString("0.########", System.Globalization.CultureInfo.InvariantCulture));
@@ -593,6 +615,7 @@ public sealed class AnalysisCache
         else if (!HoldEnded)
             CollectProposalWaveComplete(run.Swings, symbol, period, alerts);
 
+        CopyHeldScenario();
         MarkScenarios();
         AttachScenarios();
         Pending = alerts;

@@ -52,6 +52,86 @@ public class HoldScenarioTests
     }
 
     [Fact]
+    public void Held_scenario_follows_the_live_hold()
+    {
+        Bar[] prefix = Points(OpenHold);
+        var cache = new AnalysisCache();
+        cache.OnBarClose(prefix, Depth1(), "TEST", "1m");
+        LatticeMember latticeMember = cache.Counts.Members.First(member =>
+            member.Family == PatternFamily.Impulse
+            && member.Count.Origin.BarIndex == 0
+            && member.Count.End.BarIndex == 4
+            && member.Count.Pivots.Count == 5);
+        Pattern lattice = latticeMember.Count;
+        Assert.True(double.IsFinite(lattice.InvalidationPrice));
+        Assert.True(cache.TrySaveScenario(CountPicker.Name(latticeMember), "TEST", "1m", prefix[^1].TimeUtc));
+        string scenarioId = cache.Scenarios[0].Id;
+        Assert.True(cache.TryHoldScenario(scenarioId, prefix[^1].TimeUtc));
+        Assert.Equal(5, cache.Counts.Held!.Tree.Pivots.Count);
+
+        cache.OnBarClose(Points(HeldImpulse), Depth1(), "TEST", "1m");
+
+        Assert.NotNull(cache.Counts.Held);
+        Scenario held = Assert.Single(cache.Scenarios);
+        Assert.Equal(scenarioId, held.Id);
+        Assert.True(held.Held);
+        Assert.Equal(cache.Counts.Held.Phase, held.Count.Phase);
+        Assert.Equal(cache.Counts.Held.Tree.Pivots.Select(pivot => pivot.TimeUtc), held.Count.Tree.Pivots.Select(pivot => pivot.TimeUtc));
+        Assert.Equal(cache.Counts.Held.Tree.Pivots.Select(pivot => pivot.Price), held.Count.Tree.Pivots.Select(pivot => pivot.Price));
+        Assert.Equal(6, held.Count.Tree.Pivots.Count);
+        Assert.Equal(PatternPhase.Complete, held.Count.Phase);
+        Assert.Contains(held.Count.Tree.Pivots[^1].TimeUtc.ToString("o"), cache.ScenarioText, StringComparison.Ordinal);
+        PanelRow row = PanelChecklist.Rows(new SharedCount("TEST", "1m", cache.Counts, CountSlot.Primary, null, 1)).Single(item => item.Kind == "Scenario");
+        Assert.Contains(scenarioId, row.Text, StringComparison.Ordinal);
+        Assert.Contains("held", row.Text, StringComparison.Ordinal);
+        Assert.Contains(held.Count.Phase.ToString(), row.Text, StringComparison.Ordinal);
+        Assert.Contains(held.Count.Tree.Pivots[^1].TimeUtc.ToString("o"), row.Text, StringComparison.Ordinal);
+        Assert.Contains(held.Count.Tree.Pivots[^1].Price.ToString("G17", System.Globalization.CultureInfo.InvariantCulture), row.Text, StringComparison.Ordinal);
+
+        var restored = new AnalysisCache();
+        restored.LoadHoldText(cache.HoldText);
+        restored.LoadScenarios(cache.ScenarioText);
+        restored.OnBarClose(Points(HeldImpulse), Depth1(), "TEST", "1m");
+        Assert.NotNull(restored.Counts.Held);
+        Assert.Equal(cache.Counts.Held.Tree.Pivots, restored.Counts.Held.Tree.Pivots);
+        Assert.Equal(restored.Counts.Held.Tree.Pivots, restored.Scenarios[0].Count.Tree.Pivots);
+        Assert.True(restored.Scenarios[0].Held);
+        Assert.Equal(scenarioId, restored.Scenarios[0].Id);
+    }
+
+    [Fact]
+    public void Unheld_scenario_stays_frozen_after_the_held_scenario_updates()
+    {
+        Bar[] prefix = Points(OpenHold);
+        var cache = new AnalysisCache();
+        cache.OnBarClose(prefix, Depth1(), "TEST", "1m");
+        LatticeMember heldMember = cache.Counts.Members.First(member =>
+            member.Family == PatternFamily.Impulse
+            && member.Count.Origin.BarIndex == 0
+            && member.Count.End.BarIndex == 4
+            && member.Count.Pivots.Count == 5);
+        LatticeMember otherMember = cache.Counts.Members.First(member =>
+            member.Family == PatternFamily.Impulse
+            && member.Count.Origin.BarIndex == 2
+            && double.IsFinite(member.Count.InvalidationPrice));
+        Assert.True(cache.TrySaveScenario(CountPicker.Name(heldMember), "TEST", "1m", prefix[^1].TimeUtc));
+        Assert.True(cache.TrySaveScenario(CountPicker.Name(otherMember), "TEST", "1m", prefix[^1].TimeUtc));
+        string heldId = cache.Scenarios[0].Id;
+        DateTime[] frozen = cache.Scenarios[1].Count.Tree.Pivots.Select(pivot => pivot.TimeUtc).ToArray();
+        double[] frozenPrices = cache.Scenarios[1].Count.Tree.Pivots.Select(pivot => pivot.Price).ToArray();
+        Assert.True(cache.TryHoldScenario(heldId, prefix[^1].TimeUtc));
+
+        cache.OnBarClose(Points(HeldImpulse), Depth1(), "TEST", "1m");
+
+        Assert.True(cache.Scenarios.Single(scenario => scenario.Id == heldId).Held);
+        Assert.Equal(cache.Counts.Held!.Tree.Pivots, cache.Scenarios.Single(scenario => scenario.Id == heldId).Count.Tree.Pivots);
+        Scenario unheld = cache.Scenarios.Single(scenario => scenario.Id != heldId);
+        Assert.False(unheld.Held);
+        Assert.Equal(frozen, unheld.Count.Tree.Pivots.Select(pivot => pivot.TimeUtc));
+        Assert.Equal(frozenPrices, unheld.Count.Tree.Pivots.Select(pivot => pivot.Price));
+    }
+
+    [Fact]
     public void Unheld_scenario_stays_frozen_until_touched()
     {
         Bar[] prefix = Points(CleanImpulse);
@@ -109,17 +189,22 @@ public class HoldScenarioTests
             && member.Count.End.BarIndex == 5
             && member.Count.Pivots.Count == 6);
 
-    private static Pattern LatticeImpulse(CountSet counts, int origin, int end)
+    private static Pattern LatticeImpulse(CountSet counts, int origin, int end, int pivots = 6)
     {
-        LatticeMember member = LatticeMember(counts);
-        Assert.Equal(origin, member.Count.Origin.BarIndex);
-        Assert.Equal(end, member.Count.End.BarIndex);
+        LatticeMember? member = counts.Members.FirstOrDefault(item =>
+            item.Family == PatternFamily.Impulse
+            && item.Count.Origin.BarIndex == origin
+            && item.Count.End.BarIndex == end
+            && item.Count.Pivots.Count == pivots);
+        Assert.NotNull(member);
         return member.Count;
     }
 
     private static AnalysisRequest Depth1() => new(3, 0.05, 400, 5, 1, Degree.Minute);
 
     private static readonly double[] CleanImpulse = [100, 120, 110, 160, 145, 175];
+
+    private static readonly double[] OpenHold = [100, 120, 110, 160, 145];
 
     private static readonly double[] HeldImpulse = [100, 120, 110, 160, 145, 175, 168, 182];
 
