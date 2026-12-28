@@ -409,6 +409,7 @@ public sealed class AnalysisCache
         LastPrice = bars.Count == 0 ? LastPrice : bars[^1].Close;
         DrawnInvalidation = run.Counts.Primary is null ? double.NaN : run.Counts.Primary.InvalidationPrice;
         ApplyHold();
+        RecordHoldState();
         var alerts = new List<AlertFlag>();
         EndHoldIfTouched(alerts);
         if (Counts.Held is not null && Counts.HeldPattern is Pattern heldPattern)
@@ -418,7 +419,6 @@ public sealed class AnalysisCache
 
         MarkScenarios();
         AttachScenarios();
-        RecordHoldState();
         Pending = alerts;
     }
 
@@ -572,6 +572,8 @@ public sealed class AnalysisCache
         if (phaseChanged && double.IsFinite(heldInvalidation) && double.IsFinite(kept.InvalidationPrice)
             && Math.Abs(heldInvalidation - kept.InvalidationPrice) > PriceMath.Epsilon(heldInvalidation))
             HoldNotice = HeldInvalidation.PhaseMove(heldInvalidation, kept.InvalidationPrice, restored.Phase);
+        else if (heldPhase is null && storedHold is not null && storedHold.Phase != restored.Phase && double.IsFinite(kept.InvalidationPrice))
+            HoldNotice = HeldInvalidation.PhaseMove(kept.InvalidationPrice, kept.InvalidationPrice, restored.Phase);
 
         heldPhase = restored.Phase;
         heldOpen = open;
