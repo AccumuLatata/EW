@@ -100,17 +100,31 @@ public static class ChartPresets
                 && !string.Equals(fromChecks, previousChecks, StringComparison.Ordinal);
             if (previousText is null)
             {
-                selected = !string.Equals(currentText ?? "", fromChecks, StringComparison.Ordinal)
-                    ? Parse(currentText)
-                    : Parse(fromChecks);
+                string defaults = Format(Parse(IntradayVisible));
+                bool checksAreDefault = string.Equals(fromChecks, defaults, StringComparison.Ordinal);
+                string saved = Format(Parse(currentText));
+                if (!checksAreDefault)
+                {
+                    selected = Parse(fromChecks);
+                    followShown = false;
+                }
+                else if (!string.Equals(saved, defaults, StringComparison.Ordinal))
+                {
+                    selected = Parse(currentText);
+                    followShown = false;
+                }
+                else
+                    selected = Parse(fromChecks);
             }
             else if (textEdited && !checksEdited)
+            {
                 selected = Parse(currentText);
+                followShown = false;
+            }
             else if (checksEdited)
             {
                 selected = Parse(fromChecks);
-                if (followShown && shown is not null && !Covers(selected, shown))
-                    followShown = false;
+                followShown = false;
             }
             else
                 selected = Parse(fromChecks);
@@ -123,17 +137,6 @@ public static class ChartPresets
         }
 
         return new DegreeVisibility(Format(selected), followShown);
-    }
-
-    private static bool Covers(HashSet<string> selected, Pattern shown)
-    {
-        foreach (string degree in DegreesOf(shown))
-        {
-            if (!selected.Contains(degree))
-                return false;
-        }
-
-        return true;
     }
 
     private static void Walk(Pattern pattern, List<string> found, HashSet<string> seen)

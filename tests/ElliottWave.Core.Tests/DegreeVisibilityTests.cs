@@ -76,13 +76,64 @@ public class DegreeVisibilityTests
             null,
             "Micro, Minuette",
             IntradayChecks(),
-            followShown: false,
+            followShown: true,
             presetChanged: false,
             ChartPreset.Intraday,
             Count("Submicro"));
 
         Assert.Equal("Micro, Minuette", resolved.Text);
         Assert.False(resolved.FollowShown);
+    }
+
+    [Fact]
+    public void Checkbox_edit_before_the_first_apply_is_kept()
+    {
+        Dictionary<string, bool> checks = IntradayChecks();
+        checks["Minute"] = false;
+        DegreeVisibility resolved = ChartPresets.ResolveVisibility(
+            null,
+            null,
+            ChartPresets.IntradayVisible,
+            checks,
+            followShown: true,
+            presetChanged: false,
+            ChartPreset.Intraday,
+            Count("Minute"));
+
+        Assert.False(resolved.FollowShown);
+        Assert.DoesNotContain("Minute", ChartPresets.Parse(resolved.Text));
+    }
+
+    [Fact]
+    public void Hiding_a_degree_before_a_count_exists_stays_hidden()
+    {
+        Dictionary<string, bool> checks = IntradayChecks();
+        checks["Subminuette"] = false;
+        DegreeVisibility hidden = ChartPresets.ResolveVisibility(
+            ChartPresets.IntradayVisible,
+            ChartPresets.IntradayVisible,
+            ChartPresets.IntradayVisible,
+            checks,
+            followShown: true,
+            presetChanged: false,
+            ChartPreset.Intraday,
+            shown: null);
+
+        Assert.False(hidden.FollowShown);
+        Assert.Equal("Minuette, Minute", hidden.Text);
+
+        DegreeVisibility later = ChartPresets.ResolveVisibility(
+            hidden.Text,
+            hidden.Text,
+            hidden.Text,
+            Checks(hidden.Text),
+            hidden.FollowShown,
+            presetChanged: false,
+            ChartPreset.Intraday,
+            Count("Subminuette"));
+
+        Assert.False(later.FollowShown);
+        Assert.DoesNotContain("Subminuette", ChartPresets.Parse(later.Text));
     }
 
     [Fact]

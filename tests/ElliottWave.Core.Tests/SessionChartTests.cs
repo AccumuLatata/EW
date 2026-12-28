@@ -223,6 +223,7 @@ public class SessionChartTests
         Assert.Contains("[InputParameter(\"Degree Submicro\"", indicator, StringComparison.Ordinal);
         Assert.Contains("[InputParameter(\"Show counted degrees\"", indicator, StringComparison.Ordinal);
         Assert.Contains("[InputParameter(\"Visible degrees\"", indicator, StringComparison.Ordinal);
+        Assert.Contains("presetReady", indicator, StringComparison.Ordinal);
         Assert.Contains("LabelPlate", indicator[display..], StringComparison.Ordinal);
         Assert.Contains("LabelText", indicator[display..], StringComparison.Ordinal);
     }

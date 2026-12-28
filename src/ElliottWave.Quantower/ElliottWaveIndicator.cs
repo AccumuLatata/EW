@@ -32,6 +32,7 @@ public sealed class ElliottWaveIndicator : Indicator
     private string claimedChartId = "";
     private string displaySignature = "";
     private ChartPreset appliedPreset = ChartPreset.Intraday;
+    private bool presetReady;
     private bool presetChanged;
     private string? appliedDegreeText;
     private string? appliedDegreeChecks;
@@ -1019,6 +1020,13 @@ public sealed class ElliottWaveIndicator : Indicator
 
     private void ApplyPreset()
     {
+        if (!presetReady)
+        {
+            appliedPreset = Preset;
+            presetReady = true;
+            return;
+        }
+
         if (Preset != appliedPreset && Preset != ChartPreset.Custom)
         {
             AnchorDegree = ChartPresets.Anchor(Preset);
