@@ -26,6 +26,7 @@ public sealed class ElliottWaveIndicator : Indicator
     private bool pendingSave;
     private bool pendingScenarioHold;
     private bool pendingDelete;
+    private bool movingPivot;
     private int holdRevision;
     private bool chartClaimed;
     private string claimedChartId = "";
@@ -195,6 +196,7 @@ public sealed class ElliottWaveIndicator : Indicator
         "Save shown count as scenario", PointerMode.SaveScenario,
         "Hold saved scenario", PointerMode.HoldScenario,
         "Delete scenario", PointerMode.DeleteScenario,
+        "Move held pivot", PointerMode.MovePivot,
     })]
     public PointerMode Pointer { get; set; } = PointerMode.Off;
 
@@ -756,9 +758,9 @@ public sealed class ElliottWaveIndicator : Indicator
     {
         Pattern? count = cache.Counts.Shown(ShownChoice());
         if (count is null)
-            return WithFrameNotice(WithHoldNotice("Elliott Wave: " + EmptyStatus() + (LogScale ? ", Log" : "")));
+            return WithCorrection(WithFrameNotice(WithHoldNotice("Elliott Wave: " + EmptyStatus() + (LogScale ? ", Log" : ""))));
         if (scene is null || (scene.Lines.Count == 0 && scene.Labels.Count == 0))
-            return WithFrameNotice(WithHoldNotice("Elliott Wave: " + EmptyStatus() + (LogScale ? ", Log" : "")));
+            return WithCorrection(WithFrameNotice(WithHoldNotice("Elliott Wave: " + EmptyStatus() + (LogScale ? ", Log" : ""))));
 
         string fibs = ShowFibs ? "fibs on" : "fibs off";
         string channels = ShowChannels ? "channels on" : "channels off";
@@ -778,8 +780,11 @@ public sealed class ElliottWaveIndicator : Indicator
             status += "\n" + CountNarrative.NextWaveSentence(count);
         if (!string.IsNullOrEmpty(cache.Counts.Notice))
             status += "\n" + cache.Counts.Notice;
-        return WithFrameNotice(WithHoldNotice(status));
+        return WithCorrection(WithFrameNotice(WithHoldNotice(status)));
     }
+
+    private string WithCorrection(string status) =>
+        string.IsNullOrEmpty(cache.CorrectionNotice) ? status : status + "\n" + cache.CorrectionNotice;
 
     private string WithHoldNotice(string status) =>
         string.IsNullOrEmpty(cache.HoldNotice) ? status : status + "\n" + cache.HoldNotice;
@@ -1440,6 +1445,13 @@ public sealed class ElliottWaveIndicator : Indicator
 
     private void ApplyPointer()
     {
+        if (Pointer == PointerMode.MovePivot)
+            movingPivot = true;
+        else if (movingPivot && Pointer == PointerMode.Off)
+        {
+            cache.CancelCorrection();
+            movingPivot = false;
+        }
         if (Pointer == PointerMode.ClearForced)
         {
             ForcedPivotsUtc = "";
@@ -1688,7 +1700,7 @@ public sealed class ElliottWaveIndicator : Indicator
 
     private void OnChartMouseDown(object? sender, ChartMouseNativeEventArgs args)
     {
-        if (Pointer is not (PointerMode.PinOrigin or PointerMode.ForcePivot or PointerMode.DeepenWave or PointerMode.MarkAnalystPivot))
+        if (Pointer is not (PointerMode.PinOrigin or PointerMode.ForcePivot or PointerMode.DeepenWave or PointerMode.MarkAnalystPivot or PointerMode.MovePivot))
             return;
         if (args.Button != NativeMouseButtons.Left || CurrentChart?.MainWindow is null)
             return;
@@ -1698,7 +1710,37 @@ public sealed class ElliottWaveIndicator : Indicator
         DateTime time = CurrentChart.MainWindow.CoordinatesConverter.GetTime(args.Location.X);
         DateTime barTime = NearestBarTime(time);
         string text = barTime.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
-        if (Pointer == PointerMode.DeepenWave)
+        if (Pointer == PointerMode.MovePivot)
+        {
+            if (cache.SelectedHeldPivot is null)
+            {
+                HeldPivot? nearest = cache.Counts.Held is HeldCount held
+                    ? HeldCountUpdater.AllPivots(held.Tree).OrderBy(pivot => Math.Abs((pivot.TimeUtc - barTime).Ticks)).FirstOrDefault()
+                    : null;
+                if (nearest is not null)
+                    cache.SelectHeldPivot(nearest.TimeUtc);
+            }
+            else if (cache.SelectedHeldPivot is DateTime selected)
+            {
+                Bar? bar = drawnBars.FirstOrDefault(item => item.TimeUtc == barTime);
+                if (bar is Bar chosen)
+                {
+                    double yPrice = CurrentChart.MainWindow.CoordinatesConverter.GetPrice(args.Location.Y);
+                    SwingKind kind = Math.Abs(yPrice - chosen.High) <= Math.Abs(yPrice - chosen.Low) ? SwingKind.High : SwingKind.Low;
+                    double price = kind == SwingKind.High ? chosen.High : chosen.Low;
+                    cache.TryMoveHeldPivot(selected, barTime, kind, price);
+                    HoldText = cache.HoldText;
+                    ScenarioText = cache.ScenarioText;
+                    ChangeLogText = cache.ChangeLogText;
+                    holdRevision = cache.HoldRevision;
+                    Pointer = PointerMode.Off;
+                }
+            }
+
+            args.Handled = true;
+            return;
+        }
+        else if (Pointer == PointerMode.DeepenWave)
         {
             Pattern? wave = cache.Counts.Shown(ShownChoice()) is Pattern shown ? WaveAt(shown, barTime) : null;
             if (wave is not null)
@@ -1853,4 +1895,5 @@ public enum PointerMode
     SaveScenario,
     HoldScenario,
     DeleteScenario,
+    MovePivot,
 }

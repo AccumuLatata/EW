@@ -55,6 +55,10 @@ public sealed class AnalysisCache
 
     public string HoldNotice { get; private set; } = "";
 
+    public string CorrectionNotice { get; private set; } = "";
+
+    public DateTime? SelectedHeldPivot { get; private set; }
+
     public string HoldText => storedHold?.ToText() ?? "";
 
     public string ScenarioText => ScenarioBook.Format(scenarios);
@@ -403,6 +407,68 @@ public sealed class AnalysisCache
         Write(holdTimeUtc, ChangeLog.Hold, HoldPrice());
         loggedHoldState = HoldLabel.Name(Counts) ?? "";
         return true;
+    }
+
+    public void SelectHeldPivot(DateTime pivotTimeUtc)
+    {
+        if (storedHold is null || HeldCountUpdater.AllPivots(storedHold.Tree).All(pivot => pivot.TimeUtc != pivotTimeUtc))
+        {
+            SelectedHeldPivot = null;
+            CorrectionNotice = "";
+            return;
+        }
+
+        SelectedHeldPivot = pivotTimeUtc;
+        CorrectionNotice = "Selected pivot " + pivotTimeUtc.ToString("o", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    public void CancelCorrection()
+    {
+        SelectedHeldPivot = null;
+        CorrectionNotice = "";
+    }
+
+    public bool TryMoveHeldPivot(DateTime pivotTimeUtc, DateTime barTimeUtc, SwingKind kind, double price)
+    {
+        if (storedHold is null)
+            return false;
+        if (HeldCountUpdater.AllPivots(storedHold.Tree).All(pivot => pivot.TimeUtc != pivotTimeUtc))
+            return false;
+
+        Bar? bar = Bars.FirstOrDefault(item => item.TimeUtc == barTimeUtc);
+        if (bar is not Bar found || !ManualCount.IsBarExtreme(found, kind, price))
+        {
+            HoldNotice = "Pivot is not a bar extreme.";
+            CancelCorrection();
+            return false;
+        }
+
+        double extreme = kind == SwingKind.High ? found.High : found.Low;
+        HeldPivot moved = new(barTimeUtc, kind, extreme);
+        if (!HeldCountUpdater.TryCorrect(storedHold, pivotTimeUtc, moved, Bars, lastRequest, out HeldCount corrected, out string failed))
+        {
+            HoldNotice = failed;
+            CancelCorrection();
+            return false;
+        }
+
+        storedHold = corrected;
+        HoldNotice = "";
+        CancelCorrection();
+        HoldRevision++;
+        ApplyHold();
+        if (heldScenarioId.Length > 0 && storedHold is not null)
+        {
+            for (int i = 0; i < scenarios.Count; i++)
+            {
+                if (scenarios[i].Id == heldScenarioId)
+                    scenarios[i] = scenarios[i] with { Count = storedHold, Held = true };
+            }
+        }
+
+        AttachScenarios();
+        Write(barTimeUtc, ChangeLog.Corrected, extreme.ToString("0.########", System.Globalization.CultureInfo.InvariantCulture));
+        return Counts.Held is not null;
     }
 
     public void ReleaseHold()
