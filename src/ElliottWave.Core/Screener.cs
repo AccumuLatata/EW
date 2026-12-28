@@ -64,7 +64,8 @@ public static class Screener
         string? degree = shown?.Degree ?? shared.Counts.Held?.Degree;
         DegreeSummaryRow? row = degree is null
             ? summary.FirstOrDefault()
-            : summary.FirstOrDefault(item => item.Degree == degree) ?? summary.FirstOrDefault();
+            : summary.FirstOrDefault(item => item.Degree == degree)
+                ?? (shared.Counts.Held is null ? summary.FirstOrDefault() : null);
         if (row is null)
             return Empty(shared.Symbol, shared.Period) with { Published = true };
 

@@ -98,6 +98,35 @@ public class HoldTargetTests
         LatticeMember unfinished = openCombo.Counts.Members.First(item => item.Id == "DoubleThree|Minuette|3|8|3,4,5,6,7,8");
         Assert.Equal("Next: wave B of the unfinished last leg.", CountNarrative.NextWaveSentence(unfinished.Count));
         Assert.Equal(ImpliedTrend.Up, CountNarrative.NextWaveDirection(unfinished.Count));
+
+        LatticeMember openZigzag = openCombo.Counts.Members.First(item => item.Id == "DoubleZigzag|Minuette|4|8|4,5,6,7,8");
+        LatticeMember diagonal = openCombo.Counts.Members.First(item => item.Id == "ContractingDiagonal|Minuette|4|8|4,5,6,7,8");
+        IReadOnlyList<ChartLine> openLive = SceneBuilder.Targets(openZigzag.Count, openCombo.LastAtr, three);
+        Assert.NotEmpty(openLive);
+        Assert.True(openCombo.TrySaveScenario(openZigzag.Id, "TEST", "1m", three[^1].TimeUtc));
+        Assert.True(openCombo.TrySaveScenario(diagonal.Id, "TEST", "1m", three[^1].TimeUtc));
+        Pattern? openRestored = HeldPattern.Restore(openCombo.Counts.Scenarios![0].Count, three, openCombo.LastTick, openCombo.LastAtr);
+        Assert.NotNull(openRestored);
+        IReadOnlyList<ChartLine> openStored = SceneBuilder.Targets(openRestored, openCombo.LastAtr, three);
+        Assert.Equal(openLive.Min(line => Math.Min(line.Price1, line.Price2)), openStored.Min(line => Math.Min(line.Price1, line.Price2)));
+        ChartScene openClusters = openCombo.Scene("Primary", new SceneOptions(false, false, false, ShowInvalidation: false, Targets: TargetMode.Clusters));
+        Assert.Contains(openClusters.Lines, line => line.Cluster && line.Label.Contains("saved scenarios", StringComparison.Ordinal));
+
+        Bar[] twelve = Points([100, 120, 110, 130, 125, 160, 150, 170, 155, 180, 165, 190]);
+        var triple = new AnalysisCache();
+        triple.OnBarClose(twelve, Depth3(), "TEST", "1m");
+        LatticeMember tripleZigzag = triple.Counts.Members.First(item => item.Id == "TripleZigzag|Minuette|0|11|0,1,2,3,4,5,6,7,8,9,10,11");
+        LatticeMember doubleZigzag = triple.Counts.Members.First(item => item.Id == "DoubleZigzag|Minuette|0|11|0,1,2,3,8,9,10,11");
+        IReadOnlyList<ChartLine> tripleLive = SceneBuilder.Targets(tripleZigzag.Count, triple.LastAtr, twelve);
+        Assert.True(triple.TrySaveScenario(tripleZigzag.Id, "TEST", "1m", twelve[^1].TimeUtc));
+        Assert.True(triple.TrySaveScenario(doubleZigzag.Id, "TEST", "1m", twelve[^1].TimeUtc));
+        Pattern? tripleRestored = HeldPattern.Restore(triple.Counts.Scenarios![0].Count, twelve, triple.LastTick, triple.LastAtr);
+        Assert.NotNull(tripleRestored);
+        IReadOnlyList<ChartLine> tripleStored = SceneBuilder.Targets(tripleRestored, triple.LastAtr, twelve);
+        Assert.Equal(tripleLive.Min(line => Math.Min(line.Price1, line.Price2)), tripleStored.Min(line => Math.Min(line.Price1, line.Price2)));
+        Assert.Equal(tripleLive.Max(line => Math.Max(line.Price1, line.Price2)), tripleStored.Max(line => Math.Max(line.Price1, line.Price2)));
+        ChartScene tripleClusters = triple.Scene("Primary", new SceneOptions(false, false, false, ShowInvalidation: false, Targets: TargetMode.Clusters));
+        Assert.Contains(tripleClusters.Lines, line => line.Cluster && line.Label.Contains("saved scenarios", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -141,6 +170,31 @@ public class HoldTargetTests
         Assert.Equal("Minor", minorHeld.Degree);
         Assert.Equal(minorSummary.NearTarget, minorHeld.Target);
         Assert.Equal(other.Counts.HeldPattern.InvalidationPrice, minorHeld.Exit);
+
+        var later = new List<Bar>(minute);
+        double price = 670;
+        DateTime time = minute[^1].TimeUtc.AddMinutes(1);
+        for (int i = 0; i < 10; i++)
+        {
+            later.Add(new Bar(later.Count, time, price, price, price, price, 1));
+            price += i % 2 == 0 ? -30 : 40;
+            time = time.AddMinutes(1);
+        }
+        other.OnBarClose(later, Depth1(), "TEST", "1m");
+        Assert.False(other.HoldEnded);
+        Assert.Equal("Minor", other.Counts.HeldPattern!.Degree);
+        Assert.DoesNotContain(other.Counts.Members, member => member.Degree == "Minor");
+        IReadOnlyList<ChartLine> heldZone = SceneBuilder.Targets(other.Counts.HeldPattern, other.LastAtr, other.Bars);
+        Assert.NotEmpty(heldZone);
+        DegreeSummaryRow kept = DegreeSummary.Rows(other.Counts, other.LastPrice, other.LastAtr)
+            .First(row => row.Degree == "Minor");
+        Assert.Equal(heldZone.Min(line => Math.Min(line.Price1, line.Price2)), kept.NearTarget);
+        Assert.Equal(other.Counts.HeldPattern.InvalidationPrice, kept.Exit);
+        SharedCounts.Publish("TEST", "1m", other.Counts, CountSlot.Primary, other.LastAtr, "0.##", other.LastPrice);
+        ScreenerRow keptRow = Assert.Single(Screener.Rows());
+        Assert.Equal("Minor", keptRow.Degree);
+        Assert.Equal(kept.NearTarget, keptRow.Target);
+        Assert.Equal(kept.Exit, keptRow.Exit);
 
         DateTime origin = cache.Counts.Held!.Tree.Pivots[0].TimeUtc;
         cache.OnBarClose(bars.Where(bar => bar.TimeUtc != origin).ToArray(), Depth1(), "TEST", "1m");

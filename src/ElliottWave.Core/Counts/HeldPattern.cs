@@ -70,7 +70,12 @@ public static class HeldPattern
         {
             fibs.AddRange(child.Fibs);
             if (previous is not null && previous.Direction == child.Direction)
+            {
                 fibs.AddRange(CorrectiveScorer.YVersusW(previous, child).Fibs);
+                previous = null;
+                continue;
+            }
+
             if (previous is null || previous.Direction == child.Direction)
                 previous = child;
         }
@@ -123,7 +128,8 @@ public static class HeldPattern
             return triangle with { Degree = wave.Degree, Phase = wave.Phase };
 
         if (wave.Family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree
-            && pivots.Count >= 2)
+            && pivots.Count >= 4
+            && wave.Phase == PatternPhase.Complete)
         {
             CorrectiveScorer.Scored scored = CorrectiveScorer.Score(wave.Family, wave.Direction, pivots);
             return Corrective.Join(wave.Family, wave.Direction, pivots, scored, wave.Family.ToString()) with

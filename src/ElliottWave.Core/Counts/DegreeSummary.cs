@@ -21,12 +21,23 @@ public static class DegreeSummary
     public static IReadOnlyList<DegreeSummaryRow> Rows(CountSet counts, double lastPrice, double latestAtr)
     {
         ArgumentNullException.ThrowIfNull(counts);
-        return counts.Members
+        List<DegreeSummaryRow> rows = counts.Members
             .GroupBy(member => member.Degree, StringComparer.Ordinal)
             .OrderBy(group => DegreeIndex(group.Key))
             .ThenBy(group => group.Key, StringComparer.Ordinal)
             .Select(group => Row(counts, group.Key, group.ToArray(), lastPrice, latestAtr))
-            .ToArray();
+            .ToList();
+        if (counts.Held is not null && rows.All(row => !string.Equals(row.Degree, counts.Held.Degree, StringComparison.Ordinal)))
+        {
+            rows.Add(Row(counts, counts.Held.Degree, [], lastPrice, latestAtr));
+            rows.Sort((left, right) =>
+            {
+                int order = DegreeIndex(left.Degree).CompareTo(DegreeIndex(right.Degree));
+                return order != 0 ? order : string.Compare(left.Degree, right.Degree, StringComparison.Ordinal);
+            });
+        }
+
+        return rows;
     }
 
     public static string Format(DegreeSummaryRow row, string priceFormat)
@@ -53,29 +64,35 @@ public static class DegreeSummary
         double lastPrice,
         double latestAtr)
     {
-        string current = members
-            .GroupBy(member => member.Count.Phase)
-            .OrderByDescending(group => group.Count())
-            .ThenBy(group => group.Key)
-            .First()
-            .Key
-            .ToString();
+        string current = members.Length == 0
+            ? counts.HeldPattern?.Phase.ToString() ?? counts.Held?.Phase.ToString() ?? ""
+            : members
+                .GroupBy(member => member.Count.Phase)
+                .OrderByDescending(group => group.Count())
+                .ThenBy(group => group.Key)
+                .First()
+                .Key
+                .ToString();
         int agree = members.Count(member => member.Count.Phase.ToString() == current);
-        string trend = Consensus(members);
-        Pattern preferred = Preferred(counts, degree, members);
-        double exit = preferred.InvalidationPrice;
+        string trend = members.Length == 0 ? "Split" : Consensus(members);
+        double exit = double.NaN;
         double target = double.NaN;
-        if (trend is "Up" or "Down")
+        if (members.Length > 0)
         {
-            ImpliedTrend wanted = trend == "Up" ? ImpliedTrend.Up : ImpliedTrend.Down;
-            double[] prices = members
-                .Where(member => member.Trend == wanted)
-                .Select(member => NearTarget(member.Count, latestAtr))
-                .Where(double.IsFinite)
-                .OrderBy(price => price)
-                .ToArray();
-            if (prices.Length > 0)
-                target = Median(prices);
+            Pattern preferred = Preferred(counts, degree, members);
+            exit = preferred.InvalidationPrice;
+            if (trend is "Up" or "Down")
+            {
+                ImpliedTrend wanted = trend == "Up" ? ImpliedTrend.Up : ImpliedTrend.Down;
+                double[] prices = members
+                    .Where(member => member.Trend == wanted)
+                    .Select(member => NearTarget(member.Count, latestAtr))
+                    .Where(double.IsFinite)
+                    .OrderBy(price => price)
+                    .ToArray();
+                if (prices.Length > 0)
+                    target = Median(prices);
+            }
         }
 
         string state = counts.Held is null ? HoldLabel.Proposal : HoldLabel.Held;
