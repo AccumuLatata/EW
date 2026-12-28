@@ -212,6 +212,7 @@ public class PanelCommandTests
         Assert.Contains("PanelCommands.SaveScenario", panelBlock, StringComparison.Ordinal);
         Assert.Contains("PanelCommands.HoldScenario", panelBlock, StringComparison.Ordinal);
         Assert.Contains("PanelCommands.ReleaseHold", panelBlock, StringComparison.Ordinal);
+        Assert.DoesNotContain("actionNotice", panelBlock, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -1774,20 +1774,11 @@ public sealed class ElliottWaveIndicator : Indicator
             ScenarioId = taken.ScenarioId;
 
         if (taken.Command == PanelCommands.HoldShown)
-        {
             pendingHold = true;
-            actionNotice = "";
-        }
         else if (taken.Command == PanelCommands.SaveScenario)
-        {
             pendingSave = true;
-            actionNotice = "";
-        }
         else if (taken.Command == PanelCommands.HoldScenario)
-        {
             pendingScenarioHold = true;
-            actionNotice = "";
-        }
         else if (taken.Command == PanelCommands.ReleaseHold)
         {
             cache.ReleaseHold();
@@ -1797,7 +1788,6 @@ public sealed class ElliottWaveIndicator : Indicator
             ScenarioText = cache.ScenarioText;
             ChangeLogText = cache.ChangeLogText;
             holdRevision = cache.HoldRevision;
-            actionNotice = "";
         }
     }
 
