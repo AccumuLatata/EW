@@ -36,6 +36,10 @@ public class PointerMarkTests
         DateTime fractional = new(2026, 6, 1, 14, 0, 0, 250, DateTimeKind.Utc);
         Assert.True(PointerMarks.TryPinnedTime("Origin pinned at " + fractional.ToString("o", CultureInfo.InvariantCulture) + ".", out DateTime parsed));
         Assert.Equal(fractional, parsed);
+        Assert.True(PointerMarks.TryPinnedTime(
+            "Origin pinned at " + fractional.ToString("o", CultureInfo.InvariantCulture) + ". Manual count check failed: wave 2.",
+            out DateTime withFailure));
+        Assert.Equal(fractional, withFailure);
 
         Bar[] impulse =
         [
