@@ -108,6 +108,7 @@ public static class DegreeSummary
                 exit = counts.HeldPattern.InvalidationPrice;
                 target = NearTarget(counts.HeldPattern, latestAtr);
                 current = counts.HeldPattern.Phase.ToString();
+                agree = members.Count(member => member.Count.Phase.ToString() == current);
             }
         }
 

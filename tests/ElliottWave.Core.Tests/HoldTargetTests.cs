@@ -287,9 +287,24 @@ public class HoldTargetTests
         DegreeSummaryRow summary = DegreeSummary.Rows(cache.Counts, cache.LastPrice, cache.LastAtr)
             .First(row => row.Degree == cache.Counts.HeldPattern!.Degree);
         Assert.Equal(HoldLabel.Held, summary.State);
+        Assert.Equal(summary.CurrentWave, cache.Counts.HeldPattern!.Phase.ToString());
+        Assert.Equal(cache.Counts.Members.Count(member => member.Degree == summary.Degree && member.Count.Phase.ToString() == summary.CurrentWave), summary.Agree);
         Assert.Equal(summary.NearTarget, held.Target);
         Assert.Equal(cache.Counts.HeldPattern!.InvalidationPrice, held.Exit);
         Assert.Contains(HoldLabel.Held, DegreeSummary.Format(summary, "0.##"), StringComparison.Ordinal);
+
+        var advanced = new AnalysisCache();
+        advanced.OnBarClose(bars, Depth1(), "TEST", "1m");
+        Assert.True(advanced.TryHoldShown("Primary", "TEST", "1m", bars[^1].TimeUtc));
+        advanced.OnBarClose(Points(HeldImpulse), Depth1(), "TEST", "1m");
+        Assert.Equal(PatternPhase.Wave5, advanced.Counts.HeldPattern!.Phase);
+        DegreeSummaryRow advancedSummary = DegreeSummary.Rows(advanced.Counts, advanced.LastPrice, advanced.LastAtr)
+            .First(row => row.Degree == advanced.Counts.HeldPattern.Degree);
+        Assert.Equal("Wave5", advancedSummary.CurrentWave);
+        Assert.Equal(advanced.Counts.Members.Count(member => member.Degree == advancedSummary.Degree && member.Count.Phase == PatternPhase.Wave5), advancedSummary.Agree);
+        SharedCounts.Publish("TEST", "1m", advanced.Counts, CountSlot.Primary, advanced.LastAtr, "0.##", advanced.LastPrice);
+        ScreenerRow advancedRow = Assert.Single(Screener.Rows());
+        Assert.Equal(advancedSummary.Agree + "/" + advancedSummary.DegreeCount, advancedRow.Agreement);
 
         SharedCounts.Clear();
         Bar[] minute = Points([100, 280, 200, 520, 400, 700]);
