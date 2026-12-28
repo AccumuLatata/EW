@@ -262,7 +262,7 @@ public sealed class ElliottWaveIndicator : Indicator
         "Clear forced pivots", ClearMenu.ClearForced,
         "Clear analyst pivots", ClearMenu.ClearAnalystPivots,
     })]
-    public ClearMenu Clear { get; set; } = ClearMenu.Off;
+    public ClearMenu ClearAction { get; set; } = ClearMenu.Off;
 
     [InputParameter("Hold text", 166)]
     public string HoldText { get; set; } = "";
@@ -599,7 +599,7 @@ public sealed class ElliottWaveIndicator : Indicator
             HoldId(),
             holdRevision);
         EvidenceSelection? emphasis = SharedCounts.Read(SymbolName(), PeriodName())?.Selection;
-        string display = $"{Shown}|{LatticeCount}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowChartReading}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{Hold}|{Scenario}|{Clear}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}|{LabelPlate.ToArgb()}|{LabelText.ToArgb()}|{ScenarioId}|{FramePeriod}";
+        string display = $"{Shown}|{LatticeCount}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowChartReading}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{Hold}|{Scenario}|{ClearAction}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}|{LabelPlate.ToArgb()}|{LabelText.ToArgb()}|{ScenarioId}|{FramePeriod}";
         bool analyzed = AnalysisSignature.Changed(analysisSignature, analysis) || pendingHold || pendingNext || pendingSave || pendingScenarioHold || pendingDelete;
         if (analyzed)
         {
@@ -646,7 +646,7 @@ public sealed class ElliottWaveIndicator : Indicator
         if (!analyzed)
             ApplyDegrees();
 
-        display = $"{Shown}|{LatticeCount}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowChartReading}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{ShowCountedDegrees}|{Hold}|{Scenario}|{Clear}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}|{LabelPlate.ToArgb()}|{LabelText.ToArgb()}|{ScenarioId}|{FramePeriod}";
+        display = $"{Shown}|{LatticeCount}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowChartReading}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{ShowCountedDegrees}|{Hold}|{Scenario}|{ClearAction}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}|{LabelPlate.ToArgb()}|{LabelText.ToArgb()}|{ScenarioId}|{FramePeriod}";
 
         if (scene is null || analyzed || display != displaySignature)
         {
@@ -1638,13 +1638,13 @@ public sealed class ElliottWaveIndicator : Indicator
                 Scenario = ScenarioMenu.DeleteScenario;
                 break;
             case PointerMode.Unpin:
-                Clear = ClearMenu.Unpin;
+                ClearAction = ClearMenu.Unpin;
                 break;
             case PointerMode.ClearForced:
-                Clear = ClearMenu.ClearForced;
+                ClearAction = ClearMenu.ClearForced;
                 break;
             case PointerMode.ClearAnalystPivots:
-                Clear = ClearMenu.ClearAnalystPivots;
+                ClearAction = ClearMenu.ClearAnalystPivots;
                 break;
             default:
                 return;
@@ -1694,13 +1694,13 @@ public sealed class ElliottWaveIndicator : Indicator
         int armed = (Pointer != PointerMode.Off ? 1 : 0)
             + (Hold != HoldMenu.Off ? 1 : 0)
             + (Scenario != ScenarioMenu.Off ? 1 : 0)
-            + (Clear != ClearMenu.Off ? 1 : 0);
+            + (ClearAction != ClearMenu.Off ? 1 : 0);
         if (armed > 1)
         {
             Pointer = PointerMode.Off;
             Hold = HoldMenu.Off;
             Scenario = ScenarioMenu.Off;
-            Clear = ClearMenu.Off;
+            ClearAction = ClearMenu.Off;
             if (movingPivot)
             {
                 cache.CancelCorrection();
@@ -1724,24 +1724,24 @@ public sealed class ElliottWaveIndicator : Indicator
             movingPivot = false;
         }
 
-        if (Clear == ClearMenu.ClearForced)
+        if (ClearAction == ClearMenu.ClearForced)
         {
             ForcedPivotsUtc = "";
-            Clear = ClearMenu.Off;
+            ClearAction = ClearMenu.Off;
             actionNotice = "";
             menuActed = true;
         }
-        else if (Clear == ClearMenu.Unpin)
+        else if (ClearAction == ClearMenu.Unpin)
         {
             PinnedOriginUtc = "";
-            Clear = ClearMenu.Off;
+            ClearAction = ClearMenu.Off;
             actionNotice = "";
             menuActed = true;
         }
-        else if (Clear == ClearMenu.ClearAnalystPivots)
+        else if (ClearAction == ClearMenu.ClearAnalystPivots)
         {
             AnalystPivotsUtc = "";
-            Clear = ClearMenu.Off;
+            ClearAction = ClearMenu.Off;
             actionNotice = "";
             menuActed = true;
         }
