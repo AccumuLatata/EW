@@ -33,6 +33,9 @@ public class HoldSettingsFreezeTests
         for (int i = 0; i < children.Length; i++)
             Assert.Equal(children[i].Pivots, cache.Counts.Held.Tree.Children[i].Pivots);
         Assert.NotNull(cache.Counts.Primary);
+        Assert.Equal(PatternFamily.Impulse, cache.Counts.Primary.Family);
+        Assert.Equal(0, cache.Counts.Primary.Origin.BarIndex);
+        Assert.Equal(7, cache.Counts.Primary.End.BarIndex);
         Console.WriteLine(Reading("after-1.5", cache));
 
         cache.OnBarClose(series, Depth1(), "TEST", "1m");
@@ -40,6 +43,15 @@ public class HoldSettingsFreezeTests
         Assert.Equal(pivots, cache.Counts.Held!.Tree.Pivots.Select(pivot => pivot.TimeUtc));
         Assert.Equal(prices, cache.Counts.Held.Tree.Pivots.Select(pivot => pivot.Price));
         Console.WriteLine(Reading("after-0.05", cache));
+
+        cache.OnBarClose(series, new AnalysisRequest(5, 0.05, 400, 5, 1, Degree.Minute), "TEST", "1m");
+        AssertCompleted(cache);
+        cache.OnBarClose(series, new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute), "TEST", "1m");
+        AssertCompleted(cache);
+        Assert.Equal(children.Length, cache.Counts.Held!.Tree.Children.Count);
+        Assert.Equal(3, cache.Counts.Held.SwingAtrLength);
+        Assert.Equal(0.05, cache.Counts.Held.SwingAtrMultiple);
+        Assert.Equal(1, cache.Counts.Held.SwingDepth);
     }
 
     [Fact]
@@ -66,6 +78,15 @@ public class HoldSettingsFreezeTests
         Assert.Equal(invalidation, cache.Counts.HeldPattern.InvalidationPrice);
         Assert.Equal(0, cache.Counts.HeldPattern.Origin.BarIndex);
         Assert.Equal(5, cache.Counts.Held.Tree.Pivots.Count);
+        Assert.Equal(cache.Counts.Held.Tree.Children.Count, cache.Counts.HeldPattern.Children.Count);
+
+        Bar[] later = Points(CleanImpulse);
+        cache.OnBarClose(later, Depth1(1.5), "TEST", "1m");
+        Assert.NotNull(cache.Counts.Held);
+        Assert.Equal(6, cache.Counts.Held.Tree.Pivots.Count);
+        Assert.Equal(175, cache.Counts.Held.Tree.Pivots[^1].Price);
+        Assert.Equal(later[5].TimeUtc, cache.Counts.Held.Tree.Pivots[^1].TimeUtc);
+        Assert.Equal(0.05, cache.Counts.Held.SwingAtrMultiple);
     }
 
     [Fact]

@@ -661,31 +661,28 @@ public sealed class AnalysisCache
 
         if (legacyHoldPending && !storedHold.HasSwingSettings)
         {
-            HeldUpdate probe = HeldCountUpdater.Update(storedHold, Bars, lastRequest);
+            // The first update after a legacy load keeps the stored pivots. Chart ATR must not
+            // decide review or rebinding on that pass. Later closes use the stamped settings.
             storedHold = storedHold.WithSwing(lastRequest);
             legacyHoldPending = false;
-            if (probe.NeedsReview)
+            Pattern? frozen = HeldPattern.Restore(storedHold, Bars, LastTick, LastAtr);
+            if (frozen is null)
             {
-                Pattern? keptLegacy = HeldPattern.Restore(storedHold, Bars, LastTick, LastAtr);
-                if (keptLegacy is not null)
-                    keptLegacy = ApplyHeldLevel(keptLegacy, storedHold.Phase);
                 Counts = Counts with
                 {
                     Held = storedHold,
-                    HeldPattern = keptLegacy,
+                    HeldPattern = null,
                     HoldNeedsReview = true,
-                    HoldReviewRule = probe.FailedRule,
+                    HoldReviewRule = "The pivot bar is missing.",
                 };
-                HoldNotice = "Held, needs review: " + probe.FailedRule;
-                DrawnInvalidation = keptLegacy is null ? double.NaN : keptLegacy.InvalidationPrice;
+                HoldNotice = "Held, needs review: The pivot bar is missing.";
+                DrawnInvalidation = double.NaN;
                 return;
             }
 
-            Pattern? frozen = HeldPattern.Restore(storedHold, Bars, LastTick, LastAtr);
-            if (frozen is not null)
-                frozen = ApplyHeldLevel(frozen, storedHold.Phase);
+            frozen = ApplyHeldLevel(frozen, storedHold.Phase);
             Counts = Counts with { Held = storedHold, HeldPattern = frozen, HoldNeedsReview = false, HoldReviewRule = null };
-            DrawnInvalidation = frozen is null ? double.NaN : frozen.InvalidationPrice;
+            DrawnInvalidation = frozen.InvalidationPrice;
             return;
         }
 
