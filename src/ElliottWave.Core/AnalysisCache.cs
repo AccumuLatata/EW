@@ -411,7 +411,7 @@ public sealed class AnalysisCache
 
     public void SelectHeldPivot(DateTime pivotTimeUtc)
     {
-        if (storedHold is null || storedHold.Tree.Pivots.All(pivot => pivot.TimeUtc != pivotTimeUtc))
+        if (storedHold is null || HeldCountUpdater.AllPivots(storedHold.Tree).All(pivot => pivot.TimeUtc != pivotTimeUtc))
         {
             SelectedHeldPivot = null;
             CorrectionNotice = "";
@@ -432,18 +432,8 @@ public sealed class AnalysisCache
     {
         if (storedHold is null)
             return false;
-        HeldPivot[] pivots = storedHold.Tree.Pivots.ToArray();
-        int index = Array.FindIndex(pivots, pivot => pivot.TimeUtc == pivotTimeUtc);
-        if (index < 0)
+        if (HeldCountUpdater.AllPivots(storedHold.Tree).All(pivot => pivot.TimeUtc != pivotTimeUtc))
             return false;
-        DateTime previous = index == 0 ? DateTime.MinValue : pivots[index - 1].TimeUtc;
-        DateTime next = index == pivots.Length - 1 ? DateTime.MaxValue : pivots[index + 1].TimeUtc;
-        if (barTimeUtc <= previous || barTimeUtc >= next)
-        {
-            HoldNotice = "The pivot stays between its neighbors.";
-            CancelCorrection();
-            return false;
-        }
 
         Bar? bar = Bars.FirstOrDefault(item => item.TimeUtc == barTimeUtc);
         if (bar is not Bar found || !ManualCount.IsBarExtreme(found, kind, price))
@@ -455,28 +445,14 @@ public sealed class AnalysisCache
 
         double extreme = kind == SwingKind.High ? found.High : found.Low;
         HeldPivot moved = new(barTimeUtc, kind, extreme);
-        HeldPivot[] candidate = pivots.ToArray();
-        candidate[index] = moved;
-        if (!HeldCountUpdater.Holds(storedHold, candidate, Bars, out string failed))
+        if (!HeldCountUpdater.TryCorrect(storedHold, pivotTimeUtc, moved, Bars, lastRequest, out HeldCount corrected, out string failed))
         {
             HoldNotice = failed;
             CancelCorrection();
             return false;
         }
 
-        DateTime oldTime = pivots[index].TimeUtc;
-        HeldWave tree = HeldCountUpdater.DropAdjacent(storedHold.Tree, oldTime) with { Pivots = candidate };
-        var corrected = (storedHold.CorrectedUtc ?? [])
-            .Where(time => time.ToUniversalTime() != oldTime.ToUniversalTime())
-            .Append(barTimeUtc.ToUniversalTime())
-            .Distinct()
-            .ToArray();
-        storedHold = storedHold with
-        {
-            Tree = tree,
-            Id = HeldCount.Identity(storedHold.Family, tree),
-            CorrectedUtc = corrected,
-        };
+        storedHold = corrected;
         HoldNotice = "";
         CancelCorrection();
         HoldRevision++;

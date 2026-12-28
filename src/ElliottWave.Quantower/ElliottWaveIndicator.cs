@@ -1714,9 +1714,9 @@ public sealed class ElliottWaveIndicator : Indicator
         {
             if (cache.SelectedHeldPivot is null)
             {
-                HeldPivot? nearest = cache.Counts.Held?.Tree.Pivots
-                    .OrderBy(pivot => Math.Abs((pivot.TimeUtc - barTime).Ticks))
-                    .FirstOrDefault();
+                HeldPivot? nearest = cache.Counts.Held is HeldCount held
+                    ? HeldCountUpdater.AllPivots(held.Tree).OrderBy(pivot => Math.Abs((pivot.TimeUtc - barTime).Ticks)).FirstOrDefault()
+                    : null;
                 if (nearest is not null)
                     cache.SelectHeldPivot(nearest.TimeUtc);
             }

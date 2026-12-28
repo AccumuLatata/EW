@@ -583,14 +583,182 @@ public static class HeldCountUpdater
     public static bool Holds(HeldCount stored, IReadOnlyList<HeldPivot> pivots, IReadOnlyList<Bar> bars, out string failed) =>
         Passes(stored.Family, stored.Direction, pivots, bars, out failed);
 
-    public static HeldWave DropAdjacent(HeldWave tree, DateTime movedTimeUtc)
+    public static IEnumerable<HeldPivot> AllPivots(HeldWave wave)
     {
-        DateTime moved = movedTimeUtc.ToUniversalTime();
-        HeldWave[] kept = tree.Children
-            .Where(child => child.Pivots.Count == 0
-                || (child.Pivots[0].TimeUtc.ToUniversalTime() != moved && child.Pivots[^1].TimeUtc.ToUniversalTime() != moved))
+        foreach (HeldPivot pivot in wave.Pivots)
+            yield return pivot;
+        foreach (HeldWave child in wave.Children)
+        {
+            foreach (HeldPivot pivot in AllPivots(child))
+                yield return pivot;
+        }
+    }
+
+    public static bool TryCorrect(
+        HeldCount stored,
+        DateTime pivotTimeUtc,
+        HeldPivot moved,
+        IReadOnlyList<Bar> bars,
+        AnalysisRequest request,
+        out HeldCount corrected,
+        out string failed)
+    {
+        corrected = stored;
+        failed = "";
+        DateTime oldTime = pivotTimeUtc.ToUniversalTime();
+        if (!TryReplace(stored.Tree, oldTime, moved, bars, request, parentPivot: true, out HeldWave tree, out failed))
+            return false;
+
+        var times = (stored.CorrectedUtc ?? [])
+            .Where(time => time.ToUniversalTime() != oldTime)
+            .Append(moved.TimeUtc.ToUniversalTime())
+            .Distinct()
             .ToArray();
-        return tree with { Children = kept };
+        if (Same(stored.Tree.Pivots, tree.Pivots))
+        {
+            corrected = stored with
+            {
+                Tree = tree,
+                Id = HeldCount.Identity(stored.Family, tree),
+                CorrectedUtc = times,
+            };
+            return true;
+        }
+
+        HeldCount basis = stored with
+        {
+            Tree = stored.Tree with { Children = tree.Children },
+            CorrectedUtc = times,
+        };
+        HeldUpdate update = Finish(basis, [.. tree.Pivots], bars, request);
+        if (update.NeedsReview)
+        {
+            failed = update.FailedRule;
+            return false;
+        }
+
+        corrected = update.Count with { CorrectedUtc = times };
+        return true;
+    }
+
+    private static bool TryReplace(
+        HeldWave wave,
+        DateTime oldTime,
+        HeldPivot moved,
+        IReadOnlyList<Bar> bars,
+        AnalysisRequest request,
+        bool parentPivot,
+        out HeldWave replaced,
+        out string failed)
+    {
+        replaced = wave;
+        failed = "";
+        int index = -1;
+        for (int i = 0; i < wave.Pivots.Count; i++)
+        {
+            if (wave.Pivots[i].TimeUtc.ToUniversalTime() == oldTime)
+                index = i;
+        }
+
+        if (index >= 0)
+        {
+            DateTime previous = index == 0 ? DateTime.MinValue : wave.Pivots[index - 1].TimeUtc;
+            DateTime next = index == wave.Pivots.Count - 1 ? DateTime.MaxValue : wave.Pivots[index + 1].TimeUtc;
+            if (moved.TimeUtc <= previous || moved.TimeUtc >= next)
+            {
+                failed = "The pivot stays between its neighbors.";
+                return false;
+            }
+
+            HeldPivot[] pivots = wave.Pivots.ToArray();
+            pivots[index] = moved;
+            if (!Passes(wave.Family, wave.Direction, pivots, bars, out failed))
+                return false;
+
+            HeldWave[] children = wave.Children
+                .Select(child => Retarget(child, oldTime, moved, bars))
+                .Where(child => child is not null)
+                .Select(child => child!)
+                .ToArray();
+            HeldWave candidate = wave with { Pivots = pivots, Children = children };
+            replaced = RebuildAdjacent(candidate, index, bars, request);
+            return true;
+        }
+
+        var rebuilt = new List<HeldWave>();
+        bool found = false;
+        foreach (HeldWave child in wave.Children)
+        {
+            if (!found && TryReplace(child, oldTime, moved, bars, request, parentPivot: false, out HeldWave updated, out failed))
+            {
+                rebuilt.Add(updated);
+                found = true;
+                continue;
+            }
+
+            if (failed.Length > 0)
+                return false;
+            rebuilt.Add(child);
+        }
+
+        if (!found)
+        {
+            failed = parentPivot ? "That pivot is not on the held count." : "";
+            return false;
+        }
+
+        replaced = wave with { Children = rebuilt };
+        return true;
+    }
+
+    private static HeldWave? Retarget(HeldWave child, DateTime oldTime, HeldPivot moved, IReadOnlyList<Bar> bars)
+    {
+        if (child.Pivots.Count == 0)
+            return child;
+        bool start = child.Pivots[0].TimeUtc.ToUniversalTime() == oldTime;
+        bool end = child.Pivots[^1].TimeUtc.ToUniversalTime() == oldTime;
+        if (!start && !end)
+            return ReplaceShared(child, oldTime, moved);
+
+        HeldPivot[] pivots = child.Pivots.ToArray();
+        if (start)
+            pivots[0] = moved;
+        if (end)
+            pivots[^1] = moved;
+        if (!Passes(child.Family, child.Direction, pivots, bars, out _))
+            return null;
+        HeldWave[] inner = child.Children.Select(item => Retarget(item, oldTime, moved, bars)).Where(item => item is not null).Select(item => item!).ToArray();
+        return child with { Pivots = pivots, Children = inner };
+    }
+
+    private static HeldWave ReplaceShared(HeldWave wave, DateTime oldTime, HeldPivot moved)
+    {
+        HeldPivot[] pivots = wave.Pivots
+            .Select(pivot => pivot.TimeUtc.ToUniversalTime() == oldTime ? moved : pivot)
+            .ToArray();
+        HeldWave[] children = wave.Children.Select(child => ReplaceShared(child, oldTime, moved)).ToArray();
+        return wave with { Pivots = pivots, Children = children };
+    }
+
+    private static HeldWave RebuildAdjacent(HeldWave wave, int pivotIndex, IReadOnlyList<Bar> bars, AnalysisRequest request)
+    {
+        if (request.ClampedDepth <= 1 || wave.Pivots.Count < 2)
+            return wave;
+
+        int waves = wave.Pivots.Count - 1;
+        var children = wave.Children.ToList();
+        for (int i = Math.Max(0, pivotIndex - 1); i <= Math.Min(waves - 1, pivotIndex); i++)
+        {
+            HeldPivot origin = wave.Pivots[i];
+            HeldPivot end = wave.Pivots[i + 1];
+            if (children.Any(child => child.Pivots.Count > 0 && child.Pivots[0].TimeUtc.ToUniversalTime() == origin.TimeUtc.ToUniversalTime()))
+                continue;
+            HeldWave? found = SearchChild(wave, i, waves, origin, end, bars, request, StyleOf(wave, wave.Pivots, bars));
+            if (found is not null)
+                children.Add(found);
+        }
+
+        return wave with { Children = children.OrderBy(child => child.Pivots.Count == 0 ? DateTime.MaxValue : child.Pivots[0].TimeUtc).ToArray() };
     }
 
     private static bool IsCorrected(HeldCount stored, DateTime timeUtc)

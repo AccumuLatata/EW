@@ -56,6 +56,29 @@ public class HoldCorrectionTests
         Assert.Equal(legal, reloaded.Counts.Held!.Tree.Pivots[2].TimeUtc);
         Assert.Equal(112, reloaded.Counts.Held.Tree.Pivots[2].Price);
 
+        Bar[] nestedBars = Points(NestedImpulse.Take(16).ToArray());
+        var nested = new AnalysisCache();
+        nested.OnBarClose(nestedBars, new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute), "TEST", "1m");
+        Assert.True(nested.TryHoldShown("Primary", "TEST", "1m", nestedBars[^1].TimeUtc));
+        int children = nested.Counts.Held!.Tree.Children.Count;
+        Assert.True(children >= 2);
+        HeldPivot childPivot = nested.Counts.Held.Tree.Children
+            .SelectMany(child => child.Pivots)
+            .First(pivot => nested.Counts.Held.Tree.Pivots.All(parent => parent.TimeUtc != pivot.TimeUtc));
+        nested.SelectHeldPivot(childPivot.TimeUtc);
+        Assert.Contains("Selected pivot", nested.CorrectionNotice, StringComparison.Ordinal);
+        Assert.True(nested.TryMoveHeldPivot(childPivot.TimeUtc, childPivot.TimeUtc, childPivot.Kind, childPivot.Price));
+        Assert.Equal(childPivot.TimeUtc, nested.Counts.Held!.Tree.Children.SelectMany(child => child.Pivots).First(pivot => pivot.Price == childPivot.Price && pivot.Kind == childPivot.Kind).TimeUtc);
+
+        HeldPivot parentPivot = nested.Counts.Held.Tree.Pivots[2];
+        Bar[] shifted = WithExtraAfter(nestedBars, parentPivot.TimeUtc, parentPivot.Price + 1);
+        nested.OnBarClose(shifted, new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute), "TEST", "1m");
+        Assert.True(nested.TryMoveHeldPivot(parentPivot.TimeUtc, parentPivot.TimeUtc.AddSeconds(30), parentPivot.Kind, parentPivot.Price + 1));
+        Assert.Equal(children, nested.Counts.Held!.Tree.Children.Count);
+        nested.OnBarClose(shifted, new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute), "TEST", "1m");
+        Assert.Equal(children, nested.Counts.Held!.Tree.Children.Count);
+        Assert.Equal(parentPivot.TimeUtc.AddSeconds(30), nested.Counts.Held.Tree.Pivots[2].TimeUtc);
+
         string indicator = File.ReadAllText(Path.GetFullPath(Path.Combine(
             AppContext.BaseDirectory,
             "..", "..", "..", "..", "..",
@@ -63,6 +86,28 @@ public class HoldCorrectionTests
         Assert.Contains("Move held pivot", indicator, StringComparison.Ordinal);
         Assert.Contains("CorrectionNotice", indicator, StringComparison.Ordinal);
         Assert.Contains("MovePivot", indicator, StringComparison.Ordinal);
+    }
+
+    private static readonly double[] NestedImpulse =
+    [
+        100, 130, 110, 170, 140, 190,
+        170, 180, 150,
+        180, 160, 250, 200, 300,
+        270, 285, 240,
+        280, 250, 360, 310, 400,
+    ];
+
+    private static Bar[] WithExtraAfter(Bar[] source, DateTime after, double price)
+    {
+        var bars = new List<Bar>();
+        foreach (Bar bar in source)
+        {
+            bars.Add(bar with { Index = bars.Count });
+            if (bar.TimeUtc == after)
+                bars.Add(new Bar(bars.Count, bar.TimeUtc.AddSeconds(30), price, price, price, price, 1));
+        }
+
+        return bars.ToArray();
     }
 
     private static Bar[] WithExtra(Bar[] source, double low)
