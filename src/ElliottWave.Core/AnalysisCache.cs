@@ -99,6 +99,21 @@ public sealed class AnalysisCache
         }
 
         HeldCount saved = HeldCount.FromPattern(shown, symbol, period, savedAtUtc, LastAtr);
+        HeldCount? source = Counts.ScenarioPattern is not null
+            ? FindScenario(selectedScenarioId)?.Count
+            : Counts.Held is not null ? storedHold : null;
+        if (source is not null)
+        {
+            DateTime visitTime = (source.VisitTimeUtc ?? source.HoldTimeUtc).ToUniversalTime();
+            if (saved.Tree.Pivots.All(pivot => pivot.TimeUtc.ToUniversalTime() <= visitTime))
+            {
+                saved = saved with
+                {
+                    VisitTimeUtc = visitTime,
+                    VisitAtr = source.VisitAtr ?? saved.VisitAtr,
+                };
+            }
+        }
 
         string id = ScenarioBook.IdOf(saved);
         if (scenarios.Any(item => item.Id == id))

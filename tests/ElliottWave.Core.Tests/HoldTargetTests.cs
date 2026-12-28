@@ -165,6 +165,20 @@ public class HoldTargetTests
         Assert.Null(invalidated.Counts.Held);
         Assert.False(invalidated.Counts.Scenarios![0].Held);
 
+        var resaved = new AnalysisCache();
+        resaved.OnBarClose(Points(CleanImpulse), Depth1(), "TEST", "1m");
+        Assert.True(resaved.TryHoldShown("Impulse|Minuette|0|5|0,1,2,3,4,5", "TEST", "1m", resaved.Bars[^1].TimeUtc));
+        resaved.OnBarClose(Points(HeldImpulse), Depth1(), "TEST", "1m");
+        ChartLine[] heldZone = resaved.Scene("Primary", Targets()).Lines.Where(line => line.Kind == StrokeKind.Target && !line.Cluster).ToArray();
+        Assert.True(resaved.TrySaveScenario("Primary", "TEST", "1m", resaved.Bars[^1].TimeUtc));
+        resaved.ReleaseHold();
+        resaved.SelectScenario(resaved.Counts.Scenarios![0].Id);
+        ChartLine[] savedZone = resaved.Scene("Primary", Targets()).Lines.Where(line => line.Kind == StrokeKind.Target && !line.Cluster).ToArray();
+        Assert.Equal(heldZone.Min(line => Math.Min(line.Price1, line.Price2)), savedZone.Min(line => Math.Min(line.Price1, line.Price2)));
+        Assert.Equal(heldZone.Max(line => Math.Max(line.Price1, line.Price2)), savedZone.Max(line => Math.Max(line.Price1, line.Price2)));
+        Assert.Equal(heldZone.Min(line => line.Time1), savedZone.Min(line => line.Time1));
+        Assert.Equal(heldZone.Max(line => line.Time2), savedZone.Max(line => line.Time2));
+
         Bar[] three = Points([100, 140, 90, 130, 80, 150, 100, 160, 120]);
         var openCombo = new AnalysisCache();
         openCombo.OnBarClose(three, Depth1(), "TEST", "1m");
