@@ -109,7 +109,9 @@ public static class HeldCountUpdater
         if (!Passes(stored.Family, stored.Direction, pivots, bars, out string failed))
             return new HeldUpdate(stored, true, failed);
 
-        PatternPhase phase = Same(stored.Tree.Pivots, pivots)
+        bool endMoved = stored.Tree.Pivots.Count == 0 || stored.Tree.Pivots[^1] != pivots[^1];
+        bool endOnLatest = bars.Count > 0 && bars[^1].TimeUtc.ToUniversalTime() == pivots[^1].TimeUtc.ToUniversalTime();
+        PatternPhase phase = endOnLatest && !endMoved
             ? stored.Phase
             : PhaseOf(stored.Family, pivots.Count, bars, pivots[^1].TimeUtc);
         IReadOnlyList<HeldWave> children = UpdateChildren(stored, stored.Tree, pivots, phase, bars, request);
@@ -392,10 +394,14 @@ public static class HeldCountUpdater
     private static HeldWave? SearchChild(HeldWave parent, int waveIndex, int waves, HeldPivot origin, HeldPivot waveEnd, IReadOnlyList<Bar> bars, AnalysisRequest request, DiagonalStyle style)
     {
         IReadOnlyList<Swing> swings = ZigZag.Detect(bars, Atr.Reversal(bars, request.AtrLength, request.AtrMultiple));
-        Swing[] span = swings
+        var span = swings
             .Where(swing => swing.TimeUtc.ToUniversalTime() >= origin.TimeUtc.ToUniversalTime())
-            .ToArray();
-        if (span.Length < 3)
+            .ToList();
+        if (span.All(swing => swing.TimeUtc.ToUniversalTime() != origin.TimeUtc.ToUniversalTime()))
+            span.Insert(0, HeldSwing(origin, bars));
+        if (span.All(swing => swing.TimeUtc.ToUniversalTime() != waveEnd.TimeUtc.ToUniversalTime()))
+            span.Add(HeldSwing(waveEnd, bars));
+        if (span.Count < 3)
             return null;
 
         var scanned = ImpulseScanner.Find(bars, span, request.ClampedSwingStep);
@@ -415,6 +421,18 @@ public static class HeldCountUpdater
 
         Pattern? best = PickChild(built, parent, waveIndex, waves, origin, endUtc, endConfirmed, bars, style);
         return best is null ? null : HeldCount.TreeFrom(best);
+    }
+
+    private static Swing HeldSwing(HeldPivot pivot, IReadOnlyList<Bar> bars)
+    {
+        int index = 0;
+        for (int i = 0; i < bars.Count; i++)
+        {
+            if (bars[i].TimeUtc.ToUniversalTime() == pivot.TimeUtc.ToUniversalTime())
+                index = bars[i].Index;
+        }
+
+        return new Swing(0, index, pivot.TimeUtc.ToUniversalTime(), pivot.Price, pivot.Kind, false);
     }
 
     private static bool CombinationEndFits(

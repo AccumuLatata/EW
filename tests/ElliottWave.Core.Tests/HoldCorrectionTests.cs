@@ -79,6 +79,34 @@ public class HoldCorrectionTests
         Assert.Equal(children, nested.Counts.Held!.Tree.Children.Count);
         Assert.Equal(parentPivot.TimeUtc.AddSeconds(30), nested.Counts.Held.Tree.Pivots[2].TimeUtc);
 
+        Bar[] waveB = Points(NestedImpulse.Take(16).ToArray());
+        var waveHold = new AnalysisCache();
+        waveHold.OnBarClose(waveB, new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute), "TEST", "1m");
+        Assert.True(waveHold.TryHoldShown("Primary", "TEST", "1m", waveB[^1].TimeUtc));
+        int waveChildren = waveHold.Counts.Held!.Tree.Children.Count;
+        HeldPivot waveAEnd = waveHold.Counts.Held.Tree.Pivots[1];
+        Bar[] waveShift = WithExtraAfter(waveB, waveAEnd.TimeUtc, 175);
+        waveHold.OnBarClose(waveShift, new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute), "TEST", "1m");
+        Assert.True(waveHold.TryMoveHeldPivot(waveAEnd.TimeUtc, waveAEnd.TimeUtc.AddSeconds(30), waveAEnd.Kind, 175));
+        Assert.Equal(waveChildren, waveHold.Counts.Held!.Tree.Children.Count);
+        waveHold.OnBarClose(waveShift, new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute), "TEST", "1m");
+        Assert.Equal(waveChildren, waveHold.Counts.Held!.Tree.Children.Count);
+
+        Bar[] clean = Points(CleanImpulse);
+        var phase = new AnalysisCache();
+        phase.OnBarClose(clean, Depth1(), "TEST", "1m");
+        Pattern impulse = LatticeImpulse(phase.Counts);
+        Assert.True(phase.TryHoldShown(LatticeMember.StableId(impulse), "TEST", "1m", clean[^1].TimeUtc));
+        Bar[] open = clean.Append(new Bar(clean.Length, clean[^1].TimeUtc.AddMinutes(1), 170, 170, 170, 170, 1)).ToArray();
+        phase.OnBarClose(open, Depth1(), "TEST", "1m");
+        HeldPivot end = phase.Counts.Held!.Tree.Pivots[^1];
+        Assert.True(phase.TryMoveHeldPivot(end.TimeUtc, open[^1].TimeUtc, SwingKind.High, 170));
+        Assert.Equal(PatternPhase.Wave5, phase.Counts.Held!.Phase);
+        Bar[] confirmed = open.Append(new Bar(open.Length, open[^1].TimeUtc.AddMinutes(1), 168, 168, 168, 168, 1)).ToArray();
+        phase.OnBarClose(confirmed, Depth1(), "TEST", "1m");
+        Assert.Equal(PatternPhase.Complete, phase.Counts.Held!.Phase);
+        Assert.Equal(HoldLabel.Complete, HoldLabel.Name(phase.Counts));
+
         string indicator = File.ReadAllText(Path.GetFullPath(Path.Combine(
             AppContext.BaseDirectory,
             "..", "..", "..", "..", "..",
