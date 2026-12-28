@@ -35,6 +35,7 @@ public sealed class ElliottWaveIndicator : Indicator
     private bool presetReady;
     private bool presetChanged;
     private string actionNotice = "";
+    private bool menuActed;
     private int drawnHistoryCount = -1;
     private string? appliedDegreeText;
     private string? appliedDegreeChecks;
@@ -556,6 +557,7 @@ public sealed class ElliottWaveIndicator : Indicator
         ApplyPreset();
         ApplyPointer();
         ApplyDeepen();
+        ApplyPanelAction();
         double tick = Symbol != null && Symbol.TickSize > 0 ? Symbol.TickSize : 0.01;
         string analysis = AnalysisSignature.Build(
             AtrLength,
@@ -1654,6 +1656,7 @@ public sealed class ElliottWaveIndicator : Indicator
 
     private void ApplyPointer()
     {
+        menuActed = false;
         AdoptShiftedPointer(Pointer);
         int armed = (Pointer != PointerMode.Off ? 1 : 0)
             + (Hold != HoldMenu.Off ? 1 : 0)
@@ -1672,6 +1675,7 @@ public sealed class ElliottWaveIndicator : Indicator
             }
 
             actionNotice = "Choose one action.";
+            menuActed = true;
             return;
         }
 
@@ -1691,48 +1695,56 @@ public sealed class ElliottWaveIndicator : Indicator
             ForcedPivotsUtc = "";
             Clear = ClearMenu.Off;
             actionNotice = "";
+            menuActed = true;
         }
         else if (Clear == ClearMenu.Unpin)
         {
             PinnedOriginUtc = "";
             Clear = ClearMenu.Off;
             actionNotice = "";
+            menuActed = true;
         }
         else if (Clear == ClearMenu.ClearAnalystPivots)
         {
             AnalystPivotsUtc = "";
             Clear = ClearMenu.Off;
             actionNotice = "";
+            menuActed = true;
         }
         else if (Hold == HoldMenu.HoldShown)
         {
             pendingHold = true;
             Hold = HoldMenu.Off;
             actionNotice = "";
+            menuActed = true;
         }
         else if (Hold == HoldMenu.HoldNext)
         {
             pendingNext = true;
             Hold = HoldMenu.Off;
             actionNotice = "";
+            menuActed = true;
         }
         else if (Scenario == ScenarioMenu.SaveScenario)
         {
             pendingSave = true;
             Scenario = ScenarioMenu.Off;
             actionNotice = "";
+            menuActed = true;
         }
         else if (Scenario == ScenarioMenu.HoldScenario)
         {
             pendingScenarioHold = true;
             Scenario = ScenarioMenu.Off;
             actionNotice = "";
+            menuActed = true;
         }
         else if (Scenario == ScenarioMenu.DeleteScenario)
         {
             pendingDelete = true;
             Scenario = ScenarioMenu.Off;
             actionNotice = "";
+            menuActed = true;
         }
         else if (Hold == HoldMenu.ReleaseHold)
         {
@@ -1745,6 +1757,37 @@ public sealed class ElliottWaveIndicator : Indicator
             holdRevision = cache.HoldRevision;
             Hold = HoldMenu.Off;
             actionNotice = "";
+            menuActed = true;
+        }
+    }
+
+    private void ApplyPanelAction()
+    {
+        if (menuActed)
+            return;
+
+        PendingPanelAction? taken = SharedCounts.Take(SymbolName(), PeriodName());
+        if (taken is null)
+            return;
+
+        if (!string.IsNullOrEmpty(taken.ScenarioId))
+            ScenarioId = taken.ScenarioId;
+
+        if (taken.Command == PanelCommands.HoldShown)
+            pendingHold = true;
+        else if (taken.Command == PanelCommands.SaveScenario)
+            pendingSave = true;
+        else if (taken.Command == PanelCommands.HoldScenario)
+            pendingScenarioHold = true;
+        else if (taken.Command == PanelCommands.ReleaseHold)
+        {
+            cache.ReleaseHold();
+            HoldText = "";
+            ScenarioId = "";
+            cache.SelectScenario("");
+            ScenarioText = cache.ScenarioText;
+            ChangeLogText = cache.ChangeLogText;
+            holdRevision = cache.HoldRevision;
         }
     }
 

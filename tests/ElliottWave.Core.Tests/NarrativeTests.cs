@@ -147,7 +147,7 @@ public class NarrativeTests
         Assert.Equal("Series", rows[4].Kind);
         int phase = rows.ToList().FindIndex(row => row.Kind == "Phase");
         Assert.True(phase > 4);
-        Assert.All(rows.Skip(5).Take(phase - 5), row => Assert.Equal("SummaryDegree", row.Kind));
+        Assert.All(rows.Skip(9).Take(phase - 9), row => Assert.Equal("SummaryDegree", row.Kind));
         Assert.Contains(counts.Primary.Family.ToString(), rows[phase].Text, StringComparison.Ordinal);
         Assert.Contains(counts.Primary.Degree, rows[phase].Text, StringComparison.Ordinal);
         Assert.Contains(counts.Primary.Phase.ToString(), rows[phase].Text, StringComparison.Ordinal);

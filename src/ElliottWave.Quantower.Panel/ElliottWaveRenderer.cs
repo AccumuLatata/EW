@@ -116,7 +116,23 @@ public sealed class ElliottWaveRenderer : Renderer
     private void OpenRow(int y)
     {
         PanelRow? row = RowAt(y);
-        if (row?.Selection is null)
+        if (row is null)
+            return;
+        if (row.Command is string command)
+        {
+            SharedCounts.Request(symbol, period, command);
+            bufferedGraphic.IsDirty = true;
+            return;
+        }
+
+        if (row.Kind == "Scenario" && row.ScenarioId is string scenarioId)
+        {
+            SharedCounts.ChooseScenario(symbol, period, scenarioId);
+            bufferedGraphic.IsDirty = true;
+            return;
+        }
+
+        if (row.Selection is null)
             return;
         if (SharedCounts.Read(symbol, period)?.Selection == row.Selection)
             return;

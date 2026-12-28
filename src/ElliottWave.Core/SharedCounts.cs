@@ -17,10 +17,21 @@ public sealed record SharedCount(
 /// <summary>
 /// One result for one symbol and period, shared by the indicator and the panel in this process.
 /// </summary>
+public sealed record PendingPanelAction(string? ScenarioId, string? Command);
+
+public static class PanelCommands
+{
+    public const string HoldShown = "Hold shown count";
+    public const string ReleaseHold = "Release hold";
+    public const string SaveScenario = "Save shown count as scenario";
+    public const string HoldScenario = "Hold saved scenario";
+}
+
 public static class SharedCounts
 {
     private static readonly object Gate = new();
     private static readonly Dictionary<string, SharedCount> slots = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, PendingPanelAction> pending = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, HeldFrame> frames = new(StringComparer.Ordinal);
     private static readonly HashSet<string> liveCharts = new(StringComparer.Ordinal);
     private static string? latestKey;
@@ -98,6 +109,48 @@ public static class SharedCounts
             if (existing is null)
                 return;
             slots[Key(existing.Symbol, existing.Period)] = existing with { Selection = selection, Version = existing.Version + 1 };
+        }
+    }
+
+    public static void Request(string symbol, string period, string command)
+    {
+        if (string.IsNullOrEmpty(command))
+            return;
+        lock (Gate)
+        {
+            SharedCount? existing = Find(symbol, period);
+            if (existing is null)
+                return;
+            string key = Key(existing.Symbol, existing.Period);
+            pending.TryGetValue(key, out PendingPanelAction? current);
+            pending[key] = new PendingPanelAction(current?.ScenarioId, command);
+        }
+    }
+
+    public static void ChooseScenario(string symbol, string period, string scenarioId)
+    {
+        if (string.IsNullOrEmpty(scenarioId))
+            return;
+        lock (Gate)
+        {
+            SharedCount? existing = Find(symbol, period);
+            if (existing is null)
+                return;
+            string key = Key(existing.Symbol, existing.Period);
+            pending.TryGetValue(key, out PendingPanelAction? current);
+            pending[key] = new PendingPanelAction(scenarioId, current?.Command);
+        }
+    }
+
+    public static PendingPanelAction? Take(string symbol, string period)
+    {
+        lock (Gate)
+        {
+            string key = Key(symbol, period);
+            if (!pending.TryGetValue(key, out PendingPanelAction? action))
+                return null;
+            pending.Remove(key);
+            return action;
         }
     }
 
@@ -187,6 +240,7 @@ public static class SharedCounts
         lock (Gate)
         {
             slots.Clear();
+            pending.Clear();
             frames.Clear();
             liveCharts.Clear();
             latestKey = null;
