@@ -107,6 +107,49 @@ public class HoldCorrectionTests
         Assert.Equal(PatternPhase.Complete, phase.Counts.Held!.Phase);
         Assert.Equal(HoldLabel.Complete, HoldLabel.Name(phase.Counts));
 
+        Bar[] kindBars = Points(NestedImpulse.Take(16).ToArray());
+        var kindHold = new AnalysisCache();
+        kindHold.OnBarClose(kindBars, new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute), "TEST", "1m");
+        Assert.True(kindHold.TryHoldShown("Primary", "TEST", "1m", kindBars[^1].TimeUtc));
+        HeldPivot kindPivot = kindHold.Counts.Held!.Tree.Pivots[1];
+        DateTime[] kindBefore = kindHold.Counts.Held.Tree.Pivots.Select(pivot => pivot.TimeUtc).ToArray();
+        Bar[] kindShift = WithExtraAfter(kindBars, kindPivot.TimeUtc, 170);
+        kindHold.OnBarClose(kindShift, new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute), "TEST", "1m");
+        Assert.False(kindHold.TryMoveHeldPivot(kindPivot.TimeUtc, kindPivot.TimeUtc.AddSeconds(30), SwingKind.Low, 170));
+        Assert.Equal(kindBefore, kindHold.Counts.Held!.Tree.Pivots.Select(pivot => pivot.TimeUtc));
+        Assert.Equal("Pivot sequence", kindHold.HoldNotice);
+
+        Bar[] fourteen = Points(NestedImpulse.Take(14).ToArray());
+        var endHold = new AnalysisCache();
+        endHold.OnBarClose(fourteen, new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute), "TEST", "1m");
+        Pattern zigzag = endHold.Counts.Members.Select(member => member.Count).First(count =>
+            count.Family == PatternFamily.Zigzag && count.Origin.BarIndex == 0 && double.IsFinite(count.InvalidationPrice));
+        Assert.True(endHold.TryHoldShown(LatticeMember.StableId(zigzag), "TEST", "1m", fourteen[^1].TimeUtc));
+        Bar[] with295 = fourteen.Append(new Bar(fourteen.Length, fourteen[^1].TimeUtc.AddMinutes(1), 295, 295, 295, 295, 1)).ToArray();
+        endHold.OnBarClose(with295, new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute), "TEST", "1m");
+        HeldPivot heldEnd = endHold.Counts.Held!.Tree.Pivots[^1];
+        Assert.True(endHold.TryMoveHeldPivot(heldEnd.TimeUtc, with295[^1].TimeUtc, SwingKind.High, 295));
+        Assert.Equal(295, endHold.Counts.Held!.Tree.Pivots[^1].Price);
+        Assert.Equal(with295[^1].TimeUtc, endHold.Counts.Held.Tree.Children[^1].Pivots[^1].TimeUtc);
+        Assert.Equal(295, endHold.Counts.Held.Tree.Children[^1].Pivots[^1].Price);
+
+        Bar[] sixteen = Points(NestedImpulse.Take(16).ToArray());
+        var back = new AnalysisCache();
+        back.OnBarClose(sixteen, new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute), "TEST", "1m");
+        Assert.True(back.TryHoldShown("Primary", "TEST", "1m", sixteen[^1].TimeUtc));
+        int backChildren = back.Counts.Held!.Tree.Children.Count;
+        HeldPivot backEnd = back.Counts.Held.Tree.Pivots[^1];
+        Bar earlier = sixteen.First(bar => bar.High == 300);
+        DateTime waveBStart = back.Counts.Held.Tree.Children[1].Pivots[0].TimeUtc;
+        Assert.True(back.TryMoveHeldPivot(backEnd.TimeUtc, earlier.TimeUtc, SwingKind.High, 300));
+        Assert.Equal(earlier.TimeUtc, back.Counts.Held!.Tree.Pivots[^1].TimeUtc);
+        Assert.Contains(back.Counts.Held.Tree.Children, child => child.Pivots[0].TimeUtc == waveBStart);
+        if (back.Counts.Held.Tree.Children.Count > 0)
+            Assert.True(back.Counts.Held.Tree.Children[^1].Pivots[^1].TimeUtc <= earlier.TimeUtc);
+        back.OnBarClose(sixteen, new AnalysisRequest(3, 0.05, 400, 5, 3, Degree.Minute), "TEST", "1m");
+        Assert.Equal(earlier.TimeUtc, back.Counts.Held!.Tree.Pivots[^1].TimeUtc);
+        Assert.Contains(back.Counts.Held.Tree.Children, child => child.Pivots[0].TimeUtc == waveBStart);
+
         string indicator = File.ReadAllText(Path.GetFullPath(Path.Combine(
             AppContext.BaseDirectory,
             "..", "..", "..", "..", "..",

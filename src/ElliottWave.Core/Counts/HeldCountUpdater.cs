@@ -95,7 +95,7 @@ public static class HeldCountUpdater
                 moved = swings[i];
         }
 
-        if (moved is null)
+        if (moved is null || IsCorrected(stored, end.TimeUtc))
             return Finish(stored, pivots, bars, request);
 
         pivots[^1] = new HeldPivot(moved.Value.TimeUtc.ToUniversalTime(), moved.Value.Kind, moved.Value.Price);
@@ -356,7 +356,8 @@ public static class HeldCountUpdater
             child.Direction,
             child.Phase,
             stored.HoldTimeUtc,
-            child);
+            child,
+            stored.CorrectedUtc);
         HeldUpdate update = Update(childHold, bars, request);
         if (update.NeedsReview)
             return null;
@@ -391,11 +392,12 @@ public static class HeldCountUpdater
         return moved with { Children = children };
     }
 
-    private static HeldWave? SearchChild(HeldWave parent, int waveIndex, int waves, HeldPivot origin, HeldPivot waveEnd, IReadOnlyList<Bar> bars, AnalysisRequest request, DiagonalStyle style)
+    private static HeldWave? SearchChild(HeldWave parent, int waveIndex, int waves, HeldPivot origin, HeldPivot waveEnd, IReadOnlyList<Bar> bars, AnalysisRequest request, DiagonalStyle style, bool clipEnd = false)
     {
         IReadOnlyList<Swing> swings = ZigZag.Detect(bars, Atr.Reversal(bars, request.AtrLength, request.AtrMultiple));
         var span = swings
-            .Where(swing => swing.TimeUtc.ToUniversalTime() >= origin.TimeUtc.ToUniversalTime())
+            .Where(swing => swing.TimeUtc.ToUniversalTime() >= origin.TimeUtc.ToUniversalTime()
+                && (!clipEnd || swing.TimeUtc.ToUniversalTime() <= waveEnd.TimeUtc.ToUniversalTime()))
             .ToList();
         if (span.All(swing => swing.TimeUtc.ToUniversalTime() != origin.TimeUtc.ToUniversalTime()))
             span.Insert(0, HeldSwing(origin, bars));
@@ -632,30 +634,20 @@ public static class HeldCountUpdater
             .Append(moved.TimeUtc.ToUniversalTime())
             .Distinct()
             .ToArray();
-        if (Same(stored.Tree.Pivots, tree.Pivots))
+        bool endMoved = stored.Tree.Pivots.Count == 0 || stored.Tree.Pivots[^1] != tree.Pivots[^1];
+        bool endOnLatest = bars.Count > 0 && tree.Pivots.Count > 0
+            && bars[^1].TimeUtc.ToUniversalTime() == tree.Pivots[^1].TimeUtc.ToUniversalTime();
+        PatternPhase phase = endOnLatest && !endMoved
+            ? stored.Phase
+            : PhaseOf(stored.Family, tree.Pivots.Count, bars, tree.Pivots[^1].TimeUtc);
+        tree = tree with { Phase = phase };
+        corrected = stored with
         {
-            corrected = stored with
-            {
-                Tree = tree,
-                Id = HeldCount.Identity(stored.Family, tree),
-                CorrectedUtc = times,
-            };
-            return true;
-        }
-
-        HeldCount basis = stored with
-        {
-            Tree = stored.Tree with { Children = tree.Children },
+            Tree = tree,
+            Phase = phase,
+            Id = HeldCount.Identity(stored.Family, tree),
             CorrectedUtc = times,
         };
-        HeldUpdate update = Finish(basis, [.. tree.Pivots], bars, request);
-        if (update.NeedsReview)
-        {
-            failed = update.FailedRule;
-            return false;
-        }
-
-        corrected = update.Count with { CorrectedUtc = times };
         return true;
     }
 
@@ -690,6 +682,12 @@ public static class HeldCountUpdater
 
             HeldPivot[] pivots = wave.Pivots.ToArray();
             pivots[index] = moved;
+            if (!Alternates(pivots))
+            {
+                failed = "Pivot sequence";
+                return false;
+            }
+
             if (!Passes(wave.Family, wave.Direction, pivots, bars, out failed))
                 return false;
 
@@ -743,7 +741,7 @@ public static class HeldCountUpdater
             pivots[0] = moved;
         if (end)
             pivots[^1] = moved;
-        if (!Passes(child.Family, child.Direction, pivots, bars, out _))
+        if (!Alternates(pivots) || !Passes(child.Family, child.Direction, pivots, bars, out _))
             return null;
         HeldWave[] inner = child.Children.Select(item => Retarget(item, oldTime, moved, bars)).Where(item => item is not null).Select(item => item!).ToArray();
         return child with { Pivots = pivots, Children = inner };
@@ -771,12 +769,23 @@ public static class HeldCountUpdater
             HeldPivot end = wave.Pivots[i + 1];
             if (children.Any(child => child.Pivots.Count > 0 && child.Pivots[0].TimeUtc.ToUniversalTime() == origin.TimeUtc.ToUniversalTime()))
                 continue;
-            HeldWave? found = SearchChild(wave, i, waves, origin, end, bars, request, StyleOf(wave, wave.Pivots, bars));
+            HeldWave? found = SearchChild(wave, i, waves, origin, end, bars, request, StyleOf(wave, wave.Pivots, bars), clipEnd: true);
             if (found is not null)
                 children.Add(found);
         }
 
         return wave with { Children = children.OrderBy(child => child.Pivots.Count == 0 ? DateTime.MaxValue : child.Pivots[0].TimeUtc).ToArray() };
+    }
+
+    private static bool Alternates(IReadOnlyList<HeldPivot> pivots)
+    {
+        for (int i = 1; i < pivots.Count; i++)
+        {
+            if (pivots[i].Kind == pivots[i - 1].Kind)
+                return false;
+        }
+
+        return true;
     }
 
     private static bool IsCorrected(HeldCount stored, DateTime timeUtc)
