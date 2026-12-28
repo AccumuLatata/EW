@@ -36,7 +36,7 @@ public static class SceneBuilder
     public static IReadOnlyList<ChartLine> Targets(Pattern count, double latestAtr = double.NaN, IReadOnlyList<Bar>? bars = null)
     {
         var lines = new List<ChartLine>();
-        AddTargets(count, lines, latestAtr, bars: bars);
+        AddTargets(count, lines, double.IsFinite(count.VisitAtr) ? count.VisitAtr : latestAtr, bars: bars);
         return lines;
     }
 
@@ -147,7 +147,7 @@ public static class SceneBuilder
             }
 
             if (options.ShowsSelectedTargets && !context)
-                AddTargets(count, lines, latestAtr, context, bars);
+                AddTargets(count, lines, double.IsFinite(count.VisitAtr) ? count.VisitAtr : latestAtr, context, bars);
 
             if (options.ShowFibs)
             {

@@ -139,6 +139,21 @@ public class HoldTargetTests
         Assert.Equal(thrustLive.Min(line => line.Time1), thrustDrawn.Min(line => line.Time1));
         Assert.Equal(thrustLive.Max(line => line.Time2), thrustDrawn.Max(line => line.Time2));
 
+        var quiet = new AnalysisCache();
+        quiet.OnBarClose(Points(CleanImpulse), Depth1(), "TEST", "1m");
+        Assert.True(quiet.TryHoldShown("Impulse|Minuette|0|5|0,1,2,3,4,5", "TEST", "1m", quiet.Bars[^1].TimeUtc));
+        quiet.OnBarClose(Points(HeldImpulse), Depth1(), "TEST", "1m");
+        ChartLine[] quietBefore = quiet.Scene("Primary", Targets()).Lines.Where(line => line.Kind == StrokeKind.Target && !line.Cluster).ToArray();
+        Assert.NotEmpty(quietBefore);
+        quiet.OnBarClose(Points([100, 120, 110, 160, 145, 175, 168, 182, 182, 182, 182, 182, 182, 182, 182, 182, 182]), Depth1(), "TEST", "1m");
+        Assert.Equal(HoldLabel.Complete, HoldLabel.Name(quiet.Counts));
+        ChartLine[] quietAfter = quiet.Scene("Primary", Targets()).Lines.Where(line => line.Kind == StrokeKind.Target && !line.Cluster).ToArray();
+        Assert.Equal(quietBefore.Min(line => Math.Min(line.Price1, line.Price2)), quietAfter.Min(line => Math.Min(line.Price1, line.Price2)));
+        Assert.Equal(quietBefore.Max(line => Math.Max(line.Price1, line.Price2)), quietAfter.Max(line => Math.Max(line.Price1, line.Price2)));
+        DegreeSummaryRow quietSummary = DegreeSummary.Rows(quiet.Counts, quiet.LastPrice, quiet.LastAtr)
+            .First(row => row.Degree == quiet.Counts.HeldPattern!.Degree);
+        Assert.True(double.IsFinite(quietSummary.NearTarget));
+
         Bar[] three = Points([100, 140, 90, 130, 80, 150, 100, 160, 120]);
         var openCombo = new AnalysisCache();
         openCombo.OnBarClose(three, Depth1(), "TEST", "1m");

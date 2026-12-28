@@ -31,7 +31,8 @@ public static class HeldPattern
         double zoneAtr = frozenVisit ? held.VisitAtr!.Value : atr;
         restored = GuidelinePass.Apply([restored], tick, zoneAtr)[0];
         int latest = bars.Count == 0 ? -1 : bars[^1].Index;
-        return LiveRules.Apply(restored, tick, latest);
+        restored = LiveRules.Apply(restored, tick, latest);
+        return frozenVisit ? restored with { VisitAtr = zoneAtr, VisitDeveloping = visitDeveloping } : restored;
     }
 
     private static Pattern? RestoreWave(HeldWave wave, IReadOnlyList<Bar> bars, double tick)
