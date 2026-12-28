@@ -92,6 +92,20 @@ public class HoldTargetTests
         ChartScene combined = combinations.Scene("Primary", new SceneOptions(false, false, false, ShowInvalidation: false, Targets: TargetMode.Clusters));
         Assert.Contains(combined.Lines, line => line.Cluster && line.Label.Contains("saved scenarios", StringComparison.Ordinal));
 
+        var frozenCombo = new AnalysisCache();
+        frozenCombo.OnBarClose(nested, Depth3(), "TEST", "1m");
+        LatticeMember frozenTriple = frozenCombo.Counts.Members.First(item => item.Id == "TripleZigzag|Minuette|0|23|0,1,2,3,8,9,10,11,12,17,18,23");
+        IReadOnlyList<ChartLine> frozenTripleLive = SceneBuilder.Targets(frozenTriple.Count, frozenCombo.LastAtr, nested);
+        Assert.NotEmpty(frozenTripleLive);
+        Assert.True(frozenCombo.TrySaveScenario(frozenTriple.Id, "TEST", "1m", nested[^1].TimeUtc));
+        frozenCombo.OnBarClose(Points([.. NestedImpulse, 310, 330]), Depth3(), "TEST", "1m");
+        frozenCombo.SelectScenario(frozenCombo.Counts.Scenarios![0].Id);
+        ChartLine[] tripleDrawn = frozenCombo.Scene("Primary", Targets()).Lines.Where(line => line.Kind == StrokeKind.Target && !line.Cluster).ToArray();
+        Assert.Equal(frozenTripleLive.Min(line => Math.Min(line.Price1, line.Price2)), tripleDrawn.Min(line => Math.Min(line.Price1, line.Price2)));
+        Assert.Equal(frozenTripleLive.Max(line => Math.Max(line.Price1, line.Price2)), tripleDrawn.Max(line => Math.Max(line.Price1, line.Price2)));
+        Assert.Equal(frozenTripleLive.Min(line => line.Time1), tripleDrawn.Min(line => line.Time1));
+        Assert.Equal(frozenTripleLive.Max(line => line.Time2), tripleDrawn.Max(line => line.Time2));
+
         Bar[] three = Points([100, 140, 90, 130, 80, 150, 100, 160, 120]);
         var openCombo = new AnalysisCache();
         openCombo.OnBarClose(three, Depth1(), "TEST", "1m");

@@ -60,7 +60,10 @@ public static class VisitWindow
         {
             if (!HasStored(count, "Time of A and C") && !count.Children.Any(child => HasStored(child, "Time of A and C")))
                 return false;
-            Pattern? previous = count.Children.LastOrDefault(child => !child.End.IsDeveloping && child.Status != PivotStatus.Developing)
+            Pattern? previous = count.Children.LastOrDefault(child =>
+                    !child.End.IsDeveloping
+                    && child.Status != PivotStatus.Developing
+                    && !(count.VisitDeveloping && ReferenceEquals(child, count.Children[^1])))
                 ?? count.Children.LastOrDefault();
             if (previous is null)
                 return false;
