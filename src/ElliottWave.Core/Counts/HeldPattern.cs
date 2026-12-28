@@ -24,7 +24,12 @@ public static class HeldPattern
             Phase = held.Phase,
             VisitDeveloping = visitDeveloping,
         };
-        restored = GuidelinePass.Apply([restored], tick, atr)[0];
+        DateTime visitTime = (held.VisitTimeUtc ?? held.HoldTimeUtc).ToUniversalTime();
+        bool frozenVisit = held.VisitAtr is double storedAtr
+            && double.IsFinite(storedAtr)
+            && held.Tree.Pivots.All(pivot => pivot.TimeUtc.ToUniversalTime() <= visitTime);
+        double zoneAtr = frozenVisit ? held.VisitAtr!.Value : atr;
+        restored = GuidelinePass.Apply([restored], tick, zoneAtr)[0];
         int latest = bars.Count == 0 ? -1 : bars[^1].Index;
         return LiveRules.Apply(restored, tick, latest);
     }

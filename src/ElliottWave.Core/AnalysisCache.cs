@@ -98,7 +98,7 @@ public sealed class AnalysisCache
             return false;
         }
 
-        HeldCount saved = HeldCount.FromPattern(shown, symbol, period, savedAtUtc);
+        HeldCount saved = HeldCount.FromPattern(shown, symbol, period, savedAtUtc, LastAtr);
 
         string id = ScenarioBook.IdOf(saved);
         if (scenarios.Any(item => item.Id == id))
@@ -356,7 +356,7 @@ public sealed class AnalysisCache
     public bool TryHoldShown(string? choice, string symbol, string period, DateTime holdTimeUtc)
     {
         Pattern? shown = Counts.Shown(choice);
-        HeldCount? held = HoldAction.TryHold(shown, symbol, period, holdTimeUtc, out string notice);
+        HeldCount? held = HoldAction.TryHold(shown, symbol, period, holdTimeUtc, out string notice, LastAtr);
         if (held is null)
         {
             HoldNotice = notice;
@@ -405,7 +405,7 @@ public sealed class AnalysisCache
             return false;
         }
 
-        HeldCount? held = HoldAction.TryHold(proposal, symbol, period, holdTimeUtc, out string notice);
+        HeldCount? held = HoldAction.TryHold(proposal, symbol, period, holdTimeUtc, out string notice, LastAtr);
         if (held is null)
         {
             HoldNotice = notice;

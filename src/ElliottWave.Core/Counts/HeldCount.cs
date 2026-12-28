@@ -30,11 +30,12 @@ public sealed record HeldCount(
     DateTime HoldTimeUtc,
     HeldWave Tree,
     IReadOnlyList<DateTime>? CorrectedUtc = null,
-    DateTime? VisitTimeUtc = null)
+    DateTime? VisitTimeUtc = null,
+    double? VisitAtr = null)
 {
     public const int CurrentVersion = 1;
 
-    public static HeldCount FromPattern(Pattern pattern, string symbol, string period, DateTime holdTimeUtc)
+    public static HeldCount FromPattern(Pattern pattern, string symbol, string period, DateTime holdTimeUtc, double? visitAtr = null)
     {
         ArgumentNullException.ThrowIfNull(pattern);
         HeldWave tree = WaveFrom(pattern);
@@ -49,7 +50,8 @@ public sealed record HeldCount(
             pattern.Phase,
             DateTime.SpecifyKind(holdTimeUtc, DateTimeKind.Utc),
             tree,
-            VisitTimeUtc: DateTime.SpecifyKind(holdTimeUtc, DateTimeKind.Utc));
+            VisitTimeUtc: DateTime.SpecifyKind(holdTimeUtc, DateTimeKind.Utc),
+            VisitAtr: visitAtr);
     }
 
     public string ToText()
@@ -73,6 +75,9 @@ public sealed record HeldCount(
 
         if (VisitTimeUtc is DateTime visit && visit.ToUniversalTime() != HoldTimeUtc.ToUniversalTime())
             text.Append("visit ").Append(visit.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture)).Append('\n');
+
+        if (VisitAtr is double visitAtr && double.IsFinite(visitAtr))
+            text.Append("atr ").Append(visitAtr.ToString("G17", CultureInfo.InvariantCulture)).Append('\n');
 
         return text.ToString();
     }
@@ -122,12 +127,21 @@ public sealed record HeldCount(
             index++;
         }
 
+        double? visitAtr = null;
+        if (index < lines.Length && lines[index].StartsWith("atr ", StringComparison.Ordinal))
+        {
+            if (!double.TryParse(lines[index]["atr ".Length..], NumberStyles.Float, CultureInfo.InvariantCulture, out double parsedAtr))
+                return false;
+            visitAtr = parsedAtr;
+            index++;
+        }
+
         while (index < lines.Length && lines[index].Length == 0)
             index++;
         if (index != lines.Length)
             return false;
 
-        held = new HeldCount(version, id, symbol, period, family, degree, direction, phase, holdTime.ToUniversalTime(), tree, corrected, visitTime);
+        held = new HeldCount(version, id, symbol, period, family, degree, direction, phase, holdTime.ToUniversalTime(), tree, corrected, visitTime, visitAtr);
         return true;
     }
 

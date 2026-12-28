@@ -124,6 +124,21 @@ public class HoldTargetTests
             .First(row => row.Degree == triangle.Counts.HeldPattern.Degree);
         Assert.False(double.IsFinite(triangleSummary.NearTarget));
 
+        double[] confirmedTriangle = [.. trianglePrefix, 260];
+        Bar[] confirmedBars = Points(confirmedTriangle);
+        var frozenThrust = new AnalysisCache();
+        frozenThrust.OnBarClose(confirmedBars, Depth3(), "TEST", "1m");
+        IReadOnlyList<ChartLine> thrustLive = SceneBuilder.Targets(frozenThrust.Counts.Primary!, frozenThrust.LastAtr, frozenThrust.Bars);
+        Assert.Contains(thrustLive, line => line.Label.StartsWith("Triangle thrust", StringComparison.Ordinal));
+        Assert.True(frozenThrust.TrySaveScenario("Primary", "TEST", "1m", confirmedBars[^1].TimeUtc));
+        frozenThrust.OnBarClose(Points([.. confirmedTriangle, 300, 285, 320]), Depth3(), "TEST", "1m");
+        frozenThrust.SelectScenario(frozenThrust.Counts.Scenarios![0].Id);
+        ChartLine[] thrustDrawn = frozenThrust.Scene("Primary", Targets()).Lines.Where(line => line.Kind == StrokeKind.Target && !line.Cluster).ToArray();
+        Assert.Equal(thrustLive.Min(line => Math.Min(line.Price1, line.Price2)), thrustDrawn.Min(line => Math.Min(line.Price1, line.Price2)));
+        Assert.Equal(thrustLive.Max(line => Math.Max(line.Price1, line.Price2)), thrustDrawn.Max(line => Math.Max(line.Price1, line.Price2)));
+        Assert.Equal(thrustLive.Min(line => line.Time1), thrustDrawn.Min(line => line.Time1));
+        Assert.Equal(thrustLive.Max(line => line.Time2), thrustDrawn.Max(line => line.Time2));
+
         Bar[] three = Points([100, 140, 90, 130, 80, 150, 100, 160, 120]);
         var openCombo = new AnalysisCache();
         openCombo.OnBarClose(three, Depth1(), "TEST", "1m");
