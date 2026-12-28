@@ -305,6 +305,27 @@ public sealed class AnalysisCache
             scenarios[i] = scenarios[i] with { Held = false };
     }
 
+    private void SyncHeldScenario()
+    {
+        if (storedHold is null || heldScenarioId.Length == 0)
+            return;
+
+        double invalidation = Counts.HeldPattern is Pattern held && double.IsFinite(held.InvalidationPrice)
+            ? held.InvalidationPrice
+            : double.NaN;
+        for (int i = 0; i < scenarios.Count; i++)
+        {
+            if (scenarios[i].Id != heldScenarioId)
+                continue;
+            scenarios[i] = scenarios[i] with
+            {
+                Count = storedHold,
+                Held = true,
+                InvalidationPrice = double.IsFinite(invalidation) ? invalidation : scenarios[i].InvalidationPrice,
+            };
+        }
+    }
+
     private void SyncScenarioHold()
     {
         if (storedHold is null)
@@ -457,14 +478,7 @@ public sealed class AnalysisCache
         CancelCorrection();
         HoldRevision++;
         ApplyHold();
-        if (heldScenarioId.Length > 0 && storedHold is not null)
-        {
-            for (int i = 0; i < scenarios.Count; i++)
-            {
-                if (scenarios[i].Id == heldScenarioId)
-                    scenarios[i] = scenarios[i] with { Count = storedHold, Held = true };
-            }
-        }
+        SyncHeldScenario();
 
         AttachScenarios();
         Write(barTimeUtc, ChangeLog.Corrected, extreme.ToString("0.########", System.Globalization.CultureInfo.InvariantCulture));
@@ -545,6 +559,7 @@ public sealed class AnalysisCache
         LastPrice = bars.Count == 0 ? LastPrice : bars[^1].Close;
         DrawnInvalidation = run.Counts.Primary is null ? double.NaN : run.Counts.Primary.InvalidationPrice;
         ApplyHold();
+        SyncHeldScenario();
         RecordHoldState(TouchBar());
         var alerts = new List<AlertFlag>();
         EndHoldIfTouched(alerts);

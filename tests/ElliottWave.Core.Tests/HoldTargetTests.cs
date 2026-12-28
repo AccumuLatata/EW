@@ -182,6 +182,22 @@ public class HoldTargetTests
         ChartLine[] shownDrawn = selected.Lines.Where(line => line.Kind == StrokeKind.Target && !line.Cluster).ToArray();
         Assert.Equal(shownLive.Min(line => Math.Min(line.Price1, line.Price2)), shownDrawn.Min(line => Math.Min(line.Price1, line.Price2)));
         Assert.Equal(shownLive.Max(line => Math.Max(line.Price1, line.Price2)), shownDrawn.Max(line => Math.Max(line.Price1, line.Price2)));
+
+        Bar[] holdPrefix = Points(CleanImpulse);
+        var updated = new AnalysisCache();
+        updated.OnBarClose(holdPrefix, Depth1(), "TEST", "1m");
+        Assert.True(updated.TrySaveScenario("Primary", "TEST", "1m", holdPrefix[^1].TimeUtc));
+        LatticeMember heldDiagonal = updated.Counts.Members.First(item => item.Id == "ContractingDiagonal|Minuette|2|5|2,3,4,5");
+        Assert.True(updated.TrySaveScenario(heldDiagonal.Id, "TEST", "1m", holdPrefix[^1].TimeUtc));
+        Assert.True(updated.TryHoldShown("Primary", "TEST", "1m", holdPrefix[^1].TimeUtc));
+        updated.OnBarClose(Points(HeldImpulse), Depth1(), "TEST", "1m");
+        Assert.Equal(PatternPhase.Wave5, updated.Counts.HeldPattern!.Phase);
+        Assert.Equal(updated.Counts.Held!.Phase, updated.Counts.Scenarios!.First(item => item.Held).Count.Phase);
+        IReadOnlyList<ChartLine> liveHeld = SceneBuilder.Targets(updated.Counts.HeldPattern, updated.LastAtr, updated.Bars);
+        ChartScene both = updated.Scene("Primary", new SceneOptions(false, false, false, ShowInvalidation: false, Targets: TargetMode.Both));
+        ChartLine[] heldClusters = both.Lines.Where(line => line.Cluster).ToArray();
+        Assert.DoesNotContain(heldClusters, line => line.Label.Contains("175.9", StringComparison.Ordinal));
+        Assert.Equal(liveHeld.Min(line => Math.Min(line.Price1, line.Price2)), both.Lines.Where(line => line.Kind == StrokeKind.Target && !line.Cluster).Min(line => Math.Min(line.Price1, line.Price2)));
     }
 
     [Fact]
