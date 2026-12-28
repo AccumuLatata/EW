@@ -8,7 +8,7 @@ public static class HoldAction
     public static bool CanHold(Pattern? count) =>
         count is not null && double.IsFinite(count.InvalidationPrice);
 
-    public static HeldCount? TryHold(Pattern? shown, string symbol, string period, DateTime holdTimeUtc, out string notice, double? visitAtr = null)
+    public static HeldCount? TryHold(Pattern? shown, string symbol, string period, DateTime holdTimeUtc, out string notice, double? visitAtr = null, AnalysisRequest? request = null)
     {
         notice = "";
         if (!CanHold(shown))
@@ -17,6 +17,6 @@ public static class HoldAction
             return null;
         }
 
-        return HeldCount.FromPattern(shown!, symbol, period, holdTimeUtc, visitAtr);
+        return HeldCount.FromPattern(shown!, symbol, period, holdTimeUtc, visitAtr, request);
     }
 }

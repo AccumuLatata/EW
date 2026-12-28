@@ -44,7 +44,7 @@ Hard rules remove invalid counts. They do not choose the one correct count. A he
 10. A search-limit change starts in `docs/rules.md`.
 11. Show targets stays Off by default.
 12. The default remains Proposal. This plan does not change that default.
-13. ATR length, ATR multiple, depth, anchor, span, pins, and Strict switches change proposals. They do not rewrite a held count’s stored pivots.
+13. ATR length, ATR multiple, and depth change proposals. They do not rewrite a held count’s stored pivots. Later bars update the hold with the swing settings stored on that hold. Anchor, span, pins, and Strict switches change proposals. They do not rewrite a held count’s stored pivots.
 14. Identity of a hold uses UTC pivot times, pivot kind, and price. Lattice ids use bar indexes and are not hold ids.
 
 ## Product constants

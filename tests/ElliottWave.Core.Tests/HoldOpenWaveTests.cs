@@ -184,7 +184,7 @@ public class HoldOpenWaveTests
             new(19, 19, bars[19].TimeUtc, bars[19].Close, SwingKind.High, false),
         ];
         Pattern triangle = Triangle.Classify(WaveDirection.Bullish, six)!;
-        HeldCount stored = HeldCount.FromPattern(triangle, "TEST", "1m", bars[^1].TimeUtc);
+        HeldCount stored = HeldCount.FromPattern(triangle, "TEST", "1m", bars[^1].TimeUtc, request: request);
         HeldWave empty = HeldCount.TreeFrom(combo) with { Children = [] };
         HeldWave tree = stored.Tree with { Children = [empty] };
         var cache = new AnalysisCache();
@@ -223,19 +223,23 @@ public class HoldOpenWaveTests
     {
         Bar[] bars = Points(NestedImpulse);
         var cache = new AnalysisCache();
-        cache.OnBarClose(bars, Depth1(), "TEST", "1m");
+        cache.OnBarClose(bars, Depth3(), "TEST", "1m");
         Pattern zigzag = cache.Counts.Members.Select(member => member.Count).First(count =>
             count.Family == PatternFamily.Zigzag
             && count.Origin.BarIndex == 8
             && count.End.BarIndex == 21
-            && count.Children.Count == 0
+            && count.Children.Count > 0
             && double.IsFinite(count.InvalidationPrice));
         Assert.True(cache.TryHoldShown(LatticeMember.StableId(zigzag), "TEST", "1m", bars[^1].TimeUtc));
+        HeldCount stored = cache.Counts.Held!;
+        HeldWave tree = stored.Tree with { Children = [stored.Tree.Children[^1]] };
+        var restored = new AnalysisCache();
+        restored.LoadHoldText((stored with { Tree = tree, Id = HeldCount.Identity(stored.Family, tree) }).ToText());
+        restored.OnBarClose(bars, Depth3(), "TEST", "1m");
 
-        cache.OnBarClose(bars, Depth3(), "TEST", "1m");
-
-        Assert.NotNull(cache.Counts.HeldPattern);
-        Pattern child = Assert.Single(cache.Counts.HeldPattern.Children);
+        Assert.NotNull(restored.Counts.HeldPattern);
+        Pattern child = Assert.Single(restored.Counts.HeldPattern.Children);
+        cache = restored;
         Assert.Equal(16, child.Origin.BarIndex);
         Assert.Equal(3, WaveTree.WaveAtBar(cache.Counts.HeldPattern, child.End.BarIndex));
         Assert.Contains(WaveTree.Rows(cache.Counts.HeldPattern), row => row.Text.StartsWith("Wave 3 ", StringComparison.Ordinal));

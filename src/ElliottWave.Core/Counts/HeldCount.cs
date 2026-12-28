@@ -31,15 +31,47 @@ public sealed record HeldCount(
     HeldWave Tree,
     IReadOnlyList<DateTime>? CorrectedUtc = null,
     DateTime? VisitTimeUtc = null,
-    double? VisitAtr = null)
+    double? VisitAtr = null,
+    int? SwingAtrLength = null,
+    double? SwingAtrMultiple = null,
+    int? SwingDepth = null)
 {
     public const int CurrentVersion = 1;
 
-    public static HeldCount FromPattern(Pattern pattern, string symbol, string period, DateTime holdTimeUtc, double? visitAtr = null)
+    public bool HasSwingSettings =>
+        SwingAtrLength is int length && length > 0
+        && SwingAtrMultiple is double multiple && double.IsFinite(multiple) && multiple > 0
+        && SwingDepth is int depth && depth > 0;
+
+    public HeldCount WithSwing(AnalysisRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return this with
+        {
+            SwingAtrLength = request.AtrLength,
+            SwingAtrMultiple = request.AtrMultiple,
+            SwingDepth = request.Depth,
+        };
+    }
+
+    public AnalysisRequest HoldRequest(AnalysisRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!HasSwingSettings)
+            return request;
+        return request with
+        {
+            AtrLength = SwingAtrLength!.Value,
+            AtrMultiple = SwingAtrMultiple!.Value,
+            Depth = SwingDepth!.Value,
+        };
+    }
+
+    public static HeldCount FromPattern(Pattern pattern, string symbol, string period, DateTime holdTimeUtc, double? visitAtr = null, AnalysisRequest? request = null)
     {
         ArgumentNullException.ThrowIfNull(pattern);
         HeldWave tree = WaveFrom(pattern);
-        return new HeldCount(
+        HeldCount held = new(
             CurrentVersion,
             Identity(pattern.Family, tree),
             symbol,
@@ -52,6 +84,7 @@ public sealed record HeldCount(
             tree,
             VisitTimeUtc: DateTime.SpecifyKind(holdTimeUtc, DateTimeKind.Utc),
             VisitAtr: visitAtr);
+        return request is null ? held : held.WithSwing(request);
     }
 
     public string ToText()
@@ -78,6 +111,14 @@ public sealed record HeldCount(
 
         if (VisitAtr is double visitAtr && double.IsFinite(visitAtr))
             text.Append("atr ").Append(visitAtr.ToString("G17", CultureInfo.InvariantCulture)).Append('\n');
+
+        if (HasSwingSettings)
+        {
+            text.Append("swing ")
+                .Append(SwingAtrLength!.Value.ToString(CultureInfo.InvariantCulture)).Append(' ')
+                .Append(SwingAtrMultiple!.Value.ToString("G17", CultureInfo.InvariantCulture)).Append(' ')
+                .Append(SwingDepth!.Value.ToString(CultureInfo.InvariantCulture)).Append('\n');
+        }
 
         return text.ToString();
     }
@@ -136,12 +177,33 @@ public sealed record HeldCount(
             index++;
         }
 
+        int? swingAtrLength = null;
+        double? swingAtrMultiple = null;
+        int? swingDepth = null;
+        if (index < lines.Length && lines[index].StartsWith("swing ", StringComparison.Ordinal))
+        {
+            string[] swing = lines[index]["swing ".Length..].Split(' ');
+            if (swing.Length != 3
+                || !int.TryParse(swing[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedLength)
+                || !double.TryParse(swing[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double parsedMultiple)
+                || !int.TryParse(swing[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedDepth)
+                || parsedLength <= 0
+                || !double.IsFinite(parsedMultiple)
+                || parsedMultiple <= 0
+                || parsedDepth <= 0)
+                return false;
+            swingAtrLength = parsedLength;
+            swingAtrMultiple = parsedMultiple;
+            swingDepth = parsedDepth;
+            index++;
+        }
+
         while (index < lines.Length && lines[index].Length == 0)
             index++;
         if (index != lines.Length)
             return false;
 
-        held = new HeldCount(version, id, symbol, period, family, degree, direction, phase, holdTime.ToUniversalTime(), tree, corrected, visitTime, visitAtr);
+        held = new HeldCount(version, id, symbol, period, family, degree, direction, phase, holdTime.ToUniversalTime(), tree, corrected, visitTime, visitAtr, swingAtrLength, swingAtrMultiple, swingDepth);
         return true;
     }
 
