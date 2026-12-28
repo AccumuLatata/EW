@@ -68,6 +68,19 @@ public class PointerMenuTests
         Assert.Contains("Pointer = PointerMode.Off", adopt, StringComparison.Ordinal);
         Assert.Contains("\"Hold shown count\" => PointerMode.HoldShown", adopt, StringComparison.Ordinal);
         Assert.Contains("\"Unpin\" => PointerMode.Unpin", adopt, StringComparison.Ordinal);
+        Assert.Contains("\"Pin origin\" => PointerMode.PinOrigin", adopt, StringComparison.Ordinal);
+        Assert.Contains("\"Force pivot\" => PointerMode.ForcePivot", adopt, StringComparison.Ordinal);
+        Assert.Contains("\"Deepen wave\" => PointerMode.DeepenWave", adopt, StringComparison.Ordinal);
+        Assert.Contains("\"Mark analyst pivot\" => PointerMode.MarkAnalystPivot", adopt, StringComparison.Ordinal);
+        Assert.Contains("\"Move held pivot\" => PointerMode.MovePivot", adopt, StringComparison.Ordinal);
+        int shifted = adopt.IndexOf("switch (shifted)", StringComparison.Ordinal);
+        int pointerOff = adopt.IndexOf("Pointer = PointerMode.Off", shifted, StringComparison.Ordinal);
+        string shiftedSwitch = adopt[shifted..pointerOff];
+        Assert.DoesNotContain("PointerMode.PinOrigin", shiftedSwitch, StringComparison.Ordinal);
+        Assert.DoesNotContain("PointerMode.ForcePivot", shiftedSwitch, StringComparison.Ordinal);
+        Assert.DoesNotContain("PointerMode.DeepenWave", shiftedSwitch, StringComparison.Ordinal);
+        Assert.DoesNotContain("PointerMode.MarkAnalystPivot", shiftedSwitch, StringComparison.Ordinal);
+        Assert.DoesNotContain("PointerMode.MovePivot", shiftedSwitch, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -94,6 +107,22 @@ public class PointerMenuTests
         Assert.Contains("cache.CancelCorrection()", conflictBlock, StringComparison.Ordinal);
         Assert.Contains("Choose one action.", conflictBlock, StringComparison.Ordinal);
         Assert.Contains("ShowChartReading", indicator, StringComparison.Ordinal);
+
+        int applyEnd = indicator.IndexOf("private void ApplyDeepen()", apply, StringComparison.Ordinal);
+        string applyBlock = indicator[apply..applyEnd];
+        Assert.Contains("if (armed == 1)", applyBlock, StringComparison.Ordinal);
+        Assert.Contains("actionNotice = \"\"", applyBlock, StringComparison.Ordinal);
+        Assert.Contains("Hold == HoldMenu.HoldShown", applyBlock, StringComparison.Ordinal);
+        Assert.Contains("Hold == HoldMenu.ReleaseHold", applyBlock, StringComparison.Ordinal);
+        Assert.Contains("Hold == HoldMenu.HoldNext", applyBlock, StringComparison.Ordinal);
+        Assert.Contains("Scenario == ScenarioMenu.SaveScenario", applyBlock, StringComparison.Ordinal);
+        Assert.Contains("Scenario == ScenarioMenu.HoldScenario", applyBlock, StringComparison.Ordinal);
+        Assert.Contains("Scenario == ScenarioMenu.DeleteScenario", applyBlock, StringComparison.Ordinal);
+        Assert.Contains("Clear == ClearMenu.Unpin", applyBlock, StringComparison.Ordinal);
+        Assert.Contains("Clear == ClearMenu.ClearForced", applyBlock, StringComparison.Ordinal);
+        Assert.Contains("Clear == ClearMenu.ClearAnalystPivots", applyBlock, StringComparison.Ordinal);
+        Assert.DoesNotContain("Pointer == PointerMode.HoldShown", applyBlock, StringComparison.Ordinal);
+        Assert.DoesNotContain("Pointer == PointerMode.Unpin", applyBlock, StringComparison.Ordinal);
     }
 
     [Fact]

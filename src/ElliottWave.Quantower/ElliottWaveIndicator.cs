@@ -1675,6 +1675,9 @@ public sealed class ElliottWaveIndicator : Indicator
             return;
         }
 
+        if (armed == 1)
+            actionNotice = "";
+
         if (Pointer == PointerMode.MovePivot)
             movingPivot = true;
         else if (movingPivot && Pointer == PointerMode.Off)
