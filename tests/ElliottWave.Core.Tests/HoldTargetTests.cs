@@ -74,6 +74,30 @@ public class HoldTargetTests
         Assert.True(open.TrySaveScenario(complete.Id, "TEST", "1m", later[^1].TimeUtc));
         ChartScene split = open.Scene("Primary", new SceneOptions(false, false, false, ShowInvalidation: false, Targets: TargetMode.Clusters));
         Assert.DoesNotContain(split.Lines, line => line.Cluster);
+
+        Bar[] nested = Points(NestedImpulse);
+        var combinations = new AnalysisCache();
+        combinations.OnBarClose(nested, Depth3(), "TEST", "1m");
+        LatticeMember combo = combinations.Counts.Members.First(item => item.Id == "DoubleZigzag|Minuette|12|23|12,15,16,17,18,21,22,23");
+        LatticeMember peer = combinations.Counts.Members.First(item => item.Id == "TripleZigzag|Minuette|8|23|8,9,10,11,12,15,16,17,18,21,22,23");
+        IReadOnlyList<ChartLine> live = SceneBuilder.Targets(combo.Count, combinations.LastAtr, nested);
+        Assert.NotEmpty(live);
+        Assert.True(combinations.TrySaveScenario(combo.Id, "TEST", "1m", nested[^1].TimeUtc));
+        Assert.True(combinations.TrySaveScenario(peer.Id, "TEST", "1m", nested[^1].TimeUtc));
+        Pattern? restored = HeldPattern.Restore(combinations.Counts.Scenarios![0].Count, nested, combinations.LastTick, combinations.LastAtr);
+        Assert.NotNull(restored);
+        IReadOnlyList<ChartLine> stored = SceneBuilder.Targets(restored, combinations.LastAtr, nested);
+        Assert.Equal(live.Min(line => Math.Min(line.Price1, line.Price2)), stored.Min(line => Math.Min(line.Price1, line.Price2)));
+        Assert.Equal(live.Max(line => Math.Max(line.Price1, line.Price2)), stored.Max(line => Math.Max(line.Price1, line.Price2)));
+        ChartScene combined = combinations.Scene("Primary", new SceneOptions(false, false, false, ShowInvalidation: false, Targets: TargetMode.Clusters));
+        Assert.Contains(combined.Lines, line => line.Cluster && line.Label.Contains("saved scenarios", StringComparison.Ordinal));
+
+        Bar[] three = Points([100, 140, 90, 130, 80, 150, 100, 160, 120]);
+        var openCombo = new AnalysisCache();
+        openCombo.OnBarClose(three, Depth1(), "TEST", "1m");
+        LatticeMember unfinished = openCombo.Counts.Members.First(item => item.Id == "DoubleThree|Minuette|3|8|3,4,5,6,7,8");
+        Assert.Equal("Next: wave B of the unfinished last leg.", CountNarrative.NextWaveSentence(unfinished.Count));
+        Assert.Equal(ImpliedTrend.Up, CountNarrative.NextWaveDirection(unfinished.Count));
     }
 
     [Fact]
@@ -148,6 +172,14 @@ public class HoldTargetTests
     }
 
     private static AnalysisRequest Depth1() => new(3, 0.05, 400, 5, 1, Degree.Minute);
+
+    private static AnalysisRequest Depth3() => new(3, 0.05, 400, 5, 3, Degree.Minute);
+
+    private static readonly double[] NestedImpulse =
+    [
+        100, 120, 110, 130, 125, 160, 150, 170, 155, 180, 165, 190,
+        175, 210, 200, 230, 215, 250, 240, 280, 260, 300, 285, 320,
+    ];
 
     private static readonly double[] CleanImpulse = [100, 120, 110, 160, 145, 175];
 

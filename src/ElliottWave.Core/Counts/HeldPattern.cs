@@ -53,8 +53,29 @@ public static class HeldPattern
                 ? PivotStatus.Confirmed
                 : PivotStatus.Developing,
         };
+        if (IsCombination(wave.Family) && children.Count > 0)
+            pattern = pattern with { Fibs = CombinationFibs(children), Channels = children.SelectMany(child => child.Channels).ToArray() };
         int latest = bars.Count == 0 ? -1 : bars[^1].Index;
         return LiveRules.Apply(pattern, tick, latest);
+    }
+
+    private static bool IsCombination(PatternFamily family) =>
+        family is PatternFamily.DoubleZigzag or PatternFamily.TripleZigzag or PatternFamily.DoubleThree or PatternFamily.TripleThree;
+
+    private static FibEvidence[] CombinationFibs(IReadOnlyList<Pattern> children)
+    {
+        var fibs = new List<FibEvidence>();
+        Pattern? previous = null;
+        foreach (Pattern child in children)
+        {
+            fibs.AddRange(child.Fibs);
+            if (previous is not null && previous.Direction == child.Direction)
+                fibs.AddRange(CorrectiveScorer.YVersusW(previous, child).Fibs);
+            if (previous is null || previous.Direction == child.Direction)
+                previous = child;
+        }
+
+        return fibs.ToArray();
     }
 
     private static Pattern Decorate(HeldWave wave, IReadOnlyList<Swing> pivots, IReadOnlyList<Bar> bars)

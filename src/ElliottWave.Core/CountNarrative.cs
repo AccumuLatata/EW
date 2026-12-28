@@ -77,16 +77,24 @@ public static class CountNarrative
     {
         ArgumentNullException.ThrowIfNull(count);
         if (count.Phase == PatternPhase.Complete)
-            return count.Direction == WaveDirection.Bullish ? ImpliedTrend.Down : ImpliedTrend.Up;
+            return Opposite(count.Direction);
 
-        bool withPattern = count.Phase is PatternPhase.Wave2 or PatternPhase.Wave4 or PatternPhase.Wave5
-            or PatternPhase.WaveB or PatternPhase.WaveC or PatternPhase.WaveD or PatternPhase.WaveE
-            or PatternPhase.Connector;
-        bool bullish = withPattern
-            ? count.Direction == WaveDirection.Bullish
-            : count.Direction == WaveDirection.Bearish;
-        return bullish ? ImpliedTrend.Up : ImpliedTrend.Down;
+        return After(count) switch
+        {
+            "wave 2" or "wave 4" or "wave B" or "wave D" or "wave B of the unfinished last leg" => Opposite(count.Direction),
+            "wave 3" or "wave 5" or "wave C" or "wave E"
+                or "the end of wave 5" or "the end of wave C" or "the end of wave E"
+                or "wave C of the unfinished last leg" or "the end of the unfinished last leg"
+                or "the next corrective leg" => Same(count.Direction),
+            _ => ImpliedTrend.Neutral,
+        };
     }
+
+    private static ImpliedTrend Same(WaveDirection direction) =>
+        direction == WaveDirection.Bullish ? ImpliedTrend.Up : ImpliedTrend.Down;
+
+    private static ImpliedTrend Opposite(WaveDirection direction) =>
+        direction == WaveDirection.Bullish ? ImpliedTrend.Down : ImpliedTrend.Up;
 
     private static string NextWave(Pattern count)
     {
