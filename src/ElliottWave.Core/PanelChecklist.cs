@@ -2,7 +2,12 @@ using System.Globalization;
 
 namespace ElliottWave;
 
-public sealed record PanelRow(string Kind, string Text, EvidenceSelection? Selection);
+public sealed record PanelRow(
+    string Kind,
+    string Text,
+    EvidenceSelection? Selection,
+    string? ScenarioId = null,
+    string? Command = null);
 
 /// <summary>
 /// Formats the rule detail the analyzer already stored. It does not score or validate.
@@ -106,10 +111,14 @@ public static class PanelChecklist
         if (HoldLabel.Name(shared.Counts) is string proposal)
             series = proposal + " " + series;
         rows.Add(new PanelRow("Series", series, null));
+        rows.Add(new PanelRow("Command", PanelCommands.HoldShown, null, Command: PanelCommands.HoldShown));
+        rows.Add(new PanelRow("Command", PanelCommands.ReleaseHold, null, Command: PanelCommands.ReleaseHold));
+        rows.Add(new PanelRow("Command", PanelCommands.SaveScenario, null, Command: PanelCommands.SaveScenario));
+        rows.Add(new PanelRow("Command", PanelCommands.HoldScenario, null, Command: PanelCommands.HoldScenario));
         if (!string.IsNullOrEmpty(shared.FrameNotice))
             rows.Add(new PanelRow("Frame", shared.FrameNotice, null));
         foreach (Scenario scenario in shared.Counts.Scenarios ?? [])
-            rows.Add(new PanelRow("Scenario", ScenarioBook.Label(scenario), null));
+            rows.Add(new PanelRow("Scenario", ScenarioBook.Label(scenario), null, scenario.Id));
         foreach (ChangeEvent item in shared.ChangeLog ?? [])
             rows.Add(new PanelRow("Change", ChangeLog.Label(item), null));
         foreach (DegreeSummaryRow summary in DegreeSummary.Rows(shared.Counts, shared.LastPrice, shared.LastAtr))
