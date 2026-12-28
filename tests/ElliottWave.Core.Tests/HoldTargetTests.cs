@@ -144,6 +144,44 @@ public class HoldTargetTests
         Assert.True(sidewaysCache.TrySaveScenario(nearby.Id, "TEST", "1m", sideways[^1].TimeUtc));
         ChartScene threeClusters = sidewaysCache.Scene("Primary", new SceneOptions(false, false, false, ShowInvalidation: false, Targets: TargetMode.Clusters));
         Assert.DoesNotContain(threeClusters.Lines, line => line.Cluster);
+
+        Bar[] developing = Points([100, 120, 110, 130, 125, 160, 150, 170, 155, 180]);
+        var openWave = new AnalysisCache();
+        openWave.OnBarClose(developing, Depth2(), "TEST", "1m");
+        LatticeMember finished = openWave.Counts.Members.First(item => item.Id == "DoubleZigzag|Minuette|0|9|0,1,2,3,4,5,6,9");
+        LatticeMember unfinishedWave = openWave.Counts.Members.First(item => item.Id == "DoubleZigzag|Minuette|4|9|4,5,6,7,8,9");
+        Assert.Empty(SceneBuilder.Targets(unfinishedWave.Count, openWave.LastAtr, developing));
+        Assert.True(openWave.TrySaveScenario(finished.Id, "TEST", "1m", developing[^1].TimeUtc));
+        Assert.True(openWave.TrySaveScenario(unfinishedWave.Id, "TEST", "1m", developing[^1].TimeUtc));
+        Pattern? unfinishedRestored = HeldPattern.Restore(openWave.Counts.Scenarios![1].Count, developing, openWave.LastTick, openWave.LastAtr);
+        Assert.NotNull(unfinishedRestored);
+        Assert.Empty(SceneBuilder.Targets(unfinishedRestored, openWave.LastAtr, developing));
+        ChartScene invented = openWave.Scene("Primary", new SceneOptions(false, false, false, ShowInvalidation: false, Targets: TargetMode.Clusters));
+        Assert.DoesNotContain(invented.Lines, line => line.Cluster);
+
+        Bar[] early = Points([100, 120, 110, 130, 125, 160, 150]);
+        var earlyCache = new AnalysisCache();
+        earlyCache.OnBarClose(early, Depth2(), "TEST", "1m");
+        LatticeMember earlyZigzag = earlyCache.Counts.Members.First(item => item.Id == "DoubleZigzag|Minuette|2|6|2,3,4,5,6");
+        LatticeMember earlyThree = earlyCache.Counts.Members.First(item => item.Id == "DoubleThree|Micro|1|6|1,2,3,4,5,6");
+        Assert.Equal(CountNarrative.NextWaveDirection(earlyZigzag.Count), CountNarrative.NextWaveDirection(earlyThree.Count));
+        Assert.True(earlyCache.TrySaveScenario(earlyZigzag.Id, "TEST", "1m", early[^1].TimeUtc));
+        Assert.True(earlyCache.TrySaveScenario(earlyThree.Id, "TEST", "1m", early[^1].TimeUtc));
+        AssertKept(earlyZigzag.Count, earlyCache, early);
+        AssertKept(earlyThree.Count, earlyCache, early);
+        ChartScene keptClusters = earlyCache.Scene("Primary", new SceneOptions(false, false, false, ShowInvalidation: false, Targets: TargetMode.Clusters));
+        Assert.Contains(keptClusters.Lines, line => line.Cluster && line.Label.Contains("saved scenarios", StringComparison.Ordinal));
+
+        LatticeMember shown = earlyCache.Counts.Members.First(item => item.Id == "DoubleZigzag|Minuette|0|6|0,1,2,3,4,5,6");
+        var shownCache = new AnalysisCache();
+        shownCache.OnBarClose(early, Depth2(), "TEST", "1m");
+        Assert.True(shownCache.TrySaveScenario(shown.Id, "TEST", "1m", early[^1].TimeUtc));
+        shownCache.SelectScenario(shownCache.Counts.Scenarios![0].Id);
+        ChartScene selected = shownCache.Scene("Primary", new SceneOptions(false, false, false, ShowInvalidation: false, Targets: TargetMode.Selected));
+        IReadOnlyList<ChartLine> shownLive = SceneBuilder.Targets(shown.Count, shownCache.LastAtr, early);
+        ChartLine[] shownDrawn = selected.Lines.Where(line => line.Kind == StrokeKind.Target && !line.Cluster).ToArray();
+        Assert.Equal(shownLive.Min(line => Math.Min(line.Price1, line.Price2)), shownDrawn.Min(line => Math.Min(line.Price1, line.Price2)));
+        Assert.Equal(shownLive.Max(line => Math.Max(line.Price1, line.Price2)), shownDrawn.Max(line => Math.Max(line.Price1, line.Price2)));
     }
 
     [Fact]
@@ -242,7 +280,26 @@ public class HoldTargetTests
         return member.Count;
     }
 
+    private static void AssertKept(Pattern live, AnalysisCache cache, Bar[] bars)
+    {
+        Scenario saved = cache.Counts.Scenarios!.First(item =>
+            item.Count.Family == live.Family
+            && item.Count.Tree.Pivots[0].TimeUtc == live.Origin.TimeUtc
+            && item.Count.Tree.Pivots[^1].TimeUtc == live.End.TimeUtc);
+        Pattern? restored = HeldPattern.Restore(saved.Count, bars, cache.LastTick, cache.LastAtr);
+        Assert.NotNull(restored);
+        IReadOnlyList<ChartLine> expected = SceneBuilder.Targets(live, cache.LastAtr, bars);
+        IReadOnlyList<ChartLine> actual = SceneBuilder.Targets(restored, cache.LastAtr, bars);
+        Assert.Equal(expected.Count, actual.Count);
+        if (expected.Count == 0)
+            return;
+        Assert.Equal(expected.Min(line => Math.Min(line.Price1, line.Price2)), actual.Min(line => Math.Min(line.Price1, line.Price2)));
+        Assert.Equal(expected.Max(line => Math.Max(line.Price1, line.Price2)), actual.Max(line => Math.Max(line.Price1, line.Price2)));
+    }
+
     private static AnalysisRequest Depth1() => new(3, 0.05, 400, 5, 1, Degree.Minute);
+
+    private static AnalysisRequest Depth2() => new(3, 0.05, 400, 5, 2, Degree.Minute);
 
     private static AnalysisRequest Depth3() => new(3, 0.05, 400, 5, 3, Degree.Minute);
 

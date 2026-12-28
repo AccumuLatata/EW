@@ -53,7 +53,7 @@ public static class HeldPattern
                 ? PivotStatus.Confirmed
                 : PivotStatus.Developing,
         };
-        if (IsCombination(wave.Family) && children.Count > 0)
+        if (IsCombination(wave.Family) && wave.Phase == PatternPhase.Complete && children.Count > 0)
             pattern = pattern with { Fibs = CombinationFibs(wave.Family, children), Channels = children.SelectMany(child => child.Channels).ToArray() };
         int latest = bars.Count == 0 ? -1 : bars[^1].Index;
         return LiveRules.Apply(pattern, tick, latest);
