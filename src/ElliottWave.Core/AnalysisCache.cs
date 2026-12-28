@@ -195,9 +195,9 @@ public sealed class AnalysisCache
         if (Counts.Held is not null && state != loggedHoldState)
         {
             if (state == HoldLabel.Complete)
-                Write(time, ChangeLog.Completed, Counts.Held.Family.ToString());
+                Write(Counts.HeldPattern?.End.TimeUtc ?? time, ChangeLog.Completed, Counts.Held.Family.ToString());
             else if (state == HoldLabel.NeedsReview)
-                Write(time, ChangeLog.NeedsReview, Counts.HoldReviewRule ?? "");
+                Write(ReviewTime(), ChangeLog.NeedsReview, Counts.HoldReviewRule ?? "");
             loggedHoldState = state;
         }
 
@@ -206,11 +206,30 @@ public sealed class AnalysisCache
             && HoldNotice != loggedPhaseNotice)
         {
             loggedPhaseNotice = HoldNotice;
-            Write(time, ChangeLog.PhaseChanged, HoldNotice);
+            Write(Counts.HeldPattern?.End.TimeUtc ?? time, ChangeLog.PhaseChanged, HoldNotice);
         }
     }
 
     private DateTime MarketTime() => Bars.Count == 0 ? lastBarTimeUtc : Bars[^1].TimeUtc;
+
+    private DateTime ReviewTime()
+    {
+        if (Counts.HeldPattern is Pattern held && held.LimitPrice is double limit)
+        {
+            DateTime holdTime = storedHold?.HoldTimeUtc.ToUniversalTime() ?? DateTime.MinValue;
+            foreach (Bar bar in Bars)
+            {
+                if (bar.TimeUtc.ToUniversalTime() < holdTime)
+                    continue;
+                if (held.Direction == WaveDirection.Bullish && bar.High >= limit - PriceMath.Epsilon(limit))
+                    return bar.TimeUtc;
+                if (held.Direction == WaveDirection.Bearish && bar.Low <= limit + PriceMath.Epsilon(limit))
+                    return bar.TimeUtc;
+            }
+        }
+
+        return MarketTime();
+    }
 
     private string HoldPrice() =>
         Counts.HeldPattern is Pattern held && double.IsFinite(held.InvalidationPrice)
@@ -474,7 +493,7 @@ public sealed class AnalysisCache
         {
             Pattern? kept = HeldPattern.Restore(storedHold, Bars, LastTick, LastAtr);
             if (kept is not null)
-                kept = ApplyHeldLevel(kept);
+                kept = ApplyHeldLevel(kept, storedHold.Phase);
             Counts = Counts with
             {
                 Held = storedHold,
@@ -494,7 +513,7 @@ public sealed class AnalysisCache
         storedHold = updated;
         Pattern? restored = HeldPattern.Restore(updated, Bars, LastTick, LastAtr);
         if (restored is not null)
-            restored = ApplyHeldLevel(restored);
+            restored = ApplyHeldLevel(restored, previous.Phase);
         if (restored is not null && lastRequest.DeepenOriginUtc is not null && lastRequest.DeepenEndUtc is not null)
         {
             IReadOnlyList<Swing> swings = ZigZag.Detect(Bars, Atr.Reversal(Bars, lastRequest.AtrLength, lastRequest.AtrMultiple));
@@ -505,7 +524,7 @@ public sealed class AnalysisCache
                 updated = updated with { Tree = tree, Id = HeldCount.Identity(updated.Family, tree) };
                 storedHold = updated;
                 restored = deepened with { Degree = updated.Degree };
-                restored = ApplyHeldLevel(restored);
+                restored = ApplyHeldLevel(restored, previous.Phase);
             }
         }
 
@@ -514,7 +533,7 @@ public sealed class AnalysisCache
             storedHold = previous;
             Pattern? kept = HeldPattern.Restore(previous, Bars, LastTick, LastAtr);
             if (kept is not null)
-                kept = ApplyHeldLevel(kept);
+                kept = ApplyHeldLevel(kept, previous.Phase);
             Counts = Counts with
             {
                 Held = previous,
@@ -562,7 +581,7 @@ public sealed class AnalysisCache
         return false;
     }
 
-    private Pattern ApplyHeldLevel(Pattern restored)
+    private Pattern ApplyHeldLevel(Pattern restored, PatternPhase storedPhase)
     {
         bool open = HeldInvalidation.IsOpen(restored);
         bool phaseChanged = heldPhase is PatternPhase previous
@@ -572,7 +591,7 @@ public sealed class AnalysisCache
         if (phaseChanged && double.IsFinite(heldInvalidation) && double.IsFinite(kept.InvalidationPrice)
             && Math.Abs(heldInvalidation - kept.InvalidationPrice) > PriceMath.Epsilon(heldInvalidation))
             HoldNotice = HeldInvalidation.PhaseMove(heldInvalidation, kept.InvalidationPrice, restored.Phase);
-        else if (heldPhase is null && storedHold is not null && storedHold.Phase != restored.Phase && double.IsFinite(kept.InvalidationPrice))
+        else if (heldPhase is null && storedPhase != restored.Phase && double.IsFinite(kept.InvalidationPrice))
             HoldNotice = HeldInvalidation.PhaseMove(kept.InvalidationPrice, kept.InvalidationPrice, restored.Phase);
 
         heldPhase = restored.Phase;
