@@ -805,6 +805,7 @@ public sealed class ElliottWaveIndicator : Indicator
                 lastHoverLabels = hoverLabels;
                 lastHoverLines = hoverLines;
                 DrawHover(graphics, converter, window, hoverLabels, hoverLines);
+                DrawPointerMarks(graphics, converter);
 
                 if (ShowChartReading)
                 {
@@ -1844,6 +1845,59 @@ public sealed class ElliottWaveIndicator : Indicator
         DeepenFamily = shown.Family.ToString();
         DeepenOriginUtc = shown.Origin.TimeUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
         DeepenEndUtc = shown.End.TimeUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
+    }
+
+    private void DrawPointerMarks(Graphics graphics, IChartWindowCoordinatesConverter converter)
+    {
+        double? deepenOriginPrice = PriceAt(DeepenOriginUtc);
+        double? deepenEndPrice = PriceAt(DeepenEndUtc);
+        HeldPivot? selected = null;
+        if (cache.SelectedHeldPivot is DateTime selectedTime && cache.Counts.Held is HeldCount held)
+            selected = HeldCountUpdater.AllPivots(held.Tree).FirstOrDefault(pivot => pivot.TimeUtc == selectedTime);
+
+        var analyst = new List<PointerMark>();
+        foreach (ManualPivot pivot in ParseAnalystPivots(AnalystPivotsUtc))
+        {
+            Bar? bar = drawnBars.FirstOrDefault(item => item.TimeUtc == pivot.TimeUtc);
+            if (bar is Bar chosen)
+                analyst.Add(new PointerMark("Analyst", chosen.TimeUtc, pivot.Kind == SwingKind.High ? chosen.High : chosen.Low));
+        }
+
+        IReadOnlyList<PointerMark> marks = PointerMarks.Build(
+            PinnedOriginUtc,
+            cache.Counts.Notice,
+            cache.RunSwings,
+            analyst,
+            DeepenSelectedWave,
+            ParseTime(DeepenOriginUtc),
+            deepenOriginPrice,
+            ParseTime(DeepenEndUtc),
+            deepenEndPrice,
+            selected?.TimeUtc,
+            selected?.Price);
+
+        int sizePx = Math.Clamp(FontSize, 8, 32);
+        using Font markFont = new("Segoe UI", sizePx, FontStyle.Regular, GraphicsUnit.Pixel);
+        foreach (PointerMark mark in marks)
+        {
+            float x = (float)converter.GetChartX(mark.TimeUtc);
+            float y = (float)converter.GetChartY(mark.Price);
+            DrawPlatedText(graphics, mark.Name, markFont, x + 4, y - sizePx - 2);
+        }
+    }
+
+    private double? PriceAt(string text)
+    {
+        if (ParseTime(text) is not DateTime time)
+            return null;
+        foreach (Swing swing in cache.RunSwings)
+        {
+            if (swing.TimeUtc == time)
+                return swing.Price;
+        }
+
+        Bar? bar = drawnBars.FirstOrDefault(item => item.TimeUtc == time);
+        return bar is Bar chosen ? chosen.Close : null;
     }
 
     private void OnChartMouseMove(object? sender, ChartMouseNativeEventArgs args)
