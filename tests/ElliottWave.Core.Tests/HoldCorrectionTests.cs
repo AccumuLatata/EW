@@ -1,0 +1,108 @@
+using Xunit;
+
+namespace ElliottWave.Tests;
+
+public class HoldCorrectionTests
+{
+    [Fact]
+    public void Moved_held_pivot_that_breaks_wave2_is_rejected()
+    {
+        Bar[] bars = Points(CleanImpulse);
+        var cache = new AnalysisCache();
+        cache.OnBarClose(bars, Depth1(), "TEST", "1m");
+        Pattern lattice = LatticeImpulse(cache.Counts);
+        Assert.True(cache.TryHoldShown(LatticeMember.StableId(lattice), "TEST", "1m", bars[^1].TimeUtc));
+        DateTime[] before = cache.Counts.Held!.Tree.Pivots.Select(pivot => pivot.TimeUtc).ToArray();
+        DateTime wave2 = before[2];
+        DateTime illegal = wave2.AddSeconds(30);
+        cache.OnBarClose(WithExtra(bars, 99), Depth1(), "TEST", "1m");
+
+        double[] prices = cache.Counts.Held.Tree.Pivots.Select(pivot => pivot.Price).ToArray();
+        Assert.False(cache.TryMoveHeldPivot(wave2, illegal, SwingKind.Low, 99));
+        Assert.Equal(before, cache.Counts.Held.Tree.Pivots.Select(pivot => pivot.TimeUtc));
+        Assert.Equal(prices, cache.Counts.Held.Tree.Pivots.Select(pivot => pivot.Price));
+        Assert.Contains("Wave 2", cache.HoldNotice, StringComparison.Ordinal);
+        Assert.DoesNotContain(ChangeLog.Corrected, cache.Events.Select(item => item.Action));
+    }
+
+    [Fact]
+    public void Moved_held_pivot_that_passes_stays_held()
+    {
+        Bar[] bars = WithExtra(Points(CleanImpulse), low: 112);
+        var cache = new AnalysisCache();
+        cache.OnBarClose(bars, Depth1(), "TEST", "1m");
+        Pattern lattice = LatticeImpulse(cache.Counts);
+        Assert.True(cache.TryHoldShown(LatticeMember.StableId(lattice), "TEST", "1m", bars[^1].TimeUtc));
+        DateTime wave2 = cache.Counts.Held!.Tree.Pivots[2].TimeUtc;
+        DateTime legal = wave2.AddSeconds(30);
+        cache.SelectHeldPivot(wave2);
+        Assert.Contains("Selected pivot", cache.CorrectionNotice, StringComparison.Ordinal);
+        cache.CancelCorrection();
+        Assert.Equal("", cache.CorrectionNotice);
+
+        Assert.True(cache.TryMoveHeldPivot(wave2, legal, SwingKind.Low, 112));
+        Assert.NotNull(cache.Counts.Held);
+        Assert.Equal(legal, cache.Counts.Held.Tree.Pivots[2].TimeUtc);
+        Assert.Equal(112, cache.Counts.Held.Tree.Pivots[2].Price);
+        Assert.Contains(cache.Events, item => item.Action == ChangeLog.Corrected && item.BarTimeUtc == legal);
+
+        cache.OnBarClose(bars, Depth1(), "TEST", "1m");
+        Assert.Equal(legal, cache.Counts.Held!.Tree.Pivots[2].TimeUtc);
+        Assert.Equal(112, cache.Counts.Held.Tree.Pivots[2].Price);
+
+        var reloaded = new AnalysisCache();
+        reloaded.LoadHoldText(cache.HoldText);
+        reloaded.OnBarClose(bars, Depth1(), "TEST", "1m");
+        Assert.Equal(legal, reloaded.Counts.Held!.Tree.Pivots[2].TimeUtc);
+        Assert.Equal(112, reloaded.Counts.Held.Tree.Pivots[2].Price);
+
+        string indicator = File.ReadAllText(Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory,
+            "..", "..", "..", "..", "..",
+            "src", "ElliottWave.Quantower", "ElliottWaveIndicator.cs")));
+        Assert.Contains("Move held pivot", indicator, StringComparison.Ordinal);
+        Assert.Contains("CorrectionNotice", indicator, StringComparison.Ordinal);
+        Assert.Contains("MovePivot", indicator, StringComparison.Ordinal);
+    }
+
+    private static Bar[] WithExtra(Bar[] source, double low)
+    {
+        var bars = new List<Bar>();
+        for (int i = 0; i < source.Length; i++)
+        {
+            bars.Add(source[i] with { Index = bars.Count });
+            if (i == 2)
+            {
+                bars.Add(new Bar(bars.Count, source[i].TimeUtc.AddSeconds(30), low, low, low, low, 1));
+            }
+        }
+
+        return bars.ToArray();
+    }
+
+    private static Pattern LatticeImpulse(CountSet counts)
+    {
+        LatticeMember? member = counts.Members.FirstOrDefault(item =>
+            item.Family == PatternFamily.Impulse
+            && item.Count.Pivots.Count == 6);
+        Assert.NotNull(member);
+        return member.Count;
+    }
+
+    private static AnalysisRequest Depth1() => new(3, 0.05, 400, 5, 1, Degree.Minute);
+
+    private static readonly double[] CleanImpulse = [100, 120, 110, 160, 145, 175];
+
+    private static Bar[] Points(double[] prices)
+    {
+        var bars = new Bar[prices.Length];
+        DateTime time = new(2026, 6, 1, 14, 0, 0, DateTimeKind.Utc);
+        for (int i = 0; i < prices.Length; i++)
+        {
+            bars[i] = new Bar(i, time, prices[i], prices[i], prices[i], prices[i], 1);
+            time = time.AddMinutes(1);
+        }
+
+        return bars;
+    }
+}

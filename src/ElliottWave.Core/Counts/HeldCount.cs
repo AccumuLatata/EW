@@ -28,7 +28,8 @@ public sealed record HeldCount(
     WaveDirection Direction,
     PatternPhase Phase,
     DateTime HoldTimeUtc,
-    HeldWave Tree)
+    HeldWave Tree,
+    IReadOnlyList<DateTime>? CorrectedUtc = null)
 {
     public const int CurrentVersion = 1;
 
@@ -62,6 +63,12 @@ public sealed record HeldCount(
         text.Append("phase ").Append(Phase).Append('\n');
         text.Append("hold ").Append(HoldTimeUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture)).Append('\n');
         WriteWave(text, Tree, 0);
+        if (CorrectedUtc is not null)
+        {
+            foreach (DateTime time in CorrectedUtc)
+                text.Append("corrected ").Append(time.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture)).Append('\n');
+        }
+
         return text.ToString();
     }
 
@@ -92,12 +99,21 @@ public sealed record HeldCount(
             return false;
         if (!TryReadWave(lines, ref index, 0, out HeldWave? tree) || tree is null)
             return false;
+        var corrected = new List<DateTime>();
+        while (index < lines.Length && lines[index].StartsWith("corrected ", StringComparison.Ordinal))
+        {
+            if (!DateTime.TryParse(lines[index]["corrected ".Length..], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime correctedTime))
+                return false;
+            corrected.Add(correctedTime.ToUniversalTime());
+            index++;
+        }
+
         while (index < lines.Length && lines[index].Length == 0)
             index++;
         if (index != lines.Length)
             return false;
 
-        held = new HeldCount(version, id, symbol, period, family, degree, direction, phase, holdTime.ToUniversalTime(), tree);
+        held = new HeldCount(version, id, symbol, period, family, degree, direction, phase, holdTime.ToUniversalTime(), tree, corrected);
         return true;
     }
 

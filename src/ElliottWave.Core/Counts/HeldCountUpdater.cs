@@ -29,8 +29,11 @@ public static class HeldCountUpdater
         HeldPivot last = pivots[^1];
         int lastSwing = IndexOf(swings, last.TimeUtc);
 
+        bool correctedLast = IsCorrected(stored, last.TimeUtc);
         if (lastSwing < 0)
         {
+            if (correctedLast)
+                return Finish(stored, pivots, bars, request);
             Swing? moved = MovedEnd(swings, pivots);
             if (moved is null)
                 return new HeldUpdate(stored, false, "");
@@ -41,7 +44,7 @@ public static class HeldCountUpdater
         if (swings[lastSwing].IsDeveloping)
         {
             Swing open = swings[lastSwing];
-            if (open.Price != last.Price || open.Kind != last.Kind)
+            if (!correctedLast && (open.Price != last.Price || open.Kind != last.Kind))
                 pivots[^1] = new HeldPivot(open.TimeUtc.ToUniversalTime(), open.Kind, open.Price);
             return Finish(stored, pivots, bars, request);
         }
@@ -575,6 +578,27 @@ public static class HeldCountUpdater
         }
 
         return true;
+    }
+
+    public static bool Holds(HeldCount stored, IReadOnlyList<HeldPivot> pivots, IReadOnlyList<Bar> bars, out string failed) =>
+        Passes(stored.Family, stored.Direction, pivots, bars, out failed);
+
+    public static HeldWave DropAdjacent(HeldWave tree, DateTime movedTimeUtc)
+    {
+        DateTime moved = movedTimeUtc.ToUniversalTime();
+        HeldWave[] kept = tree.Children
+            .Where(child => child.Pivots.Count == 0
+                || (child.Pivots[0].TimeUtc.ToUniversalTime() != moved && child.Pivots[^1].TimeUtc.ToUniversalTime() != moved))
+            .ToArray();
+        return tree with { Children = kept };
+    }
+
+    private static bool IsCorrected(HeldCount stored, DateTime timeUtc)
+    {
+        if (stored.CorrectedUtc is null)
+            return false;
+        DateTime utc = timeUtc.ToUniversalTime();
+        return stored.CorrectedUtc.Any(time => time.ToUniversalTime() == utc);
     }
 
     private static bool Passes(PatternFamily family, WaveDirection direction, IReadOnlyList<HeldPivot> pivots, IReadOnlyList<Bar> bars, out string failed)
