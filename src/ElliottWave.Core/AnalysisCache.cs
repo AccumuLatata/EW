@@ -30,6 +30,7 @@ public sealed class AnalysisCache
     private DateTime? reviewBarTime;
     private bool suppressInitialState;
     private DateTime lastBarTimeUtc = DateTime.UnixEpoch;
+    private bool legacyHoldPending;
 
     public int AnalyzeCalls { get; private set; }
 
@@ -98,7 +99,7 @@ public sealed class AnalysisCache
             return false;
         }
 
-        HeldCount saved = HeldCount.FromPattern(shown, symbol, period, savedAtUtc, LastAtr);
+        HeldCount saved = HeldCount.FromPattern(shown, symbol, period, savedAtUtc, LastAtr, lastRequest);
         HeldCount? source = Counts.ScenarioPattern is not null
             ? FindScenario(selectedScenarioId)?.Count
             : Counts.Held is not null ? storedHold : null;
@@ -146,11 +147,11 @@ public sealed class AnalysisCache
             return false;
         }
 
-        storedHold = scenario.Count with
+        storedHold = StampSwing(scenario.Count with
         {
             HoldTimeUtc = holdTimeUtc,
             VisitTimeUtc = scenario.Count.VisitTimeUtc ?? scenario.Count.HoldTimeUtc,
-        };
+        });
         heldScenarioId = scenario.Id;
         HoldNotice = "";
         HoldEnded = false;
@@ -364,6 +365,7 @@ public sealed class AnalysisCache
             HoldRevision++;
         storedHold = next;
         HoldEnded = false;
+        legacyHoldPending = storedHold is not null && !storedHold.HasSwingSettings;
         if (storedHold is null)
             ClearHeldLevel();
     }
@@ -371,7 +373,7 @@ public sealed class AnalysisCache
     public bool TryHoldShown(string? choice, string symbol, string period, DateTime holdTimeUtc)
     {
         Pattern? shown = Counts.Shown(choice);
-        HeldCount? held = HoldAction.TryHold(shown, symbol, period, holdTimeUtc, out string notice, LastAtr);
+        HeldCount? held = HoldAction.TryHold(shown, symbol, period, holdTimeUtc, out string notice, LastAtr, lastRequest);
         if (held is null)
         {
             HoldNotice = notice;
@@ -388,13 +390,13 @@ public sealed class AnalysisCache
         bool holdingSelected = selected is not null && Counts.ScenarioPattern is not null && !selected.Held;
         if (holdingSelected)
         {
-            held = selected!.Count with
+            held = StampSwing(selected!.Count with
             {
                 HoldTimeUtc = holdTimeUtc,
                 VisitTimeUtc = selected.Count.VisitTimeUtc ?? selected.Count.HoldTimeUtc,
                 Symbol = symbol,
                 Period = period,
-            };
+            });
         }
 
         storedHold = held;
@@ -426,7 +428,7 @@ public sealed class AnalysisCache
             return false;
         }
 
-        HeldCount? held = HoldAction.TryHold(proposal, symbol, period, holdTimeUtc, out string notice, LastAtr);
+        HeldCount? held = HoldAction.TryHold(proposal, symbol, period, holdTimeUtc, out string notice, LastAtr, lastRequest);
         if (held is null)
         {
             HoldNotice = notice;
@@ -632,6 +634,9 @@ public sealed class AnalysisCache
         Write(barTimeUtc, ChangeLog.FrameOutside, "");
     }
 
+    private HeldCount StampSwing(HeldCount held) =>
+        held.HasSwingSettings ? held : held.WithSwing(lastRequest);
+
     private void ApplyHold()
     {
         if (storedHold is null || !SameChart(storedHold))
@@ -654,6 +659,34 @@ public sealed class AnalysisCache
                 heldInvalidation = before.InvalidationPrice;
         }
 
+        if (legacyHoldPending && !storedHold.HasSwingSettings)
+        {
+            // The first update after a legacy load keeps the stored pivots. Chart ATR must not
+            // decide review or rebinding on that pass. Later closes use the stamped settings.
+            storedHold = storedHold.WithSwing(lastRequest);
+            legacyHoldPending = false;
+            Pattern? frozen = HeldPattern.Restore(storedHold, Bars, LastTick, LastAtr);
+            if (frozen is null)
+            {
+                Counts = Counts with
+                {
+                    Held = storedHold,
+                    HeldPattern = null,
+                    HoldNeedsReview = true,
+                    HoldReviewRule = "The pivot bar is missing.",
+                };
+                HoldNotice = "Held, needs review: The pivot bar is missing.";
+                DrawnInvalidation = double.NaN;
+                return;
+            }
+
+            frozen = ApplyHeldLevel(frozen, storedHold.Phase);
+            Counts = Counts with { Held = storedHold, HeldPattern = frozen, HoldNeedsReview = false, HoldReviewRule = null };
+            DrawnInvalidation = frozen.InvalidationPrice;
+            return;
+        }
+
+        legacyHoldPending = false;
         HeldUpdate update = HeldCountUpdater.Update(storedHold, Bars, lastRequest);
         if (update.NeedsReview)
         {
@@ -682,8 +715,9 @@ public sealed class AnalysisCache
             restored = ApplyHeldLevel(restored, previous.Phase);
         if (restored is not null && lastRequest.DeepenOriginUtc is not null && lastRequest.DeepenEndUtc is not null)
         {
-            IReadOnlyList<Swing> swings = ZigZag.Detect(Bars, Atr.Reversal(Bars, lastRequest.AtrLength, lastRequest.AtrMultiple));
-            Pattern deepened = ElliottWaveAnalyzer.DeepenHeld(restored, Bars, swings, lastRequest, LastAtr);
+            AnalysisRequest holdRequest = updated.HoldRequest(lastRequest);
+            IReadOnlyList<Swing> swings = ZigZag.Detect(Bars, Atr.Reversal(Bars, holdRequest.AtrLength, holdRequest.AtrMultiple));
+            Pattern deepened = ElliottWaveAnalyzer.DeepenHeld(restored, Bars, swings, holdRequest, LastAtr);
             if (Deepened(restored, deepened))
             {
                 HeldWave tree = HeldCount.TreeFrom(deepened) with { Degree = updated.Degree, Family = updated.Family };

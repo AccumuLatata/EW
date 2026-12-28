@@ -15,6 +15,7 @@ public static class HeldCountUpdater
         ArgumentNullException.ThrowIfNull(stored);
         ArgumentNullException.ThrowIfNull(bars);
         ArgumentNullException.ThrowIfNull(request);
+        request = stored.HoldRequest(request);
         if (stored.Tree.Pivots.Count == 0)
             return new HeldUpdate(stored, false, "");
         if (bars.Count == 0 || MissingPivotBar(stored, bars))
@@ -357,7 +358,10 @@ public static class HeldCountUpdater
             child.Phase,
             stored.HoldTimeUtc,
             child,
-            stored.CorrectedUtc);
+            stored.CorrectedUtc,
+            SwingAtrLength: stored.SwingAtrLength,
+            SwingAtrMultiple: stored.SwingAtrMultiple,
+            SwingDepth: stored.SwingDepth);
         HeldUpdate update = Update(childHold, bars, request);
         if (update.NeedsReview)
             return null;
@@ -625,6 +629,9 @@ public static class HeldCountUpdater
     {
         corrected = stored;
         failed = "";
+        ArgumentNullException.ThrowIfNull(stored);
+        ArgumentNullException.ThrowIfNull(request);
+        request = stored.HoldRequest(request);
         DateTime oldTime = pivotTimeUtc.ToUniversalTime();
         if (!TryReplace(stored.Tree, oldTime, moved, bars, request, parentPivot: true, out HeldWave tree, out failed))
             return false;
