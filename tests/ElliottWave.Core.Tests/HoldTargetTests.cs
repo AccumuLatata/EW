@@ -218,6 +218,10 @@ public class HoldTargetTests
         ChartLine[] frozenTargets = frozenScene.Lines.Where(line => line.Kind == StrokeKind.Target && !line.Cluster).ToArray();
         Assert.Equal(heldLive.Min(line => Math.Min(line.Price1, line.Price2)), frozenTargets.Min(line => Math.Min(line.Price1, line.Price2)));
         Assert.Equal(heldLive.Max(line => Math.Max(line.Price1, line.Price2)), frozenTargets.Max(line => Math.Max(line.Price1, line.Price2)));
+        Assert.Equal(heldLive.Min(line => line.Time1), frozenTargets.Min(line => line.Time1));
+        Assert.Equal(heldLive.Max(line => line.Time2), frozenTargets.Max(line => line.Time2));
+        Assert.Equal(HoldLabel.Complete, HoldLabel.Name(frozen.Counts));
+        Assert.Equal(100, frozen.Counts.HeldPattern!.InvalidationPrice);
 
         var saved = new AnalysisCache();
         saved.OnBarClose(freezePrefix, Depth1(), "TEST", "1m");
@@ -232,6 +236,34 @@ public class HoldTargetTests
         IReadOnlyList<ChartLine> zigzagLive = SceneBuilder.Targets(frozenZigzag.Count, saved.LastAtr, freezePrefix);
         ChartLine[] savedDrawn = savedScene.Lines.Where(line => line.Kind == StrokeKind.Target && !line.Cluster).ToArray();
         Assert.Equal(zigzagLive.Min(line => Math.Min(line.Price1, line.Price2)), savedDrawn.Min(line => Math.Min(line.Price1, line.Price2)));
+        Assert.Equal(zigzagLive.Min(line => line.Time1), savedDrawn.Min(line => line.Time1));
+        Assert.Equal(zigzagLive.Max(line => line.Time2), savedDrawn.Max(line => line.Time2));
+
+        var laterHold = new AnalysisCache();
+        laterHold.OnBarClose(freezePrefix, Depth1(), "TEST", "1m");
+        Assert.True(laterHold.TrySaveScenario(LatticeMember.StableId(frozenLattice), "TEST", "1m", freezePrefix[^1].TimeUtc));
+        Assert.True(laterHold.TrySaveScenario(frozenZigzag.Id, "TEST", "1m", freezePrefix[^1].TimeUtc));
+        laterHold.OnBarClose(Points(HeldImpulse), Depth1(), "TEST", "1m");
+        string latticeId = laterHold.Counts.Scenarios!.First(item => item.Count.Family == PatternFamily.Impulse).Id;
+        Assert.True(laterHold.TryHoldScenario(latticeId, laterHold.Bars[^1].TimeUtc));
+        Assert.True(HeldCount.TryParse(laterHold.Counts.Held!.ToText(), out HeldCount? reloaded));
+        Assert.Equal(freezePrefix[^1].TimeUtc, reloaded!.VisitTimeUtc);
+        ChartLine[] laterHeld = laterHold.Scene("Primary", Targets()).Lines.Where(line => line.Kind == StrokeKind.Target && !line.Cluster).ToArray();
+        Assert.Equal(heldLive.Min(line => Math.Min(line.Price1, line.Price2)), laterHeld.Min(line => Math.Min(line.Price1, line.Price2)));
+        Assert.Equal(heldLive.Max(line => Math.Max(line.Price1, line.Price2)), laterHeld.Max(line => Math.Max(line.Price1, line.Price2)));
+        Assert.Equal(heldLive.Min(line => line.Time1), laterHeld.Min(line => line.Time1));
+        Assert.Equal(heldLive.Max(line => line.Time2), laterHeld.Max(line => line.Time2));
+
+        var shownHold = new AnalysisCache();
+        shownHold.OnBarClose(freezePrefix, Depth1(), "TEST", "1m");
+        Assert.True(shownHold.TrySaveScenario(frozenZigzag.Id, "TEST", "1m", freezePrefix[^1].TimeUtc));
+        shownHold.OnBarClose(Points(HeldImpulse), Depth1(), "TEST", "1m");
+        shownHold.SelectScenario(shownHold.Counts.Scenarios![0].Id);
+        Assert.True(shownHold.TryHoldShown("Primary", "TEST", "1m", shownHold.Bars[^1].TimeUtc));
+        ChartLine[] zigzagHeld = shownHold.Scene("Primary", Targets()).Lines.Where(line => line.Kind == StrokeKind.Target && !line.Cluster).ToArray();
+        Assert.NotEmpty(zigzagHeld);
+        Assert.Equal(zigzagLive.Min(line => Math.Min(line.Price1, line.Price2)), zigzagHeld.Min(line => Math.Min(line.Price1, line.Price2)));
+        Assert.Equal(zigzagLive.Max(line => Math.Max(line.Price1, line.Price2)), zigzagHeld.Max(line => Math.Max(line.Price1, line.Price2)));
     }
 
     [Fact]

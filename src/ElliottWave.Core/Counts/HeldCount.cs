@@ -29,7 +29,8 @@ public sealed record HeldCount(
     PatternPhase Phase,
     DateTime HoldTimeUtc,
     HeldWave Tree,
-    IReadOnlyList<DateTime>? CorrectedUtc = null)
+    IReadOnlyList<DateTime>? CorrectedUtc = null,
+    DateTime? VisitTimeUtc = null)
 {
     public const int CurrentVersion = 1;
 
@@ -47,7 +48,8 @@ public sealed record HeldCount(
             pattern.Direction,
             pattern.Phase,
             DateTime.SpecifyKind(holdTimeUtc, DateTimeKind.Utc),
-            tree);
+            tree,
+            VisitTimeUtc: DateTime.SpecifyKind(holdTimeUtc, DateTimeKind.Utc));
     }
 
     public string ToText()
@@ -68,6 +70,9 @@ public sealed record HeldCount(
             foreach (DateTime time in CorrectedUtc)
                 text.Append("corrected ").Append(time.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture)).Append('\n');
         }
+
+        if (VisitTimeUtc is DateTime visit && visit.ToUniversalTime() != HoldTimeUtc.ToUniversalTime())
+            text.Append("visit ").Append(visit.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture)).Append('\n');
 
         return text.ToString();
     }
@@ -108,12 +113,21 @@ public sealed record HeldCount(
             index++;
         }
 
+        DateTime? visitTime = null;
+        if (index < lines.Length && lines[index].StartsWith("visit ", StringComparison.Ordinal))
+        {
+            if (!DateTime.TryParse(lines[index]["visit ".Length..], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime parsedVisit))
+                return false;
+            visitTime = parsedVisit.ToUniversalTime();
+            index++;
+        }
+
         while (index < lines.Length && lines[index].Length == 0)
             index++;
         if (index != lines.Length)
             return false;
 
-        held = new HeldCount(version, id, symbol, period, family, degree, direction, phase, holdTime.ToUniversalTime(), tree, corrected);
+        held = new HeldCount(version, id, symbol, period, family, degree, direction, phase, holdTime.ToUniversalTime(), tree, corrected, visitTime);
         return true;
     }
 

@@ -15,7 +15,7 @@ public static class HeldPattern
             return null;
 
         bool visitDeveloping = held.Tree.Pivots.Count > 0
-            && held.Tree.Pivots[^1].TimeUtc.ToUniversalTime() == held.HoldTimeUtc.ToUniversalTime();
+            && held.Tree.Pivots[^1].TimeUtc.ToUniversalTime() == (held.VisitTimeUtc ?? held.HoldTimeUtc).ToUniversalTime();
         restored = restored with
         {
             Family = held.Family,

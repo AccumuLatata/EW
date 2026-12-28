@@ -131,7 +131,11 @@ public sealed class AnalysisCache
             return false;
         }
 
-        storedHold = scenario.Count with { HoldTimeUtc = holdTimeUtc };
+        storedHold = scenario.Count with
+        {
+            HoldTimeUtc = holdTimeUtc,
+            VisitTimeUtc = scenario.Count.VisitTimeUtc ?? scenario.Count.HoldTimeUtc,
+        };
         heldScenarioId = scenario.Id;
         HoldNotice = "";
         HoldEnded = false;
@@ -357,6 +361,18 @@ public sealed class AnalysisCache
         {
             HoldNotice = notice;
             return false;
+        }
+
+        Scenario? selected = FindScenario(selectedScenarioId);
+        if (selected is not null && Counts.ScenarioPattern is not null && !selected.Held)
+        {
+            held = selected.Count with
+            {
+                HoldTimeUtc = holdTimeUtc,
+                VisitTimeUtc = selected.Count.VisitTimeUtc ?? selected.Count.HoldTimeUtc,
+                Symbol = symbol,
+                Period = period,
+            };
         }
 
         storedHold = held;
