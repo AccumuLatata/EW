@@ -59,14 +59,20 @@ public class PointerPromptTests
         Assert.Contains("PointerPrompt.NoWave", mouseBlock, StringComparison.Ordinal);
         Assert.Equal("No wave at that bar.", PointerPrompt.NoWave);
 
+        Assert.Contains("pointerChangedByClick = true", mouseBlock, StringComparison.Ordinal);
+
         int apply = indicator.IndexOf("private void ApplyPointer()", StringComparison.Ordinal);
         int applyEnd = indicator.IndexOf("private void ApplyPanelAction()", apply, StringComparison.Ordinal);
         string applyBlock = indicator[apply..applyEnd];
-        Assert.Contains("pointerNotice = \"\"", applyBlock, StringComparison.Ordinal);
+        Assert.Contains("if (Pointer != seenPointer && !pointerChangedByClick)", applyBlock, StringComparison.Ordinal);
+        Assert.Contains("pointerChangedByClick = false", applyBlock, StringComparison.Ordinal);
         Assert.Contains("Choose one action.", applyBlock, StringComparison.Ordinal);
         int conflict = applyBlock.IndexOf("armed > 1", StringComparison.Ordinal);
         int conflictNotice = applyBlock.IndexOf("pointerNotice = \"\"", conflict, StringComparison.Ordinal);
-        Assert.True(conflict >= 0 && conflictNotice > conflict);
+        int armedOne = applyBlock.IndexOf("if (armed == 1)", StringComparison.Ordinal);
+        Assert.True(conflict >= 0 && conflictNotice > conflict && armedOne > conflictNotice);
+        string armedBlock = applyBlock[armedOne..applyBlock.IndexOf("if (Pointer == PointerMode.MovePivot)", armedOne, StringComparison.Ordinal)];
+        Assert.DoesNotContain("pointerNotice", armedBlock, StringComparison.Ordinal);
 
         int analysis = indicator.IndexOf("string analysis = AnalysisSignature.Build(", StringComparison.Ordinal);
         int display = indicator.IndexOf("string display =", StringComparison.Ordinal);
