@@ -106,6 +106,24 @@ public class HoldTargetTests
         Assert.Equal(frozenTripleLive.Min(line => line.Time1), tripleDrawn.Min(line => line.Time1));
         Assert.Equal(frozenTripleLive.Max(line => line.Time2), tripleDrawn.Max(line => line.Time2));
 
+        double[] trianglePrefix = [100, 120, 110, 130, 125, 160, 150, 170, 155, 180, 165, 190, 175, 210, 200, 230, 215, 250, 240, 280];
+        Bar[] triangleBars = Points(trianglePrefix);
+        var triangle = new AnalysisCache();
+        triangle.OnBarClose(triangleBars, Depth3(), "TEST", "1m");
+        Assert.Equal(PatternFamily.BarrierTriangle, triangle.Counts.Primary!.Family);
+        Assert.Empty(SceneBuilder.Targets(triangle.Counts.Primary, triangle.LastAtr, triangle.Bars));
+        Assert.True(triangle.TrySaveScenario("Primary", "TEST", "1m", triangleBars[^1].TimeUtc));
+        Assert.True(triangle.TryHoldShown("Primary", "TEST", "1m", triangleBars[^1].TimeUtc));
+        triangle.OnBarClose(Points([.. trianglePrefix, 260, 300, 285, 320]), Depth3(), "TEST", "1m");
+        Assert.Equal(HoldLabel.Complete, HoldLabel.Name(triangle.Counts));
+        Assert.Equal(110, triangle.Counts.HeldPattern!.InvalidationPrice);
+        Assert.DoesNotContain(triangle.Scene("Primary", Targets()).Lines, line => line.Kind == StrokeKind.Target && !line.Cluster);
+        triangle.SelectScenario(triangle.Counts.Scenarios![0].Id);
+        Assert.DoesNotContain(triangle.Scene("Primary", Targets()).Lines, line => line.Kind == StrokeKind.Target && !line.Cluster);
+        DegreeSummaryRow triangleSummary = DegreeSummary.Rows(triangle.Counts, triangle.LastPrice, triangle.LastAtr)
+            .First(row => row.Degree == triangle.Counts.HeldPattern.Degree);
+        Assert.False(double.IsFinite(triangleSummary.NearTarget));
+
         Bar[] three = Points([100, 140, 90, 130, 80, 150, 100, 160, 120]);
         var openCombo = new AnalysisCache();
         openCombo.OnBarClose(three, Depth1(), "TEST", "1m");

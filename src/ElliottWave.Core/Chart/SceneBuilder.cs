@@ -316,7 +316,7 @@ public static class SceneBuilder
         }
 
         bool triangleOpen = PatternPositions.IsTriangle(count)
-            && (count.Status == PivotStatus.Developing || count.End.IsDeveloping || count.Phase != PatternPhase.Complete);
+            && (count.Status == PivotStatus.Developing || count.End.IsDeveloping || count.VisitDeveloping || count.Phase != PatternPhase.Complete);
         FibEvidence[] thrust = count.Fibs.Where(fib => fib.Name == "Triangle thrust").ToArray();
         if (!triangleOpen && thrust.Length >= 2)
         {
