@@ -154,6 +154,17 @@ public class HoldTargetTests
             .First(row => row.Degree == quiet.Counts.HeldPattern!.Degree);
         Assert.True(double.IsFinite(quietSummary.NearTarget));
 
+        var invalidated = new AnalysisCache();
+        invalidated.OnBarClose(Points(CleanImpulse), Depth1(), "TEST", "1m");
+        Assert.True(invalidated.TrySaveScenario("Impulse|Minuette|0|5|0,1,2,3,4,5", "TEST", "1m", invalidated.Bars[^1].TimeUtc));
+        invalidated.OnBarClose(Points([100, 120, 110, 160, 145, 175, 168, 182, 119]), Depth1(), "TEST", "1m");
+        Assert.True(invalidated.Counts.Scenarios![0].Invalidated);
+        invalidated.SelectScenario(invalidated.Counts.Scenarios[0].Id);
+        Assert.False(invalidated.TryHoldShown("Primary", "TEST", "1m", invalidated.Bars[^1].TimeUtc));
+        Assert.Equal("That scenario is invalidated.", invalidated.HoldNotice);
+        Assert.Null(invalidated.Counts.Held);
+        Assert.False(invalidated.Counts.Scenarios![0].Held);
+
         Bar[] three = Points([100, 140, 90, 130, 80, 150, 100, 160, 120]);
         var openCombo = new AnalysisCache();
         openCombo.OnBarClose(three, Depth1(), "TEST", "1m");

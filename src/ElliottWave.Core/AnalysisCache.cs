@@ -364,6 +364,12 @@ public sealed class AnalysisCache
         }
 
         Scenario? selected = FindScenario(selectedScenarioId);
+        if (selected is not null && Counts.ScenarioPattern is not null && selected.Invalidated)
+        {
+            HoldNotice = "That scenario is invalidated.";
+            return false;
+        }
+
         bool holdingSelected = selected is not null && Counts.ScenarioPattern is not null && !selected.Held;
         if (holdingSelected)
         {
