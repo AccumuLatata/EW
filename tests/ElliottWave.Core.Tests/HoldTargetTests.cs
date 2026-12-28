@@ -192,12 +192,18 @@ public class HoldTargetTests
         Assert.True(updated.TryHoldShown("Primary", "TEST", "1m", holdPrefix[^1].TimeUtc));
         updated.OnBarClose(Points(HeldImpulse), Depth1(), "TEST", "1m");
         Assert.Equal(PatternPhase.Wave5, updated.Counts.HeldPattern!.Phase);
-        Assert.Equal(updated.Counts.Held!.Phase, updated.Counts.Scenarios!.First(item => item.Held).Count.Phase);
+        Scenario heldScenario = updated.Counts.Scenarios!.First(item => item.Held);
+        Assert.Equal(PatternPhase.Wave3, heldScenario.Count.Phase);
+        Assert.Equal(4, heldScenario.Count.Tree.Pivots.Count);
         IReadOnlyList<ChartLine> liveHeld = SceneBuilder.Targets(updated.Counts.HeldPattern, updated.LastAtr, updated.Bars);
         ChartScene both = updated.Scene("Primary", new SceneOptions(false, false, false, ShowInvalidation: false, Targets: TargetMode.Both));
         ChartLine[] heldClusters = both.Lines.Where(line => line.Cluster).ToArray();
         Assert.DoesNotContain(heldClusters, line => line.Label.Contains("175.9", StringComparison.Ordinal));
         Assert.Equal(liveHeld.Min(line => Math.Min(line.Price1, line.Price2)), both.Lines.Where(line => line.Kind == StrokeKind.Target && !line.Cluster).Min(line => Math.Min(line.Price1, line.Price2)));
+        updated.ReleaseHold();
+        Assert.Equal(PatternPhase.Wave3, updated.Counts.Scenarios!.First(item => item.Id == heldScenario.Id).Count.Phase);
+        updated.SelectScenario(heldScenario.Id);
+        Assert.Equal(PatternPhase.Wave3, updated.Counts.ScenarioPattern!.Phase);
     }
 
     [Fact]

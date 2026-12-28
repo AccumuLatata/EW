@@ -77,7 +77,8 @@ public static class ConsensusClusters
         {
             if (scenario.Invalidated)
                 continue;
-            Pattern? pattern = HeldPattern.Restore(scenario.Count, bars ?? [], tickSize, latestAtr);
+            HeldCount record = scenario.Held && counts.Held is not null ? counts.Held : scenario.Count;
+            Pattern? pattern = HeldPattern.Restore(record, bars ?? [], tickSize, latestAtr);
             if (pattern is null || SceneBuilder.Targets(pattern, latestAtr, bars).Count == 0)
                 continue;
             restored.Add((scenario.Id, pattern, CountNarrative.NextWaveDirection(pattern)));
