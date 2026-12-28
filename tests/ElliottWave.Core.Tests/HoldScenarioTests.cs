@@ -84,6 +84,9 @@ public class HoldScenarioTests
         PanelRow row = PanelChecklist.Rows(new SharedCount("TEST", "1m", cache.Counts, CountSlot.Primary, null, 1)).Single(item => item.Kind == "Scenario");
         Assert.Contains(scenarioId, row.Text, StringComparison.Ordinal);
         Assert.Contains("held", row.Text, StringComparison.Ordinal);
+        Assert.Contains(held.Count.Phase.ToString(), row.Text, StringComparison.Ordinal);
+        Assert.Contains(held.Count.Tree.Pivots[^1].TimeUtc.ToString("o"), row.Text, StringComparison.Ordinal);
+        Assert.Contains(held.Count.Tree.Pivots[^1].Price.ToString("G17", System.Globalization.CultureInfo.InvariantCulture), row.Text, StringComparison.Ordinal);
 
         var restored = new AnalysisCache();
         restored.LoadHoldText(cache.HoldText);

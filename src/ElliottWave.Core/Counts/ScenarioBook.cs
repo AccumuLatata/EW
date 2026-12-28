@@ -72,7 +72,8 @@ public static class ScenarioBook
     public static string Label(Scenario scenario)
     {
         HeldPivot origin = scenario.Count.Tree.Pivots[0];
+        HeldPivot end = scenario.Count.Tree.Pivots[^1];
         string state = scenario.Invalidated ? "invalidated" : scenario.Held ? "held" : "saved";
-        return $"{scenario.Id} {scenario.Count.Degree} {scenario.Count.Family} {origin.TimeUtc.ToString("o", CultureInfo.InvariantCulture)} {state}";
+        return $"{scenario.Id} {scenario.Count.Degree} {scenario.Count.Family} {origin.TimeUtc.ToString("o", CultureInfo.InvariantCulture)} {scenario.Count.Phase} end {end.TimeUtc.ToString("o", CultureInfo.InvariantCulture)} {end.Price.ToString("G17", CultureInfo.InvariantCulture)} {state}";
     }
 }
