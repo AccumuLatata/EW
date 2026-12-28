@@ -364,9 +364,10 @@ public sealed class AnalysisCache
         }
 
         Scenario? selected = FindScenario(selectedScenarioId);
-        if (selected is not null && Counts.ScenarioPattern is not null && !selected.Held)
+        bool holdingSelected = selected is not null && Counts.ScenarioPattern is not null && !selected.Held;
+        if (holdingSelected)
         {
-            held = selected.Count with
+            held = selected!.Count with
             {
                 HoldTimeUtc = holdTimeUtc,
                 VisitTimeUtc = selected.Count.VisitTimeUtc ?? selected.Count.HoldTimeUtc,
@@ -381,7 +382,7 @@ public sealed class AnalysisCache
         HoldRevision++;
         ClearHeldLevel();
         ApplyHold();
-        heldScenarioId = "";
+        heldScenarioId = holdingSelected ? selected!.Id : "";
         SyncScenarioHold();
         AttachScenarios();
         Write(holdTimeUtc, ChangeLog.Hold, HoldPrice());
@@ -473,6 +474,14 @@ public sealed class AnalysisCache
         CancelCorrection();
         HoldRevision++;
         ApplyHold();
+        if (heldScenarioId.Length > 0 && storedHold is not null)
+        {
+            for (int i = 0; i < scenarios.Count; i++)
+            {
+                if (scenarios[i].Id == heldScenarioId)
+                    scenarios[i] = scenarios[i] with { Count = storedHold, Held = true };
+            }
+        }
 
         AttachScenarios();
         Write(barTimeUtc, ChangeLog.Corrected, extreme.ToString("0.########", System.Globalization.CultureInfo.InvariantCulture));

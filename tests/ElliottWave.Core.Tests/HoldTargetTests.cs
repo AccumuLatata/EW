@@ -264,6 +264,19 @@ public class HoldTargetTests
         Assert.NotEmpty(zigzagHeld);
         Assert.Equal(zigzagLive.Min(line => Math.Min(line.Price1, line.Price2)), zigzagHeld.Min(line => Math.Min(line.Price1, line.Price2)));
         Assert.Equal(zigzagLive.Max(line => Math.Max(line.Price1, line.Price2)), zigzagHeld.Max(line => Math.Max(line.Price1, line.Price2)));
+
+        var laterDeveloping = new AnalysisCache();
+        laterDeveloping.OnBarClose(freezePrefix, Depth1(), "TEST", "1m");
+        Assert.True(laterDeveloping.TrySaveScenario("Primary", "TEST", "1m", freezePrefix[^1].TimeUtc));
+        laterDeveloping.OnBarClose(Points(HeldImpulse), Depth1(), "TEST", "1m");
+        laterDeveloping.SelectScenario(laterDeveloping.Counts.Scenarios![0].Id);
+        Assert.True(laterDeveloping.TryHoldShown("Primary", "TEST", "1m", laterDeveloping.Bars[^1].TimeUtc));
+        Assert.True(laterDeveloping.Counts.Scenarios![0].Held);
+        Assert.Equal(HoldLabel.Held, HoldLabel.Name(laterDeveloping.Counts));
+        IReadOnlyList<ChartLine> liveZone = SceneBuilder.Targets(laterDeveloping.Counts.HeldPattern!, laterDeveloping.LastAtr, laterDeveloping.Bars);
+        ChartLine[] liveDrawn = laterDeveloping.Scene("Primary", Targets()).Lines.Where(line => line.Kind == StrokeKind.Target && !line.Cluster).ToArray();
+        Assert.Equal(liveZone.Min(line => Math.Min(line.Price1, line.Price2)), liveDrawn.Min(line => Math.Min(line.Price1, line.Price2)));
+        Assert.Equal(liveZone.Max(line => Math.Max(line.Price1, line.Price2)), liveDrawn.Max(line => Math.Max(line.Price1, line.Price2)));
     }
 
     [Fact]
