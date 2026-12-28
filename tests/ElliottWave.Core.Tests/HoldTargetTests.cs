@@ -83,6 +83,23 @@ public class HoldTargetTests
         Assert.Equal(cache.Counts.HeldPattern!.InvalidationPrice, held.Exit);
         Assert.Contains(HoldLabel.Held, DegreeSummary.Format(summary, "0.##"), StringComparison.Ordinal);
 
+        SharedCounts.Clear();
+        Bar[] minute = Points([100, 280, 200, 520, 400, 700]);
+        var other = new AnalysisCache();
+        other.OnBarClose(minute, Depth1(), "TEST", "1m");
+        LatticeMember minor = other.Counts.Members.First(item => item.Id == "Zigzag|Minor|0|5|0,3,4,5");
+        Assert.True(other.TryHoldShown(minor.Id, "TEST", "1m", minute[^1].TimeUtc));
+        Assert.Equal("Minor", other.Counts.HeldPattern!.Degree);
+        Assert.NotEqual(other.Counts.Primary!.Degree, other.Counts.HeldPattern.Degree);
+        SharedCounts.Publish("TEST", "1m", other.Counts, CountSlot.Primary, other.LastAtr, "0.##", other.LastPrice);
+        ScreenerRow minorHeld = Assert.Single(Screener.Rows());
+        DegreeSummaryRow minorSummary = DegreeSummary.Rows(other.Counts, other.LastPrice, other.LastAtr)
+            .First(row => row.Degree == other.Counts.HeldPattern.Degree);
+        Assert.Equal(HoldLabel.Held, minorHeld.State);
+        Assert.Equal("Minor", minorHeld.Degree);
+        Assert.Equal(minorSummary.NearTarget, minorHeld.Target);
+        Assert.Equal(other.Counts.HeldPattern.InvalidationPrice, minorHeld.Exit);
+
         DateTime origin = cache.Counts.Held!.Tree.Pivots[0].TimeUtc;
         cache.OnBarClose(bars.Where(bar => bar.TimeUtc != origin).ToArray(), Depth1(), "TEST", "1m");
         Assert.True(cache.Counts.HoldNeedsReview);

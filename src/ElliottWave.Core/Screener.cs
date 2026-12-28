@@ -57,10 +57,14 @@ public static class Screener
     private static ScreenerRow FromPublished(SharedCount shared)
     {
         IReadOnlyList<DegreeSummaryRow> summary = DegreeSummary.Rows(shared.Counts, shared.LastPrice, shared.LastAtr);
-        Pattern? shown = string.IsNullOrWhiteSpace(shared.LatticeId) ? shared.Counts.Choose(shared.Slot) : shared.Counts.Choose(shared.LatticeId);
-        DegreeSummaryRow? row = shown is null
+        string choice = string.IsNullOrWhiteSpace(shared.LatticeId)
+            ? (shared.Slot == CountSlot.Alternate ? "Alternate" : "Primary")
+            : shared.LatticeId;
+        Pattern? shown = shared.Counts.Shown(choice);
+        string? degree = shown?.Degree ?? shared.Counts.Held?.Degree;
+        DegreeSummaryRow? row = degree is null
             ? summary.FirstOrDefault()
-            : summary.FirstOrDefault(item => item.Degree == shown.Degree) ?? summary.FirstOrDefault();
+            : summary.FirstOrDefault(item => item.Degree == degree) ?? summary.FirstOrDefault();
         if (row is null)
             return Empty(shared.Symbol, shared.Period) with { Published = true };
 
