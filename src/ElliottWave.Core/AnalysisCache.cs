@@ -11,6 +11,7 @@ public sealed class AnalysisCache
     private readonly HashSet<string> fired = new(StringComparer.Ordinal);
     private readonly HashSet<DateTime> developing = [];
     private readonly List<Swing> confirmed = [];
+    private IReadOnlyList<Swing> runSwings = [];
     private HeldCount? storedHold;
     private string chartSymbol = "";
     private string chartPeriod = "";
@@ -49,6 +50,8 @@ public sealed class AnalysisCache
     public IReadOnlyList<Bar> Bars { get; private set; } = [];
 
     public IReadOnlyList<Swing> ConfirmedPivots => confirmed;
+
+    public IReadOnlyList<Swing> RunSwings => runSwings;
 
     public IReadOnlyList<AlertFlag> Pending { get; private set; } = [];
 
@@ -599,6 +602,7 @@ public sealed class AnalysisCache
         AnalyzeCalls++;
         Dirty = false;
         Counts = run.Counts;
+        runSwings = run.Swings;
         LastAtr = run.LastAtr;
         LastTick = request.TickSize;
         Bars = bars;
