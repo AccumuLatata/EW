@@ -220,6 +220,9 @@ public class SessionChartTests
         Assert.DoesNotContain("LabelPlate", indicator[signature..display], StringComparison.Ordinal);
         Assert.DoesNotContain("LabelText", indicator[signature..display], StringComparison.Ordinal);
         Assert.Contains("ShowChartReading", indicator[display..], StringComparison.Ordinal);
+        Assert.Contains("[InputParameter(\"Degree Submicro\"", indicator, StringComparison.Ordinal);
+        Assert.Contains("[InputParameter(\"Show counted degrees\"", indicator, StringComparison.Ordinal);
+        Assert.Contains("[InputParameter(\"Visible degrees\"", indicator, StringComparison.Ordinal);
         Assert.Contains("LabelPlate", indicator[display..], StringComparison.Ordinal);
         Assert.Contains("LabelText", indicator[display..], StringComparison.Ordinal);
     }

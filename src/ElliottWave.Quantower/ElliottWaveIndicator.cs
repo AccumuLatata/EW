@@ -32,6 +32,9 @@ public sealed class ElliottWaveIndicator : Indicator
     private string claimedChartId = "";
     private string displaySignature = "";
     private ChartPreset appliedPreset = ChartPreset.Intraday;
+    private bool presetChanged;
+    private string? appliedDegreeText;
+    private string? appliedDegreeChecks;
     private Font? font;
     private int drawnFontSize;
     private Pen? impulsePen;
@@ -165,7 +168,43 @@ public sealed class ElliottWaveIndicator : Indicator
     [InputParameter("Session time zone", 109)]
     public string SessionTimeZone { get; set; } = "America/New_York";
 
-    [InputParameter("Visible degrees", 115)]
+    [InputParameter("Show counted degrees", 115)]
+    public bool ShowCountedDegrees { get; set; } = true;
+
+    [InputParameter("Degree Submicro", 116)]
+    public bool DegreeSubmicro { get; set; }
+
+    [InputParameter("Degree Micro", 117)]
+    public bool DegreeMicro { get; set; }
+
+    [InputParameter("Degree Subminuette", 118)]
+    public bool DegreeSubminuette { get; set; } = true;
+
+    [InputParameter("Degree Minuette", 119)]
+    public bool DegreeMinuette { get; set; } = true;
+
+    [InputParameter("Degree Minute", 121)]
+    public bool DegreeMinute { get; set; } = true;
+
+    [InputParameter("Degree Minor", 122)]
+    public bool DegreeMinor { get; set; }
+
+    [InputParameter("Degree Intermediate", 123)]
+    public bool DegreeIntermediate { get; set; }
+
+    [InputParameter("Degree Primary", 124)]
+    public bool DegreePrimary { get; set; }
+
+    [InputParameter("Degree Cycle", 125)]
+    public bool DegreeCycle { get; set; }
+
+    [InputParameter("Degree Supercycle", 126)]
+    public bool DegreeSupercycle { get; set; }
+
+    [InputParameter("Degree Grand Supercycle", 127)]
+    public bool DegreeGrandSupercycle { get; set; }
+
+    [InputParameter("Visible degrees", 128)]
     public string VisibleDegrees { get; set; } = ChartPresets.IntradayVisible;
 
     [InputParameter("Alert on invalidation", 110)]
@@ -530,6 +569,7 @@ public sealed class ElliottWaveIndicator : Indicator
         if (analyzed)
         {
             Rebuild();
+            ApplyDegrees();
             analysisSignature = AnalysisSignature.Build(
                 AtrLength,
                 AtrMultiple,
@@ -567,6 +607,11 @@ public sealed class ElliottWaveIndicator : Indicator
                 HoldId(),
                 holdRevision);
         }
+
+        if (!analyzed)
+            ApplyDegrees();
+
+        display = $"{Shown}|{LatticeCount}|{ShowFibs}|{ShowChannels}|{ChannelDegree}|{ShowWaveLines}|{MinimumWavePixels}|{ShowChartReading}|{ShowReasoning}|{ShowInvalidation}|{ShowTargets}|{ShowContext}|{HoverEvidence}|{VisibleDegrees}|{ShowCountedDegrees}|{PriceFormat()}|{emphasis?.Kind}|{emphasis?.Name}|{emphasis?.ExpectedRatio}|{LabelPlate.ToArgb()}|{LabelText.ToArgb()}|{ScenarioId}|{FramePeriod}";
 
         if (scene is null || analyzed || display != displaySignature)
         {
@@ -979,6 +1024,7 @@ public sealed class ElliottWaveIndicator : Indicator
             AnchorDegree = ChartPresets.Anchor(Preset);
             Depth = ChartPresets.Depth(Preset);
             VisibleDegrees = ChartPresets.Visible(Preset);
+            presetChanged = true;
         }
         else
         {
@@ -986,6 +1032,55 @@ public sealed class ElliottWaveIndicator : Indicator
         }
 
         appliedPreset = Preset;
+    }
+
+    private void ApplyDegrees()
+    {
+        DegreeVisibility resolved = ChartPresets.ResolveVisibility(
+            appliedDegreeText,
+            appliedDegreeChecks,
+            VisibleDegrees,
+            ReadDegreeChecks(),
+            ShowCountedDegrees,
+            presetChanged,
+            Preset,
+            cache.Counts.Shown(ShownChoice()));
+        WriteDegreeChecks(ChartPresets.Parse(resolved.Text));
+        VisibleDegrees = resolved.Text;
+        ShowCountedDegrees = resolved.FollowShown;
+        appliedDegreeText = resolved.Text;
+        appliedDegreeChecks = resolved.Text;
+        presetChanged = false;
+    }
+
+    private Dictionary<string, bool> ReadDegreeChecks() => new(StringComparer.Ordinal)
+    {
+        ["Submicro"] = DegreeSubmicro,
+        ["Micro"] = DegreeMicro,
+        ["Subminuette"] = DegreeSubminuette,
+        ["Minuette"] = DegreeMinuette,
+        ["Minute"] = DegreeMinute,
+        ["Minor"] = DegreeMinor,
+        ["Intermediate"] = DegreeIntermediate,
+        ["Primary"] = DegreePrimary,
+        ["Cycle"] = DegreeCycle,
+        ["Supercycle"] = DegreeSupercycle,
+        ["Grand Supercycle"] = DegreeGrandSupercycle,
+    };
+
+    private void WriteDegreeChecks(HashSet<string> selected)
+    {
+        DegreeSubmicro = selected.Contains("Submicro");
+        DegreeMicro = selected.Contains("Micro");
+        DegreeSubminuette = selected.Contains("Subminuette");
+        DegreeMinuette = selected.Contains("Minuette");
+        DegreeMinute = selected.Contains("Minute");
+        DegreeMinor = selected.Contains("Minor");
+        DegreeIntermediate = selected.Contains("Intermediate");
+        DegreePrimary = selected.Contains("Primary");
+        DegreeCycle = selected.Contains("Cycle");
+        DegreeSupercycle = selected.Contains("Supercycle");
+        DegreeGrandSupercycle = selected.Contains("Grand Supercycle");
     }
 
     private string ShownChoice() =>
