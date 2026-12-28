@@ -90,6 +90,7 @@ In scope:
 - Add `Held_scenario_follows_the_live_hold` on OpenHold. Save and hold the bar-0 count, append HeldImpulse, and assert the scenario pivot times, prices, phase, and held flag match the live hold.
 - Add `Unheld_scenario_stays_frozen_after_the_held_scenario_updates`. Save two scenarios, hold one, append later bars, and assert the unheld scenario still has its saved pivots.
 - Keep `Unheld_scenario_stays_frozen_until_touched` and `Only_one_scenario_is_held` passing.
+- `One_scenario_draws_no_cluster` previously asserted that a held scenario stayed at Wave3 and 4 pivots after later bars moved the live hold to Wave5. That lag is the defect this pull request removes. The test keeps the cluster and selected-target assertions, and now asserts the held scenario matches the live hold. After release, that scenario keeps the last live hold record.
 
 Out of scope: changing which count the chart paints when a scenario is selected, screener wording, live chart.
 
