@@ -8,6 +8,8 @@ The counting engine is in `src/ElliottWave.Core`. It has no Quantower reference,
 dotnet test ElliottWave.sln
 ```
 
+Wall-clock budget tests (H-09, DAY-11) are `[Trait("Category","Perf")]` and skipped in CI. Locally: `dotnet test -c Release --filter Category=Perf`.
+
 The indicator and the panel compile their Quantower types only when they can see the API assemblies:
 
 ```powershell

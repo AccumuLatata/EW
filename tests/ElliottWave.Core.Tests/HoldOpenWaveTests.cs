@@ -303,6 +303,7 @@ public class HoldOpenWaveTests
     }
 
     [Fact]
+    [Trait("Category", "Perf")]
     public void Held_update_plus_proposal_search_stays_inside_the_budget()
     {
         var bars = new Bar[2000];
