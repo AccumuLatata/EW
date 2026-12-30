@@ -13,4 +13,4 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: "10.0.x"
-      - run: dotnet test ElliottWave.sln -c Release
+      - run: dotnet test ElliottWave.sln
