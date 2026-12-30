@@ -373,17 +373,25 @@ public sealed class AnalysisCache
     {
         Pattern? shown = null;
         bool scenarioHeld = false;
+        string? selectedId = null;
         if (!string.IsNullOrEmpty(selectedScenarioId))
         {
             Scenario? scenario = FindScenario(selectedScenarioId);
             if (scenario is not null)
             {
+                selectedId = scenario.Id;
                 scenarioHeld = scenario.Held && Counts.Held is not null;
                 shown = scenarioHeld ? Counts.HeldPattern : HeldPattern.Restore(scenario.Count, Bars, LastTick, LastAtr);
             }
         }
 
-        Counts = Counts with { Scenarios = scenarios.ToArray(), ScenarioPattern = shown, ScenarioHeld = scenarioHeld };
+        Counts = Counts with
+        {
+            Scenarios = scenarios.ToArray(),
+            ScenarioPattern = shown,
+            ScenarioHeld = scenarioHeld,
+            SelectedScenarioId = selectedId,
+        };
     }
 
     public void LoadHoldText(string? text)
