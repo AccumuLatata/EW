@@ -674,6 +674,7 @@ public class NestedDegreeTests
     }
 
     [Fact]
+    [Trait("Category", "Perf")]
     public void Session_sized_window_meets_the_time_budget()
     {
         var bars = new Bar[2000];
