@@ -557,6 +557,7 @@ public sealed class AnalysisCache
         Write(MarketTime(), ChangeLog.Release, "");
         ClearScenarioHold();
         Counts = Counts with { Held = null, HeldPattern = null, HoldNeedsReview = false, HoldReviewRule = null };
+        AttachScenarios();
         loggedHoldState = "";
         DrawnInvalidation = Counts.Primary is null ? double.NaN : Counts.Primary.InvalidationPrice;
     }
