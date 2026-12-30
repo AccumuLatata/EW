@@ -123,9 +123,9 @@ public static class PanelChecklist
             rows.Add(new PanelRow("Change", ChangeLog.Label(item), null));
         foreach (DegreeSummaryRow summary in DegreeSummary.Rows(shared.Counts, shared.LastPrice, shared.LastAtr))
             rows.Add(new PanelRow("SummaryDegree", DegreeSummary.Format(summary, shared.PriceFormat), null));
-        Pattern? count = shared.Counts.ScenarioPattern ?? (shared.Counts.Held is not null
-            ? shared.Counts.HeldPattern
-            : string.IsNullOrWhiteSpace(shared.LatticeId) ? shared.Counts.Choose(shared.Slot) : shared.Counts.Choose(shared.LatticeId));
+        Pattern? count = string.IsNullOrWhiteSpace(shared.LatticeId)
+            ? shared.Counts.Shown(shared.Slot)
+            : shared.Counts.Shown(shared.LatticeId);
         if (count is not null)
         {
             IReadOnlyList<string> sentences = CountNarrative.SentencesFor(shared.Counts, shared.Slot, shared.LatticeId, shared.PriceFormat);
