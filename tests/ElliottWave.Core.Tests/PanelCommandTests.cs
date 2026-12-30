@@ -182,9 +182,9 @@ public class PanelCommandTests
         Assert.Contains("menuActed = false", applyBlock, StringComparison.Ordinal);
         Assert.Contains("Choose one action.", applyBlock, StringComparison.Ordinal);
         Assert.Contains("menuActed = true", applyBlock, StringComparison.Ordinal);
-        Assert.Contains("Clear == ClearMenu.ClearForced", applyBlock, StringComparison.Ordinal);
-        Assert.Contains("Clear == ClearMenu.Unpin", applyBlock, StringComparison.Ordinal);
-        Assert.Contains("Clear == ClearMenu.ClearAnalystPivots", applyBlock, StringComparison.Ordinal);
+        Assert.Contains("ClearAction == ClearMenu.ClearForced", applyBlock, StringComparison.Ordinal);
+        Assert.Contains("ClearAction == ClearMenu.Unpin", applyBlock, StringComparison.Ordinal);
+        Assert.Contains("ClearAction == ClearMenu.ClearAnalystPivots", applyBlock, StringComparison.Ordinal);
         Assert.Contains("Hold == HoldMenu.HoldShown", applyBlock, StringComparison.Ordinal);
         Assert.Contains("Hold == HoldMenu.HoldNext", applyBlock, StringComparison.Ordinal);
         Assert.Contains("Hold == HoldMenu.ReleaseHold", applyBlock, StringComparison.Ordinal);

@@ -62,9 +62,9 @@ public class PointerMenuTests
         Assert.Contains("Scenario = ScenarioMenu.SaveScenario", adopt, StringComparison.Ordinal);
         Assert.Contains("Scenario = ScenarioMenu.HoldScenario", adopt, StringComparison.Ordinal);
         Assert.Contains("Scenario = ScenarioMenu.DeleteScenario", adopt, StringComparison.Ordinal);
-        Assert.Contains("Clear = ClearMenu.Unpin", adopt, StringComparison.Ordinal);
-        Assert.Contains("Clear = ClearMenu.ClearForced", adopt, StringComparison.Ordinal);
-        Assert.Contains("Clear = ClearMenu.ClearAnalystPivots", adopt, StringComparison.Ordinal);
+        Assert.Contains("ClearAction = ClearMenu.Unpin", adopt, StringComparison.Ordinal);
+        Assert.Contains("ClearAction = ClearMenu.ClearForced", adopt, StringComparison.Ordinal);
+        Assert.Contains("ClearAction = ClearMenu.ClearAnalystPivots", adopt, StringComparison.Ordinal);
         Assert.Contains("Pointer = PointerMode.Off", adopt, StringComparison.Ordinal);
         Assert.Contains("\"Hold shown count\" => PointerMode.HoldShown", adopt, StringComparison.Ordinal);
         Assert.Contains("\"Unpin\" => PointerMode.Unpin", adopt, StringComparison.Ordinal);
@@ -103,7 +103,7 @@ public class PointerMenuTests
         Assert.Contains("Pointer = PointerMode.Off", conflictBlock, StringComparison.Ordinal);
         Assert.Contains("Hold = HoldMenu.Off", conflictBlock, StringComparison.Ordinal);
         Assert.Contains("Scenario = ScenarioMenu.Off", conflictBlock, StringComparison.Ordinal);
-        Assert.Contains("Clear = ClearMenu.Off", conflictBlock, StringComparison.Ordinal);
+        Assert.Contains("ClearAction = ClearMenu.Off", conflictBlock, StringComparison.Ordinal);
         Assert.Contains("cache.CancelCorrection()", conflictBlock, StringComparison.Ordinal);
         Assert.Contains("Choose one action.", conflictBlock, StringComparison.Ordinal);
         Assert.Contains("ShowChartReading", indicator, StringComparison.Ordinal);
@@ -118,9 +118,9 @@ public class PointerMenuTests
         Assert.Contains("Scenario == ScenarioMenu.SaveScenario", applyBlock, StringComparison.Ordinal);
         Assert.Contains("Scenario == ScenarioMenu.HoldScenario", applyBlock, StringComparison.Ordinal);
         Assert.Contains("Scenario == ScenarioMenu.DeleteScenario", applyBlock, StringComparison.Ordinal);
-        Assert.Contains("Clear == ClearMenu.Unpin", applyBlock, StringComparison.Ordinal);
-        Assert.Contains("Clear == ClearMenu.ClearForced", applyBlock, StringComparison.Ordinal);
-        Assert.Contains("Clear == ClearMenu.ClearAnalystPivots", applyBlock, StringComparison.Ordinal);
+        Assert.Contains("ClearAction == ClearMenu.Unpin", applyBlock, StringComparison.Ordinal);
+        Assert.Contains("ClearAction == ClearMenu.ClearForced", applyBlock, StringComparison.Ordinal);
+        Assert.Contains("ClearAction == ClearMenu.ClearAnalystPivots", applyBlock, StringComparison.Ordinal);
         Assert.DoesNotContain("Pointer == PointerMode.HoldShown", applyBlock, StringComparison.Ordinal);
         Assert.DoesNotContain("Pointer == PointerMode.Unpin", applyBlock, StringComparison.Ordinal);
     }
@@ -147,7 +147,9 @@ public class PointerMenuTests
         string displaySlice = indicator[display..analyzed];
         Assert.Contains("Hold", displaySlice, StringComparison.Ordinal);
         Assert.Contains("Scenario", displaySlice, StringComparison.Ordinal);
-        Assert.Contains("Clear", displaySlice, StringComparison.Ordinal);
+        Assert.Contains("ClearAction", displaySlice, StringComparison.Ordinal);
+        Assert.Contains("public ClearMenu ClearAction", indicator, StringComparison.Ordinal);
+        Assert.DoesNotContain("public ClearMenu Clear ", indicator, StringComparison.Ordinal);
 
         int countSetting = indicator.IndexOf("[InputParameter(\"Count\"", StringComparison.Ordinal);
         int latticeSetting = indicator.IndexOf("[InputParameter(\"Lattice count\"", StringComparison.Ordinal);
