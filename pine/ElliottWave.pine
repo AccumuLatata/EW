@@ -1182,10 +1182,15 @@ if runZigZag
             if array.get(corrFamily, n) == 12
                 checkFamily := 12
     if fixtureName == "DirectionalPair"
-        checkFamily := 3
+        checkFamily := 0
+        bool sawDoubleThree = false
         for n = 0 to array.size(corrFamily) - 1
+            if array.get(corrFamily, n) == 3
+                checkFamily := 3
             if array.get(corrFamily, n) == 11
-                checkFamily := 11
+                sawDoubleThree := true
+        if sawDoubleThree
+            checkFamily := 11
     array<int> truncFlag = array.new<int>()
     if fixtureName == "CleanImpulse" or str.startswith(fixtureName, "Impulse")
         checkValid := checkFixture(fixtureName, analysisHigh, analysisLow, truncFlag)
