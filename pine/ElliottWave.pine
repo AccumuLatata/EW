@@ -1201,7 +1201,8 @@ drawDiagonal(int n) =>
             int toBar = diagonalPivot(n, slot)
             array.push(waveLines, line.new(array.get(analysisTime, fromBar), pivotPrice(fromBar), array.get(analysisTime, toBar), pivotPrice(toBar), xloc = xloc.bar_time, color = color.orange, width = 2))
             string glyph = slot == 1 ? "(1)" : slot == 2 ? "(2)" : slot == 3 ? "(3)" : slot == 4 ? "(4)" : "(5)"
-            array.push(waveLabels, label.new(array.get(analysisTime, toBar), pivotPrice(toBar), glyph, xloc = xloc.bar_time, style = label.style_none, textcolor = color.orange))
+            bool hollow = slot == 5 and pivotDeveloping(toBar)
+            array.push(waveLabels, label.new(array.get(analysisTime, toBar), pivotPrice(toBar), glyph, xloc = xloc.bar_time, style = hollow ? label.style_circle : label.style_none, color = hollow ? color.new(color.orange, 100) : color.new(color.orange, 100), textcolor = color.orange))
     true
 
 var int checkValid = -1
@@ -1367,6 +1368,10 @@ if runZigZag
         array<int> proofBars = array.from(0, 1, 2, 3, 4, 5)
         array<float> proofPrices = array.from(array.get(analysisHigh, 0), array.get(analysisHigh, 1), array.get(analysisLow, 2), array.get(analysisHigh, 3), array.get(analysisLow, 4), array.get(analysisHigh, 5))
         checkDiagonal := classifyDiagonal(1, proofBars, proofPrices)
+    else if fixtureName == "BearishContractingDiagonal"
+        array<int> bearBars = array.from(0, 1, 2, 3, 4, 5)
+        array<float> bearPrices = array.from(array.get(analysisLow, 0), array.get(analysisLow, 1), array.get(analysisHigh, 2), array.get(analysisLow, 3), array.get(analysisHigh, 4), array.get(analysisLow, 5))
+        checkDiagonal := classifyDiagonal(-1, bearBars, bearPrices)
 else if barstate.islast and barstate.isrealtime and not barstate.isconfirmed and fixtureName == "" and array.size(swingBar) > 0
     int lastSwing = array.size(swingBar) - 1
     if array.get(swingDeveloping, lastSwing) == 1
@@ -1431,7 +1436,7 @@ if barstate.islast
     table.cell(status, 4, 66, primaryFamily == 0 ? "" : familyName(primaryFamily), text_color = color.white)
     table.cell(status, 0, 65, "Correctives", text_color = color.white)
     table.cell(status, 1, 65, str.tostring(array.size(corrFamily)), text_color = color.white)
-    int flatFamily = primaryFamily >= 5 ? primaryFamily : 0
+    int flatFamily = primaryFamily >= 5 and primaryFamily <= 7 ? primaryFamily : 0
     int flatEnd = -1
     if flatFamily == 0 and array.size(corrFamily) > 0
         for n = 0 to array.size(corrFamily) - 1
@@ -1445,6 +1450,9 @@ if barstate.islast
     table.cell(status, 1, 64, triangleAllowed(2) ? "allowed" : "rejected", text_color = color.white)
     table.cell(status, 2, 64, "Running", text_color = color.white)
     table.cell(status, 3, 64, primaryCorr >= 0 and array.get(corrRunning, primaryCorr) == 1 ? "yes" : "no", text_color = color.white)
+    if checkDiagonal >= 0
+        table.cell(status, 0, 63, "Diagonal check", text_color = color.white)
+        table.cell(status, 1, 63, checkDiagonal == 0 ? "not a diagonal" : familyName(checkDiagonal), text_color = color.white)
     if fixtureMode
         clearWaveDrawings()
     else if primaryFamily == 1
@@ -1476,8 +1484,8 @@ plot(primaryIndex < 0 ? na : array.get(impulseP0, primaryIndex), "Impulse origin
 plot(primaryIndex < 0 ? na : array.get(impulseP5, primaryIndex), "Impulse end", display = display.data_window)
 plot(checkValid, "Check valid", display = display.data_window)
 plot(checkTruncated, "Check truncated", display = display.data_window)
-plot(primaryIndex < 0 ? na : array.get(impulseP0, primaryIndex), "Primary origin", display = display.data_window)
-plot(primaryIndex < 0 ? na : array.get(impulseP5, primaryIndex), "Primary end", display = display.data_window)
+plot(primaryIndex >= 0 ? array.get(impulseP0, primaryIndex) : primaryDiag >= 0 ? array.get(diagP0, primaryDiag) : na, "Primary origin", display = display.data_window)
+plot(primaryIndex >= 0 ? array.get(impulseP5, primaryIndex) : primaryDiag >= 0 ? array.get(diagP5, primaryDiag) : na, "Primary end", display = display.data_window)
 plot(alternateIndex, "Alternate index", display = display.data_window)
 plot(countChoice == "Alternate" ? 1 : 0, "Showing alternate", display = display.data_window)
 plot(primaryFamily, "Primary family", display = display.data_window)
