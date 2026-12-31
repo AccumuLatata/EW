@@ -1,0 +1,12 @@
+fixture=DoubleZigzag
+prices=100,130,110,140,115,150,130,160
+volume=1
+tick=0.01
+atrLength=3
+atrMultiple=0.05
+window=400
+maxSwingStep=5
+start=2026-06-01T14:00:00Z
+csharp=Double_zigzag_is_wxy
+family=DoubleZigzag
+endPrice=160

@@ -1,0 +1,11 @@
+fixture=FlatFloor
+prices=100,200,110,210
+volume=1
+tick=0.01
+atrLength=3
+atrMultiple=0.05
+window=400
+maxSwingStep=5
+start=2026-06-01T14:00:00Z
+csharp=Flat_b_retraces_at_least_90_percent
+families=Zigzag,RegularFlat

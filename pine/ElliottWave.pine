@@ -13,7 +13,7 @@ windowBars = input.int(400, "Window bars", minval = 1)
 maxSwingStep = input.int(5, "Max swing step", minval = 1, maxval = 11)
 anchorDegree = input.string("Minute", "Anchor degree", options = ["Submicro", "Micro", "Subminuette", "Minuette", "Minute", "Minor", "Intermediate", "Primary", "Cycle", "Supercycle", "Grand Supercycle"])
 depth = input.int(3, "Depth", minval = 1, maxval = 5)
-fixtureName = input.string("", "Fixture", options = ["", "CleanImpulse", "CleanImpulseAppend", "GapImpulse", "SuffixZigzag", "NestedImpulse", "DeclineThenCorrection", "ImpulseWave2Touch", "ImpulseWave3Tie", "ImpulseWave3Percent", "ImpulseWave4Wick", "ImpulseWave3Exceed", "ImpulseTruncatedFifth", "ImpulseBadSequence"])
+fixtureName = input.string("", "Fixture", options = ["", "CleanImpulse", "CleanImpulseAppend", "GapImpulse", "SuffixZigzag", "NestedImpulse", "DeclineThenCorrection", "ImpulseWave2Touch", "ImpulseWave3Tie", "ImpulseWave3Percent", "ImpulseWave4Wick", "ImpulseWave3Exceed", "ImpulseTruncatedFifth", "ImpulseBadSequence", "TextbookZigzag", "ZigzagBTouch", "ZigzagBBeyond", "BearishZigzagBTouch", "BearishZigzagBBeyond", "ShallowRetrace", "FlatFloor", "RegularFlat", "ExpandedFlat", "ExpandedTouch", "RunningFlat", "DoubleZigzag", "TripleZigzag", "ZigzagXTouch", "ZigzagXBeyond"])
 countChoice = input.string("Primary", "Count", options = ["Primary", "Alternate"])
 
 var array<int> chartTime = array.new<int>()
@@ -72,6 +72,32 @@ fixturePrices(string name) =>
         prices := array.from(100.0, 130.0, 110.0, 125.0, 132.0, 160.0)
     else if name == "ImpulseTruncatedFifth"
         prices := array.from(100.0, 110.0, 104.0, 140.0, 130.0, 136.0)
+    else if name == "TextbookZigzag"
+        prices := array.from(100.0, 150.0, 125.0, 175.0)
+    else if name == "ZigzagBTouch"
+        prices := array.from(100.0, 140.0, 100.0, 160.0)
+    else if name == "ZigzagBBeyond"
+        prices := array.from(100.0, 140.0, 99.0, 160.0)
+    else if name == "BearishZigzagBTouch"
+        prices := array.from(160.0, 120.0, 160.0, 100.0)
+    else if name == "BearishZigzagBBeyond"
+        prices := array.from(160.0, 120.0, 161.0, 100.0)
+    else if name == "ShallowRetrace"
+        prices := array.from(100.0, 200.0, 111.0, 210.0)
+    else if name == "FlatFloor"
+        prices := array.from(100.0, 200.0, 110.0, 210.0)
+    else if name == "RegularFlat"
+        prices := array.from(100.0, 200.0, 110.0, 190.0)
+    else if name == "ExpandedFlat"
+        prices := array.from(100.0, 200.0, 90.0, 220.0)
+    else if name == "ExpandedTouch"
+        prices := array.from(100.0, 200.0, 90.0, 200.0)
+    else if name == "RunningFlat"
+        prices := array.from(100.0, 200.0, 90.0, 199.0)
+    else if name == "DoubleZigzag" or name == "ZigzagXTouch" or name == "ZigzagXBeyond"
+        prices := array.from(100.0, 130.0, 110.0, 140.0, 115.0, 150.0, 130.0, 160.0)
+    else if name == "TripleZigzag"
+        prices := array.from(100.0, 130.0, 110.0, 140.0, 115.0, 150.0, 130.0, 160.0, 145.0, 170.0, 155.0, 180.0)
     prices
 
 fixtureGapAfter(string name) =>
@@ -105,6 +131,16 @@ loadFixture(string name, array<int> times, array<float> opens, array<float> high
         array.set(lows, 4, 119.0)
         array.set(opens, 4, 150.0)
         array.set(closes, 4, 140.0)
+    if name == "ZigzagXTouch"
+        array.set(lows, 4, 100.0)
+        array.set(opens, 4, 100.0)
+        array.set(highs, 4, 100.0)
+        array.set(closes, 4, 100.0)
+    if name == "ZigzagXBeyond"
+        array.set(lows, 4, 99.0)
+        array.set(opens, 4, 99.0)
+        array.set(highs, 4, 99.0)
+        array.set(closes, 4, 99.0)
 
 // Wilder ATR. Until the length is filled, the value is the simple average of true ranges seen so far.
 wilderAtr(array<float> highs, array<float> lows, array<float> closes, int length) =>
@@ -451,6 +487,19 @@ var array<line> waveLines = array.new<line>()
 var array<label> waveLabels = array.new<label>()
 var int primaryIndex = -1
 var int alternateIndex = -1
+var array<int> corrFamily = array.new<int>()
+var array<int> corrDir = array.new<int>()
+var array<int> corrP0 = array.new<int>()
+var array<int> corrP1 = array.new<int>()
+var array<int> corrP2 = array.new<int>()
+var array<int> corrP3 = array.new<int>()
+var array<int> corrEnd = array.new<int>()
+var array<int> corrLen = array.new<int>()
+var array<int> corrPathStart = array.new<int>()
+var array<int> corrPath = array.new<int>()
+var int primaryFamily = 0
+var int primaryCorr = -1
+var int checkFamily = 0
 var array<int> impulseDir = array.new<int>()
 var array<int> impulseTrunc = array.new<int>()
 var array<int> impulseP0 = array.new<int>()
@@ -459,6 +508,134 @@ var array<int> impulseP2 = array.new<int>()
 var array<int> impulseP3 = array.new<int>()
 var array<int> impulseP4 = array.new<int>()
 var array<int> impulseP5 = array.new<int>()
+// Family codes: 2 zigzag, 3 double zigzag, 4 triple zigzag, 5 regular flat, 6 expanded flat, 7 running flat.
+classifyMonowave(int direction, float origin, float endA, float endB, float endC, array<int> families) =>
+    array.clear(families)
+    int sign = direction
+    float waveA = (endA - origin) * sign
+    float waveC = (endC - endB) * sign
+    if waveA > 0 and waveC > 0
+        float retrace = (endA - endB) * sign / waveA
+        bool beyondOrigin = direction > 0 ? priceLess(endB, origin) : priceGreater(endB, origin)
+        bool reachesA = direction > 0 ? not priceLess(endC, endA) : not priceGreater(endC, endA)
+        if not beyondOrigin
+            array.push(families, 2)
+        if retrace + 1e-9 >= 0.90
+            int flat = not beyondOrigin ? 5 : reachesA ? 6 : 7
+            array.push(families, flat)
+    array.size(families)
+
+scanCorrectives(array<int> swingBars, array<float> swingPrices, array<int> swingKinds, int step, array<int> outFamily, array<int> outDir, array<int> outP0, array<int> outP1, array<int> outP2, array<int> outP3, array<int> outEnd) =>
+    array.clear(outFamily)
+    array.clear(outDir)
+    array.clear(outP0)
+    array.clear(outP1)
+    array.clear(outP2)
+    array.clear(outP3)
+    array.clear(outEnd)
+    array.clear(corrLen)
+    array.clear(corrPathStart)
+    array.clear(corrPath)
+    int count = array.size(swingBars)
+    int clamped = math.max(1, math.min(11, step))
+    array<int> families = array.new<int>()
+    if count >= 4
+        for directionSign = 0 to 1
+            int direction = directionSign == 0 ? 1 : -1
+            int firstKind = direction > 0 ? -1 : 1
+            for i0 = 0 to count - 1
+                if array.get(swingKinds, i0) == firstKind
+                    int last1 = math.min(count - 1, i0 + clamped)
+                    if i0 + 1 <= last1
+                        for i1 = i0 + 1 to last1 by 2
+                            if legIsExtreme(swingPrices, swingKinds, direction, 1, i0, i1)
+                                int last2 = math.min(count - 1, i1 + clamped)
+                                if i1 + 1 <= last2
+                                    for i2 = i1 + 1 to last2 by 2
+                                        if legIsExtreme(swingPrices, swingKinds, direction, 2, i1, i2)
+                                            int last3 = math.min(count - 1, i2 + clamped)
+                                            if i2 + 1 <= last3
+                                                for i3 = i2 + 1 to last3 by 2
+                                                    if legIsExtreme(swingPrices, swingKinds, direction, 3, i2, i3)
+                                                        classifyMonowave(direction, array.get(swingPrices, i0), array.get(swingPrices, i1), array.get(swingPrices, i2), array.get(swingPrices, i3), families)
+                                                        if array.size(families) > 0
+                                                            for f = 0 to array.size(families) - 1
+                                                                array.push(outFamily, array.get(families, f))
+                                                                array.push(outDir, direction)
+                                                                array.push(outP0, i0)
+                                                                array.push(outP1, i1)
+                                                                array.push(outP2, i2)
+                                                                array.push(outP3, i3)
+                                                                array.push(outEnd, array.get(swingBars, i3))
+                                                                array.push(corrPathStart, array.size(corrPath))
+                                                                array.push(corrLen, 4)
+                                                                array.push(corrPath, i0)
+                                                                array.push(corrPath, i1)
+                                                                array.push(corrPath, i2)
+                                                                array.push(corrPath, i3)
+    true
+
+xHolds(array<float> swingPrices, array<int> swingKinds, int direction, int fromIndex, int toIndex, float originPrice) =>
+    bool holds = true
+    if fromIndex + 1 <= toIndex
+        for i = fromIndex + 1 to toIndex
+            if direction > 0 and array.get(swingKinds, i) == -1 and priceLess(array.get(swingPrices, i), originPrice)
+                holds := false
+            if direction < 0 and array.get(swingKinds, i) == 1 and priceGreater(array.get(swingPrices, i), originPrice)
+                holds := false
+    holds
+
+appendPath(int child) =>
+    int start = array.get(corrPathStart, child)
+    int len = array.get(corrLen, child)
+    for slot = 0 to len - 1
+        array.push(corrPath, array.get(corrPath, start + slot))
+    true
+
+linkZigzags(array<float> swingPrices, array<int> swingKinds, int step, array<int> outFamily, array<int> outDir, array<int> outP0, array<int> outP1, array<int> outP2, array<int> outP3, array<int> outEnd) =>
+    int zigzagCount = array.size(outFamily)
+    int clamped = math.max(1, math.min(11, step))
+    if zigzagCount > 0
+        for w = 0 to zigzagCount - 1
+            if array.get(outFamily, w) == 2
+                for y = 0 to zigzagCount - 1
+                    if array.get(outFamily, y) == 2 and array.get(outDir, y) == array.get(outDir, w)
+                        int gap = array.get(outP0, y) - array.get(outP3, w)
+                        bool endsBeyond = array.get(outDir, w) > 0 ? priceGreater(array.get(swingPrices, array.get(outP3, y)), array.get(swingPrices, array.get(outP3, w))) : priceLess(array.get(swingPrices, array.get(outP3, y)), array.get(swingPrices, array.get(outP3, w)))
+                        if gap >= 1 and gap <= clamped and gap % 2 == 1 and endsBeyond and xHolds(swingPrices, swingKinds, array.get(outDir, w), array.get(outP3, w), array.get(outP0, y), array.get(swingPrices, array.get(outP0, w)))
+                            array.push(outFamily, 3)
+                            array.push(outDir, array.get(outDir, w))
+                            array.push(outP0, array.get(outP0, w))
+                            array.push(outP1, array.get(outP3, w))
+                            array.push(outP2, array.get(outP0, y))
+                            array.push(outP3, array.get(outP3, y))
+                            array.push(outEnd, array.get(outEnd, y))
+                            array.push(corrPathStart, array.size(corrPath))
+                            array.push(corrLen, 8)
+                            appendPath(w)
+                            appendPath(y)
+                            for z = 0 to zigzagCount - 1
+                                if array.get(outFamily, z) == 2 and array.get(outDir, z) == array.get(outDir, y)
+                                    int gapZ = array.get(outP0, z) - array.get(outP3, y)
+                                    bool zBeyond = array.get(outDir, y) > 0 ? priceGreater(array.get(swingPrices, array.get(outP3, z)), array.get(swingPrices, array.get(outP3, y))) : priceLess(array.get(swingPrices, array.get(outP3, z)), array.get(swingPrices, array.get(outP3, y)))
+                                    if gapZ >= 1 and gapZ <= clamped and gapZ % 2 == 1 and zBeyond and xHolds(swingPrices, swingKinds, array.get(outDir, w), array.get(outP3, y), array.get(outP0, z), array.get(swingPrices, array.get(outP0, w)))
+                                        array.push(outFamily, 4)
+                                        array.push(outDir, array.get(outDir, w))
+                                        array.push(outP0, array.get(outP0, w))
+                                        array.push(outP1, array.get(outP3, y))
+                                        array.push(outP2, array.get(outP0, z))
+                                        array.push(outP3, array.get(outP3, z))
+                                        array.push(outEnd, array.get(outEnd, z))
+                                        array.push(corrPathStart, array.size(corrPath))
+                                        array.push(corrLen, 12)
+                                        appendPath(w)
+                                        appendPath(y)
+                                        appendPath(z)
+    true
+
+familyName(int family) =>
+    family == 1 ? "impulse" : family == 2 ? "zigzag" : family == 3 ? "double zigzag" : family == 4 ? "triple zigzag" : family == 5 ? "regular flat" : family == 6 ? "expanded flat" : family == 7 ? "running flat" : "none"
+
 impulsePivot(int n, int slot) =>
     slot == 0 ? array.get(impulseP0, n) : slot == 1 ? array.get(impulseP1, n) : slot == 2 ? array.get(impulseP2, n) : slot == 3 ? array.get(impulseP3, n) : slot == 4 ? array.get(impulseP4, n) : array.get(impulseP5, n)
 
@@ -537,6 +714,40 @@ clearWaveDrawings() =>
         label.delete(array.pop(waveLabels))
     true
 
+corrPivot(int n, int slot) =>
+    array.get(corrPath, array.get(corrPathStart, n) + slot)
+
+corrText(int n) =>
+    string pivotLine = ""
+    if n >= 0
+        int len = array.get(corrLen, n)
+        for slot = 0 to len - 1
+            int bar = array.get(swingBar, corrPivot(n, slot))
+            pivotLine := slot == 0 ? str.tostring(bar) : pivotLine + "," + str.tostring(bar)
+    pivotLine
+
+drawCorrective(int n) =>
+    clearWaveDrawings()
+    if n >= 0
+        int family = array.get(corrFamily, n)
+        int len = array.get(corrLen, n)
+        for slot = 1 to len - 1
+            int fromIndex = corrPivot(n, slot - 1)
+            int toIndex = corrPivot(n, slot)
+            int fromBar = array.get(swingBar, fromIndex)
+            int toBar = array.get(swingBar, toIndex)
+            array.push(waveLines, line.new(array.get(analysisTime, fromBar), array.get(swingPrice, fromIndex), array.get(analysisTime, toBar), array.get(swingPrice, toIndex), xloc = xloc.bar_time, color = color.orange, width = 2))
+            string glyph = ""
+            if family == 2 or family >= 5
+                glyph := slot == 1 ? "(A)" : slot == 2 ? "(B)" : slot == 3 ? "(C)" : ""
+            else if family == 3
+                glyph := slot == 3 ? "(W)" : slot == 4 ? "(X)" : slot == 7 ? "(Y)" : ""
+            else if family == 4
+                glyph := slot == 3 ? "(W)" : slot == 4 or slot == 8 ? "(X)" : slot == 7 ? "(Y)" : slot == 11 ? "(Z)" : ""
+            if glyph != ""
+                array.push(waveLabels, label.new(array.get(analysisTime, toBar), array.get(swingPrice, toIndex), glyph, xloc = xloc.bar_time, style = label.style_none, textcolor = color.orange))
+    true
+
 drawImpulse(int n) =>
     clearWaveDrawings()
     if n >= 0
@@ -591,8 +802,53 @@ if runZigZag
         array.push(analysisHigh, array.get(useHigh, i))
         array.push(analysisLow, array.get(useLow, i))
     scanImpulses(analysisHigh, analysisLow, swingBar, swingPrice, swingKind, maxSwingStep, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5)
+    scanCorrectives(swingBar, swingPrice, swingKind, maxSwingStep, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd)
+    linkZigzags(swingPrice, swingKind, maxSwingStep, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd)
     primaryIndex := bestImpulse(-1)
+    primaryCorr := -1
+    primaryFamily := primaryIndex >= 0 ? 1 : 0
+    int latestImpulse = -1
+    if array.size(impulseP5) > 0
+        for n = 0 to array.size(impulseP5) - 1
+            latestImpulse := math.max(latestImpulse, array.get(impulseP5, n))
+    int bestCorr = -1
+    if array.size(corrEnd) > 0
+        for n = 0 to array.size(corrEnd) - 1
+            int corrOrigin = array.get(swingBar, array.get(corrP0, n))
+            int bestOrigin = bestCorr < 0 ? 0 : array.get(swingBar, array.get(corrP0, bestCorr))
+            bool later = bestCorr < 0 or array.get(corrEnd, n) > array.get(corrEnd, bestCorr)
+            bool earlierOrigin = bestCorr >= 0 and array.get(corrEnd, n) == array.get(corrEnd, bestCorr) and corrOrigin < bestOrigin
+            bool samePlace = bestCorr >= 0 and array.get(corrEnd, n) == array.get(corrEnd, bestCorr) and corrOrigin == bestOrigin
+            bool bullishTie = samePlace and array.get(corrDir, n) > array.get(corrDir, bestCorr)
+            bool morePivots = samePlace and array.get(corrDir, n) == array.get(corrDir, bestCorr) and array.get(corrLen, n) > array.get(corrLen, bestCorr)
+            bool higherFamily = samePlace and array.get(corrDir, n) == array.get(corrDir, bestCorr) and array.get(corrLen, n) == array.get(corrLen, bestCorr) and array.get(corrFamily, n) > array.get(corrFamily, bestCorr)
+            if array.get(corrEnd, n) > latestImpulse and (later or earlierOrigin or bullishTie or morePivots or higherFamily)
+                bestCorr := n
+    if bestCorr >= 0
+        primaryCorr := bestCorr
+        primaryFamily := array.get(corrFamily, bestCorr)
+        primaryIndex := -1
     alternateIndex := bestAlternate(primaryIndex)
+    checkFamily := 0
+    if array.size(corrFamily) > 0
+        for n = 0 to array.size(corrFamily) - 1
+            if checkFamily == 0 or array.get(corrFamily, n) > checkFamily
+                checkFamily := array.get(corrFamily, n)
+    if fixtureName == "TextbookZigzag" or fixtureName == "ZigzagBTouch" or fixtureName == "ZigzagBBeyond" or fixtureName == "BearishZigzagBTouch" or fixtureName == "BearishZigzagBBeyond" or fixtureName == "ShallowRetrace"
+        checkFamily := 0
+        for n = 0 to array.size(corrFamily) - 1
+            if array.get(corrFamily, n) == 2
+                checkFamily := 2
+    if fixtureName == "DoubleZigzag" or fixtureName == "ZigzagXTouch" or fixtureName == "ZigzagXBeyond"
+        checkFamily := 0
+        for n = 0 to array.size(corrFamily) - 1
+            if array.get(corrFamily, n) == 3
+                checkFamily := 3
+    if fixtureName == "TripleZigzag"
+        checkFamily := 0
+        for n = 0 to array.size(corrFamily) - 1
+            if array.get(corrFamily, n) == 4
+                checkFamily := 4
     array<int> truncFlag = array.new<int>()
     if fixtureName == "CleanImpulse" or str.startswith(fixtureName, "Impulse")
         checkValid := checkFixture(fixtureName, analysisHigh, analysisLow, truncFlag)
@@ -658,14 +914,28 @@ if barstate.islast
         table.cell(status, 2, 67, checkTruncated == 1 ? "truncated" : "not truncated", text_color = color.white)
     int shown = countChoice == "Alternate" ? alternateIndex : primaryIndex
     table.cell(status, 0, 66, "Primary", text_color = color.white)
-    table.cell(status, 1, 66, primaryIndex < 0 ? "none" : pivotText(primaryIndex), text_color = color.white)
+    table.cell(status, 1, 66, primaryIndex >= 0 ? pivotText(primaryIndex) : primaryCorr >= 0 ? corrText(primaryCorr) : "none", text_color = color.white)
     table.cell(status, 2, 66, "Alternate", text_color = color.white)
     table.cell(status, 3, 66, alternateIndex < 0 ? "no diverse alternate" : pivotText(alternateIndex), text_color = color.white)
-    table.cell(status, 4, 66, shown < 0 ? "" : "(1) (2) (3) (4) (5)", text_color = color.white)
+    table.cell(status, 4, 66, primaryFamily == 0 ? "" : familyName(primaryFamily), text_color = color.white)
+    table.cell(status, 0, 65, "Correctives", text_color = color.white)
+    table.cell(status, 1, 65, str.tostring(array.size(corrFamily)), text_color = color.white)
+    int flatFamily = primaryFamily >= 5 ? primaryFamily : 0
+    int flatEnd = -1
+    if flatFamily == 0 and array.size(corrFamily) > 0
+        for n = 0 to array.size(corrFamily) - 1
+            int family = array.get(corrFamily, n)
+            if family >= 5 and (flatFamily == 0 or array.get(corrEnd, n) > flatEnd)
+                flatFamily := family
+                flatEnd := array.get(corrEnd, n)
+    table.cell(status, 2, 65, "Flat", text_color = color.white)
+    table.cell(status, 3, 65, flatFamily == 0 ? "none" : familyName(flatFamily), text_color = color.white)
     if fixtureMode
         clearWaveDrawings()
-    else
+    else if primaryFamily == 1
         drawImpulse(shown)
+    else
+        drawCorrective(primaryCorr)
 
 plot(fixtureName != "" ? array.size(fixturePrices(fixtureName)) : array.size(chartTime), "Bar count", display = display.data_window)
 plot(array.size(swingBar), "Swing count", display = display.data_window)
@@ -693,3 +963,8 @@ plot(primaryIndex < 0 ? na : array.get(impulseP0, primaryIndex), "Primary origin
 plot(primaryIndex < 0 ? na : array.get(impulseP5, primaryIndex), "Primary end", display = display.data_window)
 plot(alternateIndex, "Alternate index", display = display.data_window)
 plot(countChoice == "Alternate" ? 1 : 0, "Showing alternate", display = display.data_window)
+plot(primaryFamily, "Primary family", display = display.data_window)
+plot(array.size(corrFamily), "Corrective count", display = display.data_window)
+plot(checkFamily, "Check family", display = display.data_window)
+plot(primaryIndex < 0 ? (primaryCorr < 0 ? na : array.get(corrEnd, primaryCorr)) : array.get(impulseP5, primaryIndex), "Primary end bar", display = display.data_window)
+plot(primaryCorr < 0 ? na : array.get(corrLen, primaryCorr), "Primary corrective pivots", display = display.data_window)

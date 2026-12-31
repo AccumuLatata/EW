@@ -1,0 +1,11 @@
+fixture=ZigzagXTouch
+prices=100,130,110,140,100,150,130,160
+volume=1
+tick=0.01
+atrLength=3
+atrMultiple=0.05
+window=400
+maxSwingStep=5
+start=2026-06-01T14:00:00Z
+csharp=Zigzag_x_holds_the_origin_of_w
+family=DoubleZigzag

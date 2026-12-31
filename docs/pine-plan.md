@@ -281,7 +281,7 @@ In scope:
 - Monowave legs are enough. Child patterns stay empty.
 - Completed patterns only.
 - Draw corrective labels with Intermediate glyphs `(A) (B) (C)` and `(W) (X) (Y)`. The table names the flat kind.
-- Until TV-10, selection stays latest end, then the TV-05 impulse rank. A corrective wins only when its end is later than every valid impulse end.
+- Until TV-10, selection stays latest end, then the TV-05 impulse rank. A corrective wins only when its end is later than every valid impulse end. When two correctives share that end, origin, and direction, the one with more pivots wins, so a joined zigzag is not replaced by a monowave that skips its internal pivots. If the pivot counts also match, the higher family code wins, so a flat is named ahead of a zigzag on the same pivots. TV-10 replaces this tie break with the score.
 
 Out of scope: triangles, combinations, diagonals, 5-3-5 enforcement, guidelines GDE-11, GDE-17, and GDE-18, partial phases.
 
