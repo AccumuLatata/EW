@@ -1,0 +1,11 @@
+fixture=BearishContractingDiagonal
+csharp=Contracting_diagonal_boundaries_converge
+prices=200,170,185,165,178,168
+volume=1
+tick=0.01
+atrLength=3
+atrMultiple=0.05
+window=400
+maxSwingStep=5
+start=2026-06-01T14:00:00Z
+family=ContractingDiagonal

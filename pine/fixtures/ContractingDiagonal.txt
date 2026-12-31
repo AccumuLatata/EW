@@ -1,0 +1,12 @@
+fixture=ContractingDiagonal
+csharp=Diagonal_requires_overlap
+prices=100,130,115,135,122,132
+volume=1
+tick=0.01
+atrLength=3
+atrMultiple=0.05
+window=400
+maxSwingStep=5
+start=2026-06-01T14:00:00Z
+impulse=invalid
+family=ContractingDiagonal

@@ -1,0 +1,11 @@
+fixture=ExpandingDiagonal
+csharp=Expanding_diagonal_boundaries_diverge
+prices=100,110,105,125,108,150
+volume=1
+tick=0.01
+atrLength=3
+atrMultiple=0.05
+window=400
+maxSwingStep=5
+start=2026-06-01T14:00:00Z
+family=ExpandingDiagonal
