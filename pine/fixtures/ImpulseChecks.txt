@@ -1,0 +1,11 @@
+These fixtures replay the C# impulse checks in EngineTests.CatalogImpulseTests.
+Corpus settings: ATR length 3, ATR multiple 0.05, volume 1, tick 0.01.
+
+CleanImpulse: valid bullish impulse, bars 0-5, not truncated.
+ImpulseWave2Touch: CleanImpulse swings, bar 2 low 100. Invalid. Wave2_through_the_origin_is_invalid.
+ImpulseWave3Tie: 100,120,110,130,121,151. Invalid. Wave3_tie_for_shortest_price_is_invalid.
+ImpulseWave3Percent: 10,20,18,30,28,50. Invalid. Wave3_shortest_in_percent_is_invalid.
+ImpulseWave4Wick: pivots 0,1,2,3,5,6 and bar 4 low 119. Invalid. Wave4_wick_into_wave1_is_invalid.
+ImpulseWave3Exceed: 100,130,110,125,132,160. Invalid. Wave3_must_exceed_wave1.
+ImpulseTruncatedFifth: 100,110,104,140,130,136. Valid and truncated. Truncated_fifth_remains_valid.
+ImpulseBadSequence: CleanImpulse prices, pivot kinds low,high,low,low,low,high. Invalid. Pivot_sequence_alternates.

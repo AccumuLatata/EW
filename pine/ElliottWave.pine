@@ -13,7 +13,7 @@ windowBars = input.int(400, "Window bars", minval = 1)
 maxSwingStep = input.int(5, "Max swing step", minval = 1, maxval = 11)
 anchorDegree = input.string("Minute", "Anchor degree", options = ["Submicro", "Micro", "Subminuette", "Minuette", "Minute", "Minor", "Intermediate", "Primary", "Cycle", "Supercycle", "Grand Supercycle"])
 depth = input.int(3, "Depth", minval = 1, maxval = 5)
-fixtureName = input.string("", "Fixture", options = ["", "CleanImpulse", "CleanImpulseAppend", "GapImpulse", "SuffixZigzag", "NestedImpulse", "DeclineThenCorrection"])
+fixtureName = input.string("", "Fixture", options = ["", "CleanImpulse", "CleanImpulseAppend", "GapImpulse", "SuffixZigzag", "NestedImpulse", "DeclineThenCorrection", "ImpulseWave2Touch", "ImpulseWave3Tie", "ImpulseWave3Percent", "ImpulseWave4Wick", "ImpulseWave3Exceed", "ImpulseTruncatedFifth", "ImpulseBadSequence"])
 
 var array<int> chartTime = array.new<int>()
 var array<float> chartOpen = array.new<float>()
@@ -59,6 +59,18 @@ fixturePrices(string name) =>
         prices := array.from(100.0, 130.0, 110.0, 170.0, 140.0, 190.0, 170.0, 180.0, 150.0, 180.0, 160.0, 250.0, 200.0, 300.0, 270.0, 285.0, 240.0, 280.0, 250.0, 360.0, 310.0, 400.0)
     else if name == "DeclineThenCorrection"
         prices := array.from(400.0, 340.0, 370.0, 280.0, 310.0, 240.0, 280.0, 255.0, 300.0)
+    else if name == "ImpulseWave2Touch" or name == "ImpulseBadSequence"
+        prices := array.from(100.0, 120.0, 110.0, 160.0, 145.0, 175.0)
+    else if name == "ImpulseWave3Tie"
+        prices := array.from(100.0, 120.0, 110.0, 130.0, 121.0, 151.0)
+    else if name == "ImpulseWave3Percent"
+        prices := array.from(10.0, 20.0, 18.0, 30.0, 28.0, 50.0)
+    else if name == "ImpulseWave4Wick"
+        prices := array.from(100.0, 120.0, 110.0, 160.0, 140.0, 130.0, 175.0)
+    else if name == "ImpulseWave3Exceed"
+        prices := array.from(100.0, 130.0, 110.0, 125.0, 132.0, 160.0)
+    else if name == "ImpulseTruncatedFifth"
+        prices := array.from(100.0, 110.0, 104.0, 140.0, 130.0, 136.0)
     prices
 
 fixtureGapAfter(string name) =>
@@ -85,6 +97,13 @@ loadFixture(string name, array<int> times, array<float> opens, array<float> high
         array.push(closes, price)
         array.push(volumes, 1.0)
         stamp += 60 * 1000
+    if name == "ImpulseWave2Touch"
+        array.set(lows, 2, 100.0)
+    if name == "ImpulseWave4Wick"
+        array.set(highs, 4, 150.0)
+        array.set(lows, 4, 119.0)
+        array.set(opens, 4, 150.0)
+        array.set(closes, 4, 140.0)
 
 // Wilder ATR. Until the length is filled, the value is the simple average of true ranges seen so far.
 wilderAtr(array<float> highs, array<float> lows, array<float> closes, int length) =>
@@ -208,13 +227,236 @@ keepRecent(array<int> bars, array<int> times, array<float> prices, array<int> ki
         array.shift(developing)
     capped
 
+priceEpsilon(float scale) =>
+    math.max(1e-8, math.abs(scale) * 1e-9)
+
+priceGreater(float left, float right) =>
+    left > right + priceEpsilon(right)
+
+priceLess(float left, float right) =>
+    left < right - priceEpsilon(right)
+
+lowestLow(array<float> lows, int fromIndex, int toIndex) =>
+    float lowPrice = 1e100
+    int start = math.min(fromIndex, toIndex)
+    int finish = math.max(fromIndex, toIndex)
+    if start <= finish and start < array.size(lows)
+        for i = math.max(start, 0) to math.min(finish, array.size(lows) - 1)
+            lowPrice := math.min(lowPrice, array.get(lows, i))
+    lowPrice
+
+highestHigh(array<float> highs, int fromIndex, int toIndex) =>
+    float highPrice = -1e100
+    int start = math.min(fromIndex, toIndex)
+    int finish = math.max(fromIndex, toIndex)
+    if start <= finish and start < array.size(highs)
+        for i = math.max(start, 0) to math.min(finish, array.size(highs) - 1)
+            highPrice := math.max(highPrice, array.get(highs, i))
+    highPrice
+
+// Returns 1 when the six pivots pass the impulse hard rules, including wick checks.
+// Truncation is written to truncatedOut as 1 or 0.
+acceptImpulse(array<float> highs, array<float> lows, array<int> bars, array<float> prices, array<int> kinds, int direction, array<int> truncatedOut) =>
+    array.clear(truncatedOut)
+    if array.size(bars) != 6
+        0
+    else
+        int sign = direction
+        bool kindsOk = true
+        bool ordered = true
+        for i = 0 to 5
+            int expect = (i % 2 == 0) ? (direction > 0 ? -1 : 1) : (direction > 0 ? 1 : -1)
+            kindsOk := kindsOk and array.get(kinds, i) == expect
+            if i > 0
+                ordered := ordered and array.get(bars, i) > array.get(bars, i - 1)
+        float p0 = array.get(prices, 0)
+        float p1 = array.get(prices, 1)
+        float p2 = array.get(prices, 2)
+        float p3 = array.get(prices, 3)
+        float p4 = array.get(prices, 4)
+        float p5 = array.get(prices, 5)
+        float wave1 = (p1 - p0) * sign
+        float wave3 = (p3 - p2) * sign
+        float wave5 = (p5 - p4) * sign
+        bool wave2 = direction > 0 ? priceGreater(p2, p0) : priceLess(p2, p0)
+        bool beyond = direction > 0 ? priceGreater(p3, p1) : priceLess(p3, p1)
+        bool priceShortest = not priceGreater(wave3, wave1) and not priceGreater(wave3, wave5)
+        float basis1 = math.abs(p0) < 1e-12 ? wave1 : wave1 / math.abs(p0)
+        float basis3 = math.abs(p2) < 1e-12 ? wave3 : wave3 / math.abs(p2)
+        float basis5 = math.abs(p4) < 1e-12 ? wave5 : wave5 / math.abs(p4)
+        bool percentShortest = not priceGreater(basis3, basis1) and not priceGreater(basis3, basis5)
+        bool notShortest = wave1 > 0 and wave3 > 0 and wave5 > 0 and not priceShortest and not percentShortest
+        bool overlap = direction > 0 ? priceGreater(p4, p1) : priceLess(p4, p1)
+        bool originWick = true
+        bool wave4Wick = true
+        if direction > 0
+            originWick := lowestLow(lows, array.get(bars, 1) + 1, array.get(bars, 5)) > p0 + priceEpsilon(p0)
+            wave4Wick := lowestLow(lows, array.get(bars, 3) + 1, array.get(bars, 4)) > p1 + priceEpsilon(p1)
+        else
+            originWick := highestHigh(highs, array.get(bars, 1) + 1, array.get(bars, 5)) < p0 - priceEpsilon(p0)
+            wave4Wick := highestHigh(highs, array.get(bars, 3) + 1, array.get(bars, 4)) < p1 - priceEpsilon(p1)
+        bool valid = kindsOk and ordered and wave2 and beyond and notShortest and overlap and wave1 > 0 and wave3 > 0 and wave5 > 0 and originWick and wave4Wick
+        bool truncated = not priceGreater((p5 - p3) * sign, 0)
+        array.push(truncatedOut, truncated ? 1 : 0)
+        valid ? 1 : 0
+
+legIsExtreme(array<float> prices, array<int> kinds, int dir, int depth, int fromIndex, int toIndex) =>
+    bool up = dir > 0 ? depth % 2 == 1 : depth % 2 == 0
+    bool ok = true
+    if up
+        if array.get(kinds, toIndex) != 1
+            ok := false
+        float endPrice = array.get(prices, toIndex)
+        float startPrice = array.get(prices, fromIndex)
+        if ok
+            for i = fromIndex + 1 to toIndex
+                if array.get(kinds, i) == 1 and priceGreater(array.get(prices, i), endPrice)
+                    ok := false
+                if i < toIndex and array.get(kinds, i) == -1 and priceLess(array.get(prices, i), startPrice)
+                    ok := false
+            ok := ok and priceGreater(endPrice, startPrice)
+    else
+        if array.get(kinds, toIndex) != -1
+            ok := false
+        float lowSwing = array.get(prices, toIndex)
+        float downStart = array.get(prices, fromIndex)
+        if ok
+            for i = fromIndex + 1 to toIndex
+                if array.get(kinds, i) == -1 and priceLess(array.get(prices, i), lowSwing)
+                    ok := false
+                if i < toIndex and array.get(kinds, i) == 1 and priceGreater(array.get(prices, i), downStart)
+                    ok := false
+            ok := ok and priceLess(lowSwing, downStart)
+    ok
+
+prefixHolds(array<float> highs, array<float> lows, array<int> swingBars, array<float> prices, int direction, int i0, int i1, int i2, int i3, int i4, int depth) =>
+    bool ok = true
+    if depth >= 2
+        float p0 = array.get(prices, i0)
+        float p2 = array.get(prices, i2)
+        if direction > 0
+            ok := priceGreater(p2, p0) and lowestLow(lows, array.get(swingBars, i1) + 1, array.get(swingBars, i2)) > p0 + priceEpsilon(p0)
+        else
+            ok := priceLess(p2, p0) and highestHigh(highs, array.get(swingBars, i1) + 1, array.get(swingBars, i2)) < p0 - priceEpsilon(p0)
+    if ok and depth >= 3
+        float p1 = array.get(prices, i1)
+        float p3 = array.get(prices, i3)
+        ok := direction > 0 ? priceGreater(p3, p1) : priceLess(p3, p1)
+    if ok and depth >= 4
+        float p1 = array.get(prices, i1)
+        float p4 = array.get(prices, i4)
+        if direction > 0
+            ok := priceGreater(p4, p1) and lowestLow(lows, array.get(swingBars, i3) + 1, array.get(swingBars, i4)) > p1 + priceEpsilon(p1)
+        else
+            ok := priceLess(p4, p1) and highestHigh(highs, array.get(swingBars, i3) + 1, array.get(swingBars, i4)) < p1 - priceEpsilon(p1)
+    ok
+
+scanImpulses(array<float> highs, array<float> lows, array<int> swingBars, array<float> swingPrices, array<int> swingKinds, int step, array<int> outDir, array<int> outTrunc, array<int> outP0, array<int> outP1, array<int> outP2, array<int> outP3, array<int> outP4, array<int> outP5) =>
+    array.clear(outDir)
+    array.clear(outTrunc)
+    array.clear(outP0)
+    array.clear(outP1)
+    array.clear(outP2)
+    array.clear(outP3)
+    array.clear(outP4)
+    array.clear(outP5)
+    int count = array.size(swingBars)
+    int clamped = math.max(1, math.min(11, step))
+    array<int> truncFlag = array.new<int>()
+    if count >= 6
+        for directionSign = 0 to 1
+            int direction = directionSign == 0 ? 1 : -1
+            int firstKind = direction > 0 ? -1 : 1
+            for i0 = 0 to count - 1
+                if array.get(swingKinds, i0) == firstKind
+                    int last1 = math.min(count - 1, i0 + clamped)
+                    if i0 + 1 <= last1
+                        for i1 = i0 + 1 to last1 by 2
+                            if legIsExtreme(swingPrices, swingKinds, direction, 1, i0, i1) and prefixHolds(highs, lows, swingBars, swingPrices, direction, i0, i1, 0, 0, 0, 1)
+                                int last2 = math.min(count - 1, i1 + clamped)
+                                if i1 + 1 <= last2
+                                    for i2 = i1 + 1 to last2 by 2
+                                        if legIsExtreme(swingPrices, swingKinds, direction, 2, i1, i2) and prefixHolds(highs, lows, swingBars, swingPrices, direction, i0, i1, i2, 0, 0, 2)
+                                            int last3 = math.min(count - 1, i2 + clamped)
+                                            if i2 + 1 <= last3
+                                                for i3 = i2 + 1 to last3 by 2
+                                                    if legIsExtreme(swingPrices, swingKinds, direction, 3, i2, i3) and prefixHolds(highs, lows, swingBars, swingPrices, direction, i0, i1, i2, i3, 0, 3)
+                                                        int last4 = math.min(count - 1, i3 + clamped)
+                                                        if i3 + 1 <= last4
+                                                            for i4 = i3 + 1 to last4 by 2
+                                                                if legIsExtreme(swingPrices, swingKinds, direction, 4, i3, i4) and prefixHolds(highs, lows, swingBars, swingPrices, direction, i0, i1, i2, i3, i4, 4)
+                                                                    int last5 = math.min(count - 1, i4 + clamped)
+                                                                    if i4 + 1 <= last5
+                                                                        for i5 = i4 + 1 to last5 by 2
+                                                                            if legIsExtreme(swingPrices, swingKinds, direction, 5, i4, i5)
+                                                                                array<int> bars = array.from(array.get(swingBars, i0), array.get(swingBars, i1), array.get(swingBars, i2), array.get(swingBars, i3), array.get(swingBars, i4), array.get(swingBars, i5))
+                                                                                array<float> prices = array.from(array.get(swingPrices, i0), array.get(swingPrices, i1), array.get(swingPrices, i2), array.get(swingPrices, i3), array.get(swingPrices, i4), array.get(swingPrices, i5))
+                                                                                array<int> kinds = array.from(array.get(swingKinds, i0), array.get(swingKinds, i1), array.get(swingKinds, i2), array.get(swingKinds, i3), array.get(swingKinds, i4), array.get(swingKinds, i5))
+                                                                                if acceptImpulse(highs, lows, bars, prices, kinds, direction, truncFlag) == 1
+                                                                                    array.push(outDir, direction)
+                                                                                    array.push(outTrunc, array.get(truncFlag, 0))
+                                                                                    array.push(outP0, array.get(swingBars, i0))
+                                                                                    array.push(outP1, array.get(swingBars, i1))
+                                                                                    array.push(outP2, array.get(swingBars, i2))
+                                                                                    array.push(outP3, array.get(swingBars, i3))
+                                                                                    array.push(outP4, array.get(swingBars, i4))
+                                                                                    array.push(outP5, array.get(swingBars, i5))
+    true
+
+checkFixture(string name, array<float> highs, array<float> lows, array<int> truncatedOut) =>
+    array<int> bars = array.new<int>()
+    array<float> prices = array.new<float>()
+    array<int> kinds = array.new<int>()
+    if name == "ImpulseWave2Touch" or name == "CleanImpulse"
+        bars := array.from(0, 1, 2, 3, 4, 5)
+        prices := array.from(100.0, 120.0, 110.0, 160.0, 145.0, 175.0)
+        kinds := array.from(-1, 1, -1, 1, -1, 1)
+    else if name == "ImpulseWave3Tie"
+        bars := array.from(0, 1, 2, 3, 4, 5)
+        prices := array.from(100.0, 120.0, 110.0, 130.0, 121.0, 151.0)
+        kinds := array.from(-1, 1, -1, 1, -1, 1)
+    else if name == "ImpulseWave3Percent"
+        bars := array.from(0, 1, 2, 3, 4, 5)
+        prices := array.from(10.0, 20.0, 18.0, 30.0, 28.0, 50.0)
+        kinds := array.from(-1, 1, -1, 1, -1, 1)
+    else if name == "ImpulseWave4Wick"
+        bars := array.from(0, 1, 2, 3, 5, 6)
+        prices := array.from(100.0, 120.0, 110.0, 160.0, 130.0, 175.0)
+        kinds := array.from(-1, 1, -1, 1, -1, 1)
+    else if name == "ImpulseWave3Exceed"
+        bars := array.from(0, 1, 2, 3, 4, 5)
+        prices := array.from(100.0, 130.0, 110.0, 125.0, 132.0, 160.0)
+        kinds := array.from(-1, 1, -1, 1, -1, 1)
+    else if name == "ImpulseTruncatedFifth"
+        bars := array.from(0, 1, 2, 3, 4, 5)
+        prices := array.from(100.0, 110.0, 104.0, 140.0, 130.0, 136.0)
+        kinds := array.from(-1, 1, -1, 1, -1, 1)
+    else if name == "ImpulseBadSequence"
+        bars := array.from(0, 1, 2, 3, 4, 5)
+        prices := array.from(100.0, 120.0, 110.0, 160.0, 145.0, 175.0)
+        kinds := array.from(-1, 1, -1, -1, -1, 1)
+    acceptImpulse(highs, lows, bars, prices, kinds, 1, truncatedOut)
+
 var array<int> swingBar = array.new<int>()
 var array<int> swingTime = array.new<int>()
 var array<float> swingPrice = array.new<float>()
 var array<int> swingKind = array.new<int>()
 var array<int> swingDeveloping = array.new<int>()
 var bool swingCapHit = false
+var array<float> analysisHigh = array.new<float>()
+var array<float> analysisLow = array.new<float>()
+var array<int> impulseDir = array.new<int>()
+var array<int> impulseTrunc = array.new<int>()
+var array<int> impulseP0 = array.new<int>()
+var array<int> impulseP1 = array.new<int>()
+var array<int> impulseP2 = array.new<int>()
+var array<int> impulseP3 = array.new<int>()
+var array<int> impulseP4 = array.new<int>()
+var array<int> impulseP5 = array.new<int>()
+var int checkValid = -1
+var int checkTruncated = 0
 var table status = table.new(position.top_right, 5, 70, bgcolor = color.new(color.black, 20), border_width = 1)
+var table impulseTable = table.new(position.bottom_right, 3, 65, bgcolor = color.new(color.black, 20), border_width = 1)
 
 // Zigzag runs on the last bar, and again when that bar confirms. The first tick of a forming bar
 // may compute the developing extreme. A later realtime tick does not rescan.
@@ -242,6 +484,19 @@ if runZigZag
     bool lastBarConfirms = fixtureMode or barstate.isconfirmed
     detectZigZag(useHigh, useLow, useTime, atr, atrMultiple, lastBarConfirms, swingBar, swingTime, swingPrice, swingKind, swingDeveloping)
     swingCapHit := keepRecent(swingBar, swingTime, swingPrice, swingKind, swingDeveloping)
+    array.clear(analysisHigh)
+    array.clear(analysisLow)
+    for i = 0 to array.size(useHigh) - 1
+        array.push(analysisHigh, array.get(useHigh, i))
+        array.push(analysisLow, array.get(useLow, i))
+    scanImpulses(analysisHigh, analysisLow, swingBar, swingPrice, swingKind, maxSwingStep, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5)
+    array<int> truncFlag = array.new<int>()
+    if fixtureName == "CleanImpulse" or str.startswith(fixtureName, "Impulse")
+        checkValid := checkFixture(fixtureName, analysisHigh, analysisLow, truncFlag)
+        checkTruncated := array.size(truncFlag) > 0 ? array.get(truncFlag, 0) : 0
+    else
+        checkValid := -1
+        checkTruncated := 0
 else if barstate.islast and barstate.isrealtime and not barstate.isconfirmed and fixtureName == "" and array.size(swingBar) > 0
     int lastSwing = array.size(swingBar) - 1
     if array.get(swingDeveloping, lastSwing) == 1
@@ -260,7 +515,7 @@ if barstate.islast
     table.cell(status, 1, 0, fixtureMode ? fixtureName : syminfo.ticker, text_color = color.white)
     table.cell(status, 2, 0, "Bars " + str.tostring(shownCount), text_color = color.white)
     table.cell(status, 3, 0, "ATR " + str.tostring(atrLength) + " x " + str.tostring(atrMultiple), text_color = color.white)
-    table.cell(status, 4, 0, "Search not started.", text_color = color.white)
+    table.cell(status, 4, 0, "Impulses " + str.tostring(array.size(impulseDir)), text_color = color.white)
     table.cell(status, 0, 1, "Bar", text_color = color.white)
     table.cell(status, 1, 1, "Time UTC", text_color = color.white)
     table.cell(status, 2, 1, "Kind", text_color = color.white)
@@ -283,6 +538,21 @@ if barstate.islast
     if notice != ""
         table.cell(status, 0, 68, "Notice", text_color = color.white)
         table.cell(status, 1, 68, notice, text_color = color.white)
+    table.clear(impulseTable, 0, 0, 2, 64)
+    table.cell(impulseTable, 0, 0, "Direction", text_color = color.white)
+    table.cell(impulseTable, 1, 0, "Pivots", text_color = color.white)
+    table.cell(impulseTable, 2, 0, "Fifth", text_color = color.white)
+    int impulseRows = math.min(array.size(impulseDir), 64)
+    if impulseRows > 0
+        for n = 0 to impulseRows - 1
+            int row = n + 1
+            table.cell(impulseTable, 0, row, array.get(impulseDir, n) > 0 ? "bullish" : "bearish", text_color = color.white)
+            table.cell(impulseTable, 1, row, str.tostring(array.get(impulseP0, n)) + "," + str.tostring(array.get(impulseP1, n)) + "," + str.tostring(array.get(impulseP2, n)) + "," + str.tostring(array.get(impulseP3, n)) + "," + str.tostring(array.get(impulseP4, n)) + "," + str.tostring(array.get(impulseP5, n)), text_color = color.white)
+            table.cell(impulseTable, 2, row, array.get(impulseTrunc, n) == 1 ? "truncated" : "not truncated", text_color = color.white)
+    if checkValid >= 0
+        table.cell(status, 0, 67, "Check", text_color = color.white)
+        table.cell(status, 1, 67, checkValid == 1 ? "valid" : "invalid", text_color = color.white)
+        table.cell(status, 2, 67, checkTruncated == 1 ? "truncated" : "not truncated", text_color = color.white)
 
 plot(fixtureName != "" ? array.size(fixturePrices(fixtureName)) : array.size(chartTime), "Bar count", display = display.data_window)
 plot(array.size(swingBar), "Swing count", display = display.data_window)
@@ -301,3 +571,8 @@ plot(array.size(swingBar) > 5 ? array.get(swingPrice, 5) : na, "Swing 5 price", 
 plot(array.size(swingBar) > 6 ? array.get(swingBar, 6) : na, "Swing 6 bar", display = display.data_window)
 plot(array.size(swingBar) > 6 ? array.get(swingPrice, 6) : na, "Swing 6 price", display = display.data_window)
 plot(array.size(swingDeveloping) > 0 ? array.get(swingDeveloping, array.size(swingDeveloping) - 1) : na, "Last swing developing", display = display.data_window)
+plot(array.size(impulseDir), "Impulse count", display = display.data_window)
+plot(array.size(impulseP0) > 0 ? array.get(impulseP0, 0) : na, "Impulse origin", display = display.data_window)
+plot(array.size(impulseP5) > 0 ? array.get(impulseP5, 0) : na, "Impulse end", display = display.data_window)
+plot(checkValid, "Check valid", display = display.data_window)
+plot(checkTruncated, "Check truncated", display = display.data_window)
