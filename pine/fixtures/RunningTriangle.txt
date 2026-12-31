@@ -1,0 +1,13 @@
+fixture=RunningTriangle
+csharp=Running_triangle_b_exceeds_the_origin
+bars=0,10,20,30,32,40
+prices=90,140,80,120,100,118
+volume=1
+tick=0.01
+atrLength=3
+atrMultiple=0.05
+window=400
+maxSwingStep=5
+start=2026-06-01T14:00:00Z
+family=ContractingTriangle
+running=true

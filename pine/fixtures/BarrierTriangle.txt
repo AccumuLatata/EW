@@ -1,0 +1,11 @@
+fixture=BarrierTriangle
+csharp=Barrier_triangle_has_one_horizontal_side
+prices=90,130,100,128,115,120
+volume=1
+tick=0.01
+atrLength=3
+atrMultiple=0.05
+window=400
+maxSwingStep=5
+start=2026-06-01T14:00:00Z
+family=BarrierTriangle

@@ -305,7 +305,9 @@ In scope:
 - Enforce the table when the triangle is the whole count or a component of a combination. The live nested search calls the same function in TV-09.
 - A directional pair of zigzags stays the double zigzag from TV-06.
 - Draw the two triangle boundaries when a later pull request turns channels on. This pull request may draw those two boundaries for the shown triangle so the class can be checked. TV-12 takes over channel drawing.
-- DeclineThenCorrection at depth 1 and the corpus settings is the corpus check: barrier triangle, origin 3, end 8, invalidation 262.5. Invalidation itself lands in TV-11. This pull request checks family, origin, and end.
+- The contracting and expanding fixtures keep the C# bar spacing, because the boundary intersection uses the bar index. Bars between those pivots hold a price that leaves the extreme on the C# bar.
+- When more than 40 combination components are present, link the latest-ending component of each family from each start. Until TV-10 there is no score for that choice. Smaller windows link every component.
+- DeclineThenCorrection at depth 1 and the corpus settings is the corpus check: barrier triangle, origin 3, end 8, invalidation 262.5. Invalidation itself lands in TV-11. This pull request checks family, origin, and end. Two running barrier triangles end on bar 8, from bar 1 and from bar 3. The earlier-origin tie would return bar 1. Until TV-10 adds the score, two triangles of the same family that share the latest end keep the later origin, so this corpus check returns bar 3.
 
 Out of scope: diagonals, subdivision, thrust targets, E as a triangle.
 
