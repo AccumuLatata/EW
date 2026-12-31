@@ -12,7 +12,7 @@ A trader pastes the indicator into TradingView, adds it to a chart, and gets the
 
 - A primary count and one structurally different alternate, including a count still in progress. Switching the shown count does not rescan.
 - Every orthodox family in `docs/rules.md`: impulse, leading diagonal, ending diagonal, zigzag, double and triple zigzag, regular, expanded, and running flat, contracting, barrier, expanding, and running triangle, double three, and triple three.
-- Subdivision down to the depth the last-bar search can finish. The default request is depth 3. The cap stays 5. If a depth misses the Pine loop limit, the chart shows the deepest count that finished and says which depth was requested.
+- Subdivision down to the depth the last-bar search can finish. The default request is depth 3. The cap stays 5. TV-09 and TV-24 measure that search on TradingView. If a depth misses the 500 ms loop limit, this file lowers the supported depth before that pull request merges. Pine cannot catch a loop timeout and continue, so the running script does not fall back after the error.
 - Degree names and glyphs from the catalog. The measured degree is the degree shown.
 - Fibs, channels, the written reading, one invalidation price, and target zones, each able to be shown or hidden.
 - Swings confirmed on a closed bar. The developing extreme is marked. A tick does not confirm a pivot and does not rescan.
@@ -33,7 +33,7 @@ These Quantower behaviors have no Pine equivalent. A pull request does not simul
 - The Pointer menu and chart-click modes Pin origin, Force pivot, Deepen wave, Mark analyst pivot, and Move held pivot as mouse modes. The Pine forms are settings and chart-click time inputs, named in the pull requests that add them.
 - A hold, scenario, or change log that survives a reload without pasted text. `var` state survives new bars in one run. A settings change or a reload resets it.
 - Panel commands clicked on a row. A table cell cannot be clicked.
-- The Basic-plan calculation budget of 0.5 seconds as a supported host. The supported hosts are plans whose calculation limit is at least 40 seconds. The chart says so when the script cannot finish.
+- The Basic-plan calculation budget of 0.5 seconds as a supported host. The supported hosts are plans whose calculation limit is at least 40 seconds. The status says Basic is unsupported. A calculation timeout is a TradingView runtime error. The script cannot recover from it.
 
 ## Pine limits the implementation must respect
 
@@ -47,10 +47,10 @@ These are platform limits, from the Pine Script v6 limitations page and the Trad
 | Recursion | A function cannot call itself | Every scanner walk is an explicit loop with a stack array. |
 | Drawings | 500 lines, 500 labels, 500 boxes | Draw the shown count, visible degrees, and enabled evidence. Do not draw every lattice member. |
 | Variables | 1,200 per scope | Keep scanner state in arrays and user-defined types. |
-| Requests | 40 unique `request.*` calls | Higher-timeframe bias aggregates chart bars locally when the multiple is an integer. It does not spend a request per bar. |
-| History | 5,000 bars is the product chart cap | Window mode Chart uses the loaded bars and stops at 5,000. |
+| Requests | 40 unique `request.*` calls, or 64 on Ultimate | Higher-timeframe bias aggregates chart bars locally. It does not spend a request per bar. |
+| Chart window | 5,000 bars is the Quantower product cap, not a Pine platform cap | Window mode Chart uses the loaded bars and stops at 5,000, matching `SessionWindow.ChartCap`. |
 
-`indicator()` sets `overlay = true`, `max_lines_count = 500`, `max_labels_count = 500`, `max_boxes_count = 500`, and `max_bars_back = 5000`.
+`indicator()` sets `overlay = true`, `max_lines_count = 500`, `max_labels_count = 500`, and `max_boxes_count = 500`. Bar history lives in arrays. `max_bars_back = 5000` is set only if the script uses the history operator that far back.
 
 ## Host and files
 
@@ -70,10 +70,10 @@ TradingView does not run in this repository’s CI. `dotnet test ElliottWave.sln
 
 Each Pine pull request proves its fixtures on a TradingView chart:
 
-1. Load the fixture bars. A fixture of point prices is drawn as bars whose high, low, and close equal that price, with time spaced one chart bar apart. The pull request body names the symbol used only as a host. The prices come from the fixture.
-2. Set the analysis inputs the fixture names.
-3. Record family, degree, origin bar, end bar, invalidation, next-wave sentence, and the notice.
-4. Compare those fields with `ElliottWaveAnalyzer` on the same bars. The pull request body prints both results.
+1. Set the Fixture input to the fixture name. Fixture mode analyzes the fixture arrays. It does not replace the host chart’s candles. The table prints the reading. Overlay drawings of fixture pivots stay off, because fixture bar indexes are not the host chart’s bar indexes.
+2. Set the analysis inputs the fixture names. Corpus fixtures use the settings in the corpus section, not the live-chart defaults.
+3. Record family, degree, origin bar, end bar, phase, invalidation, next-wave sentence, normalized score when that pull request scores, and the notice.
+4. Compare those fields with `ElliottWaveAnalyzer` on the same bars, with volume 1 and tick size 0.01. The pull request body prints both results. A live chart uses `syminfo.mintick`. A fixture proof does not.
 
 A pull request is not done while a named fixture disagrees. The live-chart pull request repeats the corpus on a real symbol and records the symbol, the period, and what the chart showed.
 
@@ -87,7 +87,13 @@ Corpus files, already in `tests/corpus`:
 | NestedImpulse | `100,130,110,170,140,190,170,180,150,180,160,250,200,300,270,285,240,280,250,360,310,400` | 3 | Impulse, Minuette, origin 0, end 21, invalidation 190, complete |
 | DeclineThenCorrection | `400,340,370,280,310,240,280,255,300` | 1 | Barrier triangle, Subminuette, origin 3, end 8, invalidation 262.5 |
 
-Anchor for every corpus row is Minute. ATR length 14 and ATR multiple 1.5 are the defaults, except where a hold fixture in the held-count tests names another multiple. A Pine fixture uses the multiple the C# test used.
+Anchor for every corpus row is Minute. The corpus lock in `ElwaveLockTests` uses ATR length 3, ATR multiple 0.05, window 400, max swing step 5, volume 1, and tick size 0.01. Point bars have open, high, low, and close equal to the listed price, one minute apart, starting at `2026-06-01T14:00:00Z`. Live-chart defaults stay ATR length 14 and ATR multiple 1.5. Those defaults are not the corpus settings. On CleanImpulse, ATR 14 and multiple 1.5 return a Wave 1 impulse from bar 0 to bar 5, which is not the corpus reading.
+
+CleanImpulse at the corpus settings is a developing Wave 3 impulse: origin 2, end 5, pivots 2, 3, 4, 5, invalidation 145, next `wave 4`. The completed impulse from bar 0 to bar 5 is a different lattice member. Pull requests before TV-11 check the completed scan. They do not claim corpus origin 2.
+
+The CleanImpulse prefix `100,120,110,160,145` at the corpus settings is a Wave 4 impulse: origin 0, end 4, invalidation 120, next `wave 5`.
+
+DeclineThenCorrection invalidation 262.5 is the tick-0.01 rounding. Tick size 1 rounds that invalidation to 262.
 
 ## Invariants
 
@@ -99,17 +105,17 @@ These hold for every pull request after TV-01.
 4. The chart draws a stored result. Drawing code does not decide whether a count is valid.
 5. The same bars and the same settings return the same primary and the same alternate.
 6. A confirmed swing does not move. Only the developing extreme can. ATR and the zigzag start at the first loaded bar. They are not reseeded at the window.
-7. The search runs on the last bar, and on a confirmed bar close. A realtime tick updates the last price and the developing extreme display. It does not call the search.
+7. Historical bars only append to the bar arrays. The search runs on `barstate.islast`. On the realtime bar it runs again only when that last bar confirms. A realtime tick updates the last price and the developing extreme display. It does not call the search.
 8. Display inputs listed in TV-13 do not change the stored count.
 9. Search limits and guideline weights stay the values in `docs/rules.md`. A pull request that needs a different Pine search limit edits this file first, in the same pull request, and names the fixture and the measured loop time.
 10. No new pattern family, no NEoWave, no LuxAlgo port, and no guideline-weight retune.
 11. A lower degree is never relabeled as the requested anchor. The notice names the measured degree and the requested anchor when they differ.
-12. The chart states each Pine limit that changed the Quantower behavior: pasted hold text, no hover, no pixel cull, no second window, and a depth fallback when the loop cannot finish.
+12. The chart states each Pine limit that changed the Quantower behavior: pasted hold text, no hover, no pixel cull, no second window, and the supported depth when this file lowered it after a timing measurement.
 
 ## Decisions locked for the Pine host
 
-- Analysis settings match the Quantower names and defaults in `README.md`, except the exclusions in this file.
-- Count defaults to Preferred. Primary and Alternate remain accepted values.
+- Analysis settings match the Quantower names and defaults in `README.md`, except the exclusions in this file and the Count default below.
+- Count defaults to Preferred. Preferred is the primary. Primary and Alternate remain accepted values. The README table still says Primary because that is the Quantower input. The Pine default is Preferred.
 - Show channels defaults to On. Channel degree defaults to Top. Show fibs defaults to Off. Show targets defaults to Off. Show chart reading defaults to On. Show reasoning defaults to Off. Show context defaults to On. Show invalidation defaults to On.
 - Window mode defaults to Last N bars. Window bars defaults to 400. Chart mode caps at 5,000.
 - Depth defaults to 3. Anchor degree defaults to Minute. Max swing step defaults to 5 and clamps to 1..11.
@@ -117,11 +123,11 @@ These hold for every pull request after TV-01.
 - Bias defaults to Off. Higher-timeframe multiple defaults to 15.
 - Hold text, scenario text, frame snapshot, pin time, and analyst pivot times default to empty.
 - Log scale defaults to Off. Analyst mode defaults to Off.
-- Invalidation rounding uses `syminfo.mintick`.
+- Live-chart invalidation rounding uses `syminfo.mintick`. Fixture proofs use tick size 0.01.
 - Session defaults are 09:30 to 16:00, America/New_York, and they apply only when window mode is Regular session.
 - The developing label has no question mark.
 - One drawn invalidation. A directional cap is named in the reading and is not that line.
-- Higher-timeframe bias uses the implied trend already defined: an impulse implies its own direction, a zigzag or flat implies the opposite direction, and a triangle or combination is neutral.
+- Higher-timeframe bias uses `Trend.Of`: an impulse or diagonal implies its own direction, a zigzag, flat, double zigzag, or triple zigzag implies the opposite direction, and a triangle, double three, or triple three is neutral.
 
 ## How to open each pull request
 
@@ -169,13 +175,13 @@ In scope:
 - Create `pine/ElliottWave.pine` with `//@version=6` and the `indicator()` limits in this file.
 - On every bar, append time, open, high, low, close, and volume to arrays. Keep at most 5,000 bars. Drop the oldest bar when the cap is hit, and set the notice `Chart cap was hit.`
 - On the last bar, draw a table at the top right. The table says `Elliott Wave`, the bar count, and `Search not started.`
-- Add inputs that later pull requests will read, with the defaults in this file: ATR length, ATR multiple, window bars, max swing step, anchor degree, depth, window mode. Do not add display inputs yet.
-- Create `pine/fixtures/` with one text file per corpus fixture. Each file contains the bar prices and the expected reading copied from `tests/corpus`.
-- The status table names the loaded fixture only when a debug input `Fixture` is set. The default is empty, and an empty value uses the chart’s own bars.
+- Add inputs that later pull requests will read, with the defaults in this file: ATR length, ATR multiple, window bars, max swing step, anchor degree, depth. Window mode waits until TV-13. Do not add display inputs yet.
+- Create `pine/fixtures/` with one text file per corpus fixture. Each file contains the bar prices, volume 1, tick 0.01, ATR length 3, ATR multiple 0.05, and the expected reading copied from `tests/corpus`.
+- The status table names the loaded fixture only when the input `Fixture` is set. The default is empty, and an empty value uses the chart’s own bars. Fixture mode prints the fixture bar count in the table. It does not draw fixture pivots on the host chart.
 
 Out of scope: zigzag, any pattern, labels, alerts, holds.
 
-Done when the script compiles in the Pine Editor, a 6-bar CleanImpulse host shows bar count 6, and the table says the search has not started. The pull request body includes a screenshot or the table text.
+Done when the script compiles in the Pine Editor, Fixture CleanImpulse makes the table show bar count 6, and the table says the search has not started. The pull request body includes a screenshot or the table text.
 
 Drift lock: do not scan for waves in this pull request.
 
@@ -198,7 +204,7 @@ In scope:
 
 Out of scope: pattern search, a second swing scale, forced pivots.
 
-Done when CleanImpulse swing prices are `100, 120, 110, 160, 145, 175` at the bars the C# zigzag returns for the default request, the last swing is developing if the host bar is still open, and appending a bar does not move a confirmed swing. The pull request body prints the C# swing list beside the Pine list.
+Done when CleanImpulse at ATR length 3 and multiple 0.05 returns swings `0:100, 1:120, 2:110, 3:160, 4:145, 5:175`, the last swing is developing, and appending a bar does not move a confirmed swing. The pull request body prints the C# swing list beside the Pine list. The live default ATR 14 and multiple 1.5 is not this fixture.
 
 Drift lock: do not drop a confirmed swing to make a later count prettier.
 
@@ -232,7 +238,7 @@ Tests, recorded against the C# checker on the same pivots:
 - A truncated fifth that otherwise passes remains valid.
 - A pivot sequence that does not alternate is invalid.
 
-Done when those eight checks match the C# result and the CleanImpulse scan finds the impulse from bar 2 to bar 5.
+Done when those eight checks match the C# result and the CleanImpulse completed scan, at the corpus settings, finds the six-pivot impulse from bar 0 to bar 5. The developing origin-2 count is a phase and stays out of this pull request.
 
 Drift lock: do not add a guideline score to accept or reject an impulse.
 
@@ -246,16 +252,16 @@ Goal: one primary impulse, one structurally different alternate, and the first c
 
 In scope:
 
-- Until TV-10, rank valid impulses by latest end, then earlier origin, then bullish before bearish. TV-10 replaces this rank with the normalized score. The pull request body says that this temporary rank is in force.
+- Until TV-10, rank completed valid impulses by latest end, then earlier origin, then bullish before bearish. TV-10 replaces this rank with COUNT-1 after COUNT-6, COUNT-7, and COUNT-8. The pull request body says that this temporary rank is in force.
 - Port COUNT-2: the alternate differs in family or in at least two pivots. A one-bar shift is not enough. With only impulses, the alternate is the best impulse that differs in at least two pivots.
-- Draw the primary impulse as lines between pivot bars and prices. Label the pivots with Intermediate motive glyphs `(1)` through `(5)` until TV-09 assigns degree.
+- Draw the primary completed impulse as lines between pivot bars and prices. Label the pivots with Intermediate motive glyphs `(1)` through `(5)` until TV-09 assigns degree. Fixture mode prints those pivot bars in the table and does not draw them on the host chart. A live chart draws them.
 - The developing end uses a hollow mark. The label text has no question mark.
 - The table names primary pivot bars and alternate pivot bars, or says there is no diverse alternate.
-- Switching a Count input between Primary and Alternate redraws from the stored result. The search does not run again on that input change beyond the normal last-bar execution. The pull request records that the pivot bars stay the stored ones.
+- Count options are the constant strings Primary and Alternate. Preferred is added in TV-15. Switching Count redraws from the stored result.
 
-Out of scope: other families, degree names, fibs, channels, invalidation line, nested children.
+Out of scope: other families, degree names, fibs, channels, invalidation line, nested children, live phases, corpus origin 2.
 
-Done when CleanImpulse draws the impulse from bar 2 to bar 5, the labels are Intermediate glyphs, and Count Alternate either draws a second impulse or says there is no diverse alternate. The C# primary pivot bars are printed beside the Pine primary pivot bars.
+Done when CleanImpulse at the corpus settings draws, or in fixture mode prints, the completed impulse from bar 0 to bar 5, the labels are Intermediate glyphs, and Count Alternate either draws a second impulse or says there is no diverse alternate. The pull request prints the C# completed-impulse pivot bars beside the Pine pivot bars.
 
 Drift lock: do not label the count with Minute glyphs before degree exists.
 
@@ -279,7 +285,7 @@ In scope:
 
 Out of scope: triangles, combinations, diagonals, 5-3-5 enforcement, guidelines GDE-11, GDE-17, and GDE-18, partial phases.
 
-Done when a textbook zigzag fixture from the C# zigzag tests is accepted, a B beyond the origin is rejected, the three flat classes match the C# classifier on the C# flat fixtures, and CleanImpulse is still an impulse. The pull request body names each C# test whose pivots were replayed.
+Done when a textbook zigzag fixture from the C# zigzag tests is accepted, a B beyond the origin is rejected, the three flat classes match the C# classifier on the C# flat fixtures, and the CleanImpulse completed scan at the corpus settings is still the impulse from bar 0 to bar 5. The pull request body names each C# test whose pivots were replayed.
 
 Drift lock: do not reject a zigzag because its A leg is not subdivided.
 
@@ -299,11 +305,11 @@ In scope:
 - Enforce the table when the triangle is the whole count or a component of a combination. The live nested search calls the same function in TV-09.
 - A directional pair of zigzags stays the double zigzag from TV-06.
 - Draw the two triangle boundaries when a later pull request turns channels on. This pull request may draw those two boundaries for the shown triangle so the class can be checked. TV-12 takes over channel drawing.
-- DeclineThenCorrection at depth 1 is the corpus check: barrier triangle, origin 3, end 8, invalidation 262.5. Invalidation itself lands in TV-11. This pull request checks family, origin, and end.
+- DeclineThenCorrection at depth 1 and the corpus settings is the corpus check: barrier triangle, origin 3, end 8, invalidation 262.5. Invalidation itself lands in TV-11. This pull request checks family, origin, and end.
 
 Out of scope: diagonals, subdivision, thrust targets, E as a triangle.
 
-Done when DeclineThenCorrection returns a barrier triangle from bar 3 to bar 8, a contracting fixture and an expanding fixture match the C# class, a triangle in a supplied wave-2 slot is rejected by the position table, and the CleanImpulse primary is unchanged.
+Done when DeclineThenCorrection at the corpus settings returns a barrier triangle from bar 3 to bar 8, a contracting fixture and an expanding fixture match the C# class, a triangle in a supplied wave-2 slot is rejected by the position table, and the CleanImpulse completed primary stays the impulse from bar 0 to bar 5.
 
 Drift lock: do not special-case “no triangle in wave 2” inside a scanner. Call the position table.
 
@@ -346,14 +352,14 @@ In scope:
 - DEG-1, DEG-2, DEG-4, DEG-5, DEG-6. Degree uses the catalog percent bands. Glyphs come from the catalog table. Children step one degree down from the measured degree.
 - A top-level diagonal with zigzag legs is Ending. One with a 5-3-5-3-5 internal form is Leading. One whose legs are monowaves at the bottom degree is Ending.
 - At the bottom degree, a leg may be a monowave. Above that, the structure rules apply.
-- Second and further swing scales: each scale multiplies the ATR multiple by 2.5 while that scale still has at least 6 swings. Depth 1 uses scale 0 only. Depth above 1 uses scale 0 for the bottom degree and scale 1 for the top degree. Each scale keeps at most 64 swings.
-- DAY-12: when depth is above 1 and the nested search returns no count, show the depth 1 count and say nested waves were not found.
-- If the nested search cannot finish inside the loop limit, catch that by measuring before the pull request is declared done. If depth 3 fails on NestedImpulse, this pull request stops at the deepest depth that finishes, sets the default depth input to that depth, and edits this file to say so. It does not silently return a depth 1 count labeled as depth 3.
-- NestedImpulse at depth 3 is the corpus check: impulse, origin 0, end 21.
+- Swing scales follow SWG-1. Each further scale multiplies the ATR multiple by 2.5 while that scale still has at least 6 swings. Depth 1 uses scale 0 only. Depth above 1 uses scale 0 for the bottom degree and scale 1 for the top degree. A further coarser scale is searched when it still holds a swing older than the scale-0 cap, and that older swing may be an endpoint. Each scale keeps at most 64 swings. When a coarser scale is truncated, the notice names that scale.
+- DAY-12: when depth is above 1 and the nested search finishes and returns no count, show the depth 1 count and say nested waves were not found.
+- Measure the NestedImpulse depth-3 search on TradingView before this pull request is declared done. If that search exceeds the 500 ms loop limit, stop at the deepest depth that finishes, set the default depth input to that depth, and edit this file to say so. Do not claim the script recovers from the timeout. Do not return a depth 1 count labeled as depth 3.
+- NestedImpulse at depth 3 must contain the nested impulse from bar 0 to bar 21, degree Minuette, with children. This pull request does not require that impulse to be the primary. COUNT-6, which makes it primary, lands in TV-10.
 
-Out of scope: guideline retuning, degree visibility inputs, partial phases, context chain.
+Out of scope: guideline scores, COUNT-6, degree visibility inputs, partial phases, context chain, corpus primary lock.
 
-Done when CleanImpulse at depth 1 is unchanged, NestedImpulse at depth 3 matches the corpus reading for family, degree, origin, and end, a wave-3 child that is not an impulse is rejected, and a triangle in wave 2 is rejected by the live search. The pull request body records the depth that finished and the host plan used for the chart check.
+Done when CleanImpulse at depth 1 still finds the completed impulse from bar 0 to bar 5, NestedImpulse at depth 3 contains the nested Minuette impulse from bar 0 to bar 21, a wave-3 child that is not an impulse is rejected, and a triangle in wave 2 is rejected by the live search. The pull request body records the depth that finished, the measured result, and the host plan used for the chart check.
 
 Drift lock: do not raise the depth cap. Do not invent a degree name.
 
@@ -374,13 +380,13 @@ In scope:
 - COUNT-6, COUNT-7, and COUNT-8. Child score share 0.30. Frequency penalty 4. Coverage floor 40.
 - Volume scoring runs only when a loaded bar has volume greater than zero. Otherwise GDE-14 stays out of the denominator.
 - The momentum proxy is the close-to-close slope.
-- Tick size for GDE-12 and TRI-8 is `syminfo.mintick`.
-- After this pull request, primary selection is COUNT-1 after COUNT-6, COUNT-7, and COUNT-8. Alternate remains COUNT-2.
+- Tick size for GDE-12 and TRI-8 is 0.01 on fixture proofs and `syminfo.mintick` on a live chart.
+- After this pull request, primary selection is COUNT-1 after COUNT-6, COUNT-7, and COUNT-8. Alternate remains COUNT-2. COUNT-6 is required here: on NestedImpulse the nested impulse ranking score is 43.85 and the Minute double zigzag ranking score is 66.93, and the impulse is primary only because COUNT-6 prefers the covering motive.
 - The table lists each stored guideline: id, measured ratio, ideal, and points.
 
-Out of scope: drawing fibs and channels, Strict switches, partial phases, log scale.
+Out of scope: drawing fibs and channels, Strict switches, partial phases, log scale, corpus origin 2.
 
-Done when CleanImpulse, SuffixZigzag, DeclineThenCorrection, and NestedImpulse match the C# primary family, origin, end, and normalized score within 0.1. A deep wave 4 remains valid and scores lower. The pull request body prints both scores.
+Done when NestedImpulse at depth 3 and the corpus settings has primary Impulse, Minuette, origin 0, end 21, normalized score 48.67 within 0.1. DeclineThenCorrection has primary BarrierTriangle, origin 3, end 8. CleanImpulse completed-scan scores match C# within 0.1. The CleanImpulse proposal primary, origin 2, waits for TV-11. A deep wave 4 remains valid and scores lower. The pull request body prints both scores.
 
 Drift lock: do not make a guideline into a hard rule.
 
@@ -395,16 +401,16 @@ Goal: the count a trader acts on has a phase in progress, one invalidation, and 
 In scope:
 
 - Phases for each family, as the catalog count-selection section describes. The last pivot of an incomplete phase is developing.
-- Invalidation and the directional cap follow the invalidation table. A bullish invalidation rounds down to the tick. A bearish invalidation rounds up. A touch invalidates.
+- Invalidation and the directional cap follow the invalidation table. A bullish invalidation rounds down to the tick. A bearish invalidation rounds up. A touch invalidates. Fixture proofs use tick 0.01.
 - DAY-3: at most one drawn invalidation price. The reading names the rule.
 - DAY-4 targets: a fib cluster is one zone. A triangle thrust is the TRI-8 zone. If neither lies ahead, mark the nearest guideline price ahead whose distance is at most 4 times the latest ATR. If none exists, draw no target and say `no target zone` when targets are shown.
 - DAY-27 visit window, using stored duration ratios. When no duration can be projected, the price zone stays to the right of the latest bar, within the 500-bar forward drawing limit.
 - Corpus invalidation and next-wave checks: CleanImpulse invalidation 145 and next `wave 4`. NestedImpulse invalidation 190 and the complete next-wave sentence. DeclineThenCorrection invalidation 262.5.
-- Show invalidation defaults to On. Show targets defaults to Off. This pull request adds both inputs.
+- Show invalidation defaults to On. Show targets defaults to Off. This pull request adds Off and Selected. TV-15 adds Clusters and Both.
 
 Out of scope: alerts, holds, session window, hover.
 
-Done when the three corpus invalidations match, a developing CleanImpulse prefix `100,120,110,160,145` names wave 4 as next only when that is the C# phase, and a tick does not change the stored invalidation price. The pull request body records the prefix phase from C# and from Pine.
+Done when CleanImpulse at the corpus settings is Impulse, origin 2, end 5, phase Wave 3, invalidation 145, next `wave 4`. NestedImpulse invalidation is 190. DeclineThenCorrection invalidation is 262.5 at tick 0.01. The prefix `100,120,110,160,145` is Impulse, origin 0, end 4, phase Wave 4, invalidation 120, next `wave 5`. A tick does not change the stored invalidation price. The pull request body prints the C# phase beside the Pine phase.
 
 Drift lock: do not draw a second invalidation line.
 
@@ -418,8 +424,9 @@ Goal: the chart can be read without a separate panel.
 
 In scope:
 
-- Degree colors, line widths, and glyph sizes from the catalog tables. The highest painted degree uses width 2.5. Each lower painted degree is 0.5 narrower, with a floor of 1.0.
-- Label plates use charcoal `(28, 28, 30)` at alpha 230. Label text uses `(245, 245, 245)`. Font size defaults to 14. A lower degree is 2 pixels smaller, with a floor of 10, or the font size when the font size is below 10.
+- Degree colors and glyph sizes follow the catalog tables. Pine line width is an integer, so the highest painted degree uses width 3, the next uses 2, and each lower painted degree uses 1.
+- Label plates use `color.rgb(28, 28, 30, 10)`. Pine transparency 10 is the Pine form of Quantower alpha 230. Label text uses `color.rgb(245, 245, 245)`. Font size defaults to 14. A lower degree is 2 pixels smaller, with a floor of 10, or the font size when the font size is below 10.
+- A label may set `tooltip` to the wave name. That tooltip is not the Quantower hover overlay, and this pull request does not add hover drawings.
 - Label stack cap 3. The status says `labels capped` when paint omits one.
 - Show wave lines defaults to On. There is no minimum-pixel cull. The status says pixel culling is unavailable.
 - Channels: measured on bar index, drawn from those bar indexes. Show channels defaults to On. Channel degree defaults to Top. Top draws a stored channel only when no child of the shown pattern owns that channel.
@@ -476,13 +483,13 @@ In scope:
 - S-3 drops a zigzag whose wave C does not pass the end of wave A.
 - S-4 drops a truncated fifth that IMP-12 allows.
 - S-5 drops an impulse whose wave 3 is under 1.618 times wave 1.
-- Log scale, default Off. When on, the catalog log-length guidelines use log length. Hard rules that are about order and overlap stay price-order rules. IMP-3 stays a percent rule. A non-positive price keeps the linear length.
+- Log scale, default Off. When on, GDE-5, GDE-6, GDE-7, GDE-8, GDE-17, GDE-18, GDE-21, and GDE-22 use log length. Hard rules that are about order and overlap stay price-order rules. IMP-3 stays a percent rule. A non-positive price keeps the linear length.
 - Span start and span end, as chart-click time inputs. Empty means the current window. ATR still warms up from the first loaded bar. The notice names the span.
 - Each of these inputs rebuilds the count.
 
 Out of scope: pins, bias, holds, analyst mode.
 
-Done when Orthodox CleanImpulse is unchanged, S-4 removes a truncated fifth that Orthodox keeps, log scale on CleanImpulse keeps the same hard-rule validity, and a span that ends before the last bar ignores a later unrelated move the way the C# span test does. The pull request body names the C# fixtures replayed.
+Done when Orthodox CleanImpulse at the corpus settings is still Impulse, origin 2, end 5, S-4 removes a truncated fifth that Orthodox keeps, log scale on CleanImpulse keeps the same hard-rule validity, and a span that ends before the last bar ignores a later unrelated move the way the C# span test does. The pull request body names the C# fixtures replayed.
 
 Drift lock: do not turn a Strict switch on by default.
 
@@ -497,7 +504,8 @@ Goal: the other valid counts stay available, and the chart still draws one count
 In scope:
 
 - COUNT-9. Lattice cap 12. Each member stores a stable id: family, degree, origin bar, end bar, and pivot bars.
-- Count input lists Preferred, Alternate, then the other lattice members by degree, family, and normalized score. Preferred is the primary.
+- Count options are the constant strings Preferred, Primary, and Alternate. Preferred is the primary. A Pine dropdown cannot list live lattice ids, because `input.string` options must be constant strings.
+- Lattice count is a text input. Empty means the Count choice. A non-empty value selects the lattice member whose stable id equals that text. The table lists each live member and its stable id so the trader can copy it.
 - Switching the shown count reads the stored lattice. The pivot bars of the primary do not change.
 - The table lists each lattice member: id, family, degree, normalized score, invalidation, next wave, implied trend.
 - DAY-28 summary rows, one per assembled degree: prevalent wave, agreement share, consensus trend, near target, exit, and reward divided by risk. Split means neither Up nor Down has a majority. The table formats stored values. It does not rescore.
@@ -524,7 +532,7 @@ In scope:
 - A pinned origin discards hypotheses that do not start at that swing. If none remain, the count is empty and the notice is `Pinned origin admits no valid count.`
 - A pin older than the scale-0 cap returns no count, and the notice says the pin is outside the cap, unless depth is above 1 and a coarser kept scale still contains that swing.
 - Forced pivot times are a text input of UTC timestamps, plus one confirm-click time for the next forced pivot. A forced pivot is inserted at that bar even when the reversal is short of the threshold. Its kind restores alternation with the previous pivot. A force that then breaks alternation is rejected, and the notice says so.
-- Clear pin and clear forced pivots are inputs that ignore the stored times while they are on. Turning them off does not restore a cleared time. The trader clears the time input to remove a pin.
+- Clear pin and Clear forced pivots are boolean inputs, default Off. While Clear pin is On, the search ignores Pin time. While Clear forced pivots is On, the search ignores the forced-pivot times. Turning the boolean Off restores the pin or the forced pivots still stored in those inputs. The script cannot clear an input. The status says the pin returns when Clear pin is turned Off, and that a lasting removal means the trader also sets Pin time back to empty.
 - An unpinned CleanImpulse run is unchanged.
 
 Out of scope: mouse-mode menus, dragging a pivot to an arbitrary price, holds.
@@ -543,8 +551,8 @@ Goal: a lower-chart count can be preferred in the direction implied by a higher-
 
 In scope:
 
-- Higher-timeframe multiple, default 15. The script builds higher-timeframe bars by aggregating chart bars. It drops the forming higher-timeframe bar.
-- Those bars are analyzed with the same engine at depth 2.
+- Higher-timeframe multiple, default 15. The script builds higher-timeframe bars by aggregating chart bars in order. Bucket `n` contains chart bars whose index divided by the multiple, integer division, equals `n`. The bucket open is the first chart open, the high is the highest high, the low is the lowest low, and the close is the last chart close. The forming bucket is dropped. Session gaps stay inside the chart bars that were loaded. This series is the Pine oracle. It is not a Quantower `GetHistory` request.
+- Those aggregated bars are passed to `ElliottWaveAnalyzer` at depth 2 for the C# comparison, and analyzed by the Pine engine at depth 2.
 - Bias: Off, With higher timeframe, Against higher timeframe. Off is the default.
 - With bias on, the primary is the best hypothesis whose implied trend matches the preferred direction and whose last pivot is the latest swing. The best hypothesis in the other non-neutral direction becomes the alternate when it exists. A neutral hypothesis becomes primary only when no directional hypothesis exists.
 - Bias off restores the TV-15 selection.
@@ -570,7 +578,7 @@ In scope:
 - Analyst mode defaults Off. Analyst family defaults to Impulse. Analyst pivot times are a text input of UTC timestamps, plus one confirm-click time to append the next pivot. A pivot that is not a bar high or low is rejected.
 - The engine checks the marked pivots against the named family. The table shows pass, fail, stored targets, and invalidation. A failed check stays off the drawn primary, and the notice names the rule. A passing check may be drawn. Automatic ranking stays in charge until analyst mode is on.
 - Deepen selected wave defaults Off. The selected wave is the Wave input from TV-12. Deepening searches that wave one degree deeper and leaves the other waves unchanged. It rebuilds the count.
-- CleanImpulse analyst pivots at the impulse bars pass. A marked wave 4 that overlaps wave 1 fails and names IMP-4.
+- Analyst pivots on CleanImpulse bars 0 through 5, the six-pivot impulse in `Manual_count_check_accepts_clean_impulse`, pass. Those bars are not the proposal primary, which starts at bar 2. A marked wave 4 that overlaps wave 1 fails and names IMP-4.
 
 Out of scope: holds, hover, panel buttons.
 
@@ -589,10 +597,11 @@ Goal: the chart can say Proposal or Held, and a hold can be stored as text.
 In scope:
 
 - While Hold text is empty, the status and the first reading sentence say `Proposal`.
-- Hold text is a text-area input. The table prints the current shown count as hold text the trader can copy. The script cannot write the input.
+- Hold text is a text-area input. The table prints the current shown count as hold text, and `log.info` writes the same text, because a table cell is a poor copy surface. The script cannot write the input. The printed text must stay within the 40,960-character text-area limit. NestedImpulse hold text in the C# record is under that limit.
+- Hold shown count is a boolean input, default Off. Turning it On holds the shown count for this run. The trader still copies the printed text if the hold must survive a reload.
 - A count whose invalidation is not finite cannot be held. The notice is `This count has no invalidation.`
-- Pasting a valid hold record sets the shown count to that hold. The record stores family, degree, direction, phase, pivot times, prices, and kinds, the invalidation, and the ATR length, ATR multiple, and depth used at hold time.
-- The hold id is stable for the same family, origin time, and pivot times.
+- Pasting a valid hold record, or turning Hold shown count On, sets the shown count to that hold. The record uses the `HeldCount.ToText` fields: version, id, symbol, period, family, degree, direction, phase, hold time, the child wave tree with pivot times, kinds, and prices, corrected times, visit time, visit ATR, and the ATR length, ATR multiple, and depth used at hold time.
+- The hold id is `HeldCount.Identity`: family, then every wave’s family, pivot times, kinds, and prices, including children.
 - Proposal search still runs. The lattice does not replace a valid hold.
 - The status says the hold lasts for this run, and that a reload needs the pasted text.
 
@@ -616,7 +625,8 @@ In scope:
 - The developing extreme may move. A newly confirmed swing may extend the hold only when the hard rules of its family still pass. A failed extension sets `Held, needs review` and names the rule. Targets of that count are not drawn. The last valid pivots stay stored.
 - The held invalidation follows the phase table. Inside one phase the level does not loosen. A phase change may move the level, and the notice names the old price, the new price, and the phase.
 - A touch of the held invalidation ends the hold. The chart returns to Proposal. It does not hold the alternate.
-- A completed hold stays `Held, complete`. The final pivot may move to a later extreme only while that extreme remains the end of the same completed wave and the hard rules still pass. The next count is not held automatically.
+- Release hold is a boolean input, default Off. Turning it On returns to Proposal for this run. A reload with Hold text still pasted holds again, so a lasting release also clears Hold text.
+- A completed hold stays `Held, complete`. The final pivot may move to a later extreme only while that extreme remains the end of the same completed wave and the hard rules still pass. Hold next count is a boolean input, default Off, and it holds the shown proposal only from `Held, complete`, and only when that proposal starts at or after the completed count’s end and has a finite invalidation. The next count is not held automatically.
 - Subdivision of a completed held wave stays. The child search runs on the open wave.
 - A held origin stays available even when the 64-swing cap would drop it.
 - Changing ATR length, ATR multiple, or depth changes the proposal. It does not rewrite the held pivots, phase, or invalidation. The hold uses the swing settings stored in the hold text.
@@ -624,7 +634,7 @@ In scope:
 
 Out of scope: scenarios, change log, pivot correction, higher frame.
 
-Done when a completed CleanImpulse hold stays at its stored end after a later bar that does not break the rules, a touch of the invalidation releases the hold, a settings change leaves the held pivots unchanged, and HeldImpulse matches the C# hold test’s end bar and invalidation. The pull request body prints both results.
+Done when the lattice impulse held on CleanImpulse, origin bar 0, end bar 5, stays complete after the HeldImpulse bars are appended, a touch of the invalidation releases the hold, a settings change leaves the held pivots unchanged, and HeldImpulse matches the C# hold test’s end bar and invalidation. The proposal primary on those later bars is a double zigzag and is not the held count. The pull request body prints both results.
 
 Drift lock: do not move a confirmed held pivot to follow a new proposal.
 
@@ -638,9 +648,10 @@ Goal: the trader can save more than one count, see why a hold changed, and corre
 
 In scope:
 
-- Scenario cap 6. Scenario text is a text-area input. The table prints scenario text to copy. At most one scenario is held.
+- Scenario cap 6. Scenario text is a text-area input. The table and `log.info` print scenario text to copy. At most one scenario is held.
+- Save shown count as scenario, Hold saved scenario, and Delete scenario are boolean inputs, default Off. Turning Save On appends the shown count to the printed scenario text. The trader pastes that text back to keep it across a reload. Saving does not hold the count.
 - An unheld scenario stays frozen at its saved pivots. Its invalidation is still checked on bar highs and lows. A touch marks that scenario invalidated and does not delete it.
-- Saving does not hold the count. Scenario id selects which saved scenario the chart shows.
+- Scenario id selects which saved scenario the chart shows.
 - Change log cap 20. Events are Hold, Release, Invalidated, Phase changed, Completed, Needs review, Corrected, and Frame marked outside. The table shows the log. A display toggle does not add an event. The log is part of the text the trader pastes back after a reload.
 - Correcting a held pivot uses two time inputs: the held pivot time, and the replacement bar time. The replacement must be a bar high or low. The catalog runs for the held family. A pass replaces the pivot and stays held. A fail keeps the previous pivots and names the rule.
 - A corrected pivot overrides the zigzag for that hold.
@@ -687,7 +698,7 @@ In scope:
 
 - Alert on invalidation and Alert on wave complete, both default Off.
 - The indicator calls `alert()` when the matching input is on. Invalidation is checked on each realtime tick against the cached price. Wave complete is set when a pivot changes from developing to confirmed.
-- Each event fires once per key: symbol, period, hold id, event type, and pivot time or invalidation price. A later hold can alert again at the same invalidation price.
+- Each event fires once per key: symbol, period, hold id, hold time, event type, and pivot time or invalidation price. A later hold can alert again at the same invalidation price. The hold time distinguishes that later hold when the structural hold id is unchanged.
 - The alert message names the symbol, the event, and the price or the pivot time.
 - The README section added in TV-25 tells the trader to create a TradingView alert on this indicator. The script cannot create that alert by itself.
 - A historical bar does not fire an alert.
@@ -710,7 +721,7 @@ In scope:
 
 - Empty bars, a window with no valid count, and a pin that admits no count each draw the status and do not raise a runtime error.
 - Drawing counts stay within 500 lines, 500 labels, and 500 boxes on NestedImpulse at depth 3 with context, channels, fibs, and targets on. If a cap is hit, the status says which drawing was capped.
-- Record the last-bar loop result on NestedImpulse at depth 3 and on a 400-bar chart window. If either exceeds the loop limit, edit this plan with the depth or window that passed, and make the chart say the requested depth was reduced.
+- Record the last-bar loop result on NestedImpulse at depth 3 and on a 400-bar chart window. If either exceeds the loop limit, edit this plan with the depth or window that passed, and make the chart say that supported depth. Do not claim the script recovers from the timeout.
 - Confirm the compiled script saves in the Pine Editor. If compilation fails the token limit, split the engine into `pine/libraries/` in this pull request, publish only if the account can publish, and record the import path. Do not split before that failure.
 - The status names the Pine limits that apply: no hover, no pixel cull, hold text must be pasted, Basic plan is unsupported.
 - Tick-size formatting on the invalidation label.
@@ -737,8 +748,8 @@ In scope:
   2. Switch to Alternate. Either a different count shows, or the chart says there is no diverse alternate.
   3. Turn on fibs and channels. The invalidation price on the line matches the table.
   4. Turn fibs off. The primary pivot bars do not change.
-  5. Replay CleanImpulse prices and confirm origin 2, end 5, invalidation 145.
-  6. Replay NestedImpulse at depth 3 and confirm origin 0, end 21, invalidation 190.
+  5. Replay CleanImpulse at the corpus settings and confirm Impulse, origin 2, end 5, invalidation 145, next wave 4.
+  6. Replay NestedImpulse at depth 3 and the corpus settings. Confirm Impulse, Minuette, origin 0, end 21, invalidation 190.
   7. Pin the CleanImpulse origin. The count uses that swing.
   8. Paste the printed hold text, reload, and confirm the hold returns.
   9. Enable Strict S-4 on a truncated-fifth fixture. The truncation disappears, and it returns when S-4 is off.
@@ -755,7 +766,8 @@ Drift lock: a failure in the manual script is fixed inside the owning pull reque
 
 | Setting | PR | Default |
 | --- | --- | --- |
-| Count | TV-05 | Preferred |
+| Count | TV-15 | Preferred. TV-05 offers Primary and Alternate only |
+| Lattice count | TV-15 | empty |
 | Wave | TV-12 | empty |
 | Show fibs | TV-12 | Off |
 | Show channels | TV-12 | On |
@@ -765,11 +777,11 @@ Drift lock: a failure in the manual script is fixed inside the owning pull reque
 | Show chart reading | TV-12 | On |
 | Show reasoning | TV-12 | Off |
 | Show invalidation | TV-11 | On |
-| Show targets | TV-11 | Off |
+| Show targets | TV-15 | Off. TV-11 adds Off and Selected. TV-15 adds Clusters and Both |
 | ATR length | TV-02 | 14 |
 | ATR multiple | TV-02 | 1.5 |
 | Window bars | TV-02 | 400 |
-| Window mode | TV-13 | Last N bars |
+| Window mode | TV-13 | Last N bars. TV-02 does not add this input |
 | Session start | TV-13 | 09:30 |
 | Session end | TV-13 | 16:00 |
 | Session time zone | TV-13 | America/New_York |
@@ -789,6 +801,8 @@ Drift lock: a failure in the manual script is fixed inside the owning pull reque
 | Span end | TV-14 | empty |
 | Pin time | TV-16 | empty |
 | Forced pivot times | TV-16 | empty |
+| Clear pin | TV-16 | Off |
+| Clear forced pivots | TV-16 | Off |
 | Higher-timeframe multiple | TV-17 | 15 |
 | Bias | TV-17 | Off |
 | Analyst mode | TV-18 | Off |
@@ -796,8 +810,14 @@ Drift lock: a failure in the manual script is fixed inside the owning pull reque
 | Analyst pivot times | TV-18 | empty |
 | Deepen selected wave | TV-18 | Off |
 | Hold text | TV-19 | empty |
+| Hold shown count | TV-19 | Off |
+| Release hold | TV-20 | Off |
+| Hold next count | TV-20 | Off |
 | Scenario text | TV-21 | empty |
 | Scenario id | TV-21 | empty |
+| Save shown count as scenario | TV-21 | Off |
+| Hold saved scenario | TV-21 | Off |
+| Delete scenario | TV-21 | Off |
 | Change log text | TV-21 | empty |
 | Held pivot time | TV-21 | empty |
 | Replacement pivot time | TV-21 | empty |
@@ -806,4 +826,4 @@ Drift lock: a failure in the manual script is fixed inside the owning pull reque
 | Alert on wave complete | TV-23 | Off |
 | Fixture | TV-02 | empty |
 
-Settings named in the Quantower README and absent here are absent because Pine cannot host them: Hover evidence, Minimum wave pixels, Pointer, Hold menu, Scenario menu, Clear menu, panel font, panel background, panel text, and the screener.
+Settings named in the Quantower README and absent here are absent because Pine cannot host them: Hover evidence, Minimum wave pixels, Pointer, the Hold menu, the Scenario menu, the Clear menu, panel font, panel background, panel text, and the screener. The boolean inputs above are the Pine form of the hold, scenario, and clear commands.
