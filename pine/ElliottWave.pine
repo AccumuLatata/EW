@@ -1,0 +1,126 @@
+//@version=6
+indicator("Elliott Wave", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500)
+
+const int CHART_CAP = 5000
+const string CAP_NOTICE = "Chart cap was hit."
+const int FIXTURE_START = 1780322400000 // 2026-06-01T14:00:00Z, unix ms
+
+atrLength = input.int(14, "ATR length", minval = 1)
+atrMultiple = input.float(1.5, "ATR multiple", minval = 0.01, step = 0.05)
+windowBars = input.int(400, "Window bars", minval = 1)
+maxSwingStep = input.int(5, "Max swing step", minval = 1, maxval = 11)
+anchorDegree = input.string("Minute", "Anchor degree", options = ["Submicro", "Micro", "Subminuette", "Minuette", "Minute", "Minor", "Intermediate", "Primary", "Cycle", "Supercycle", "Grand Supercycle"])
+depth = input.int(3, "Depth", minval = 1, maxval = 5)
+fixtureName = input.string("", "Fixture", options = ["", "CleanImpulse", "GapImpulse", "SuffixZigzag", "NestedImpulse", "DeclineThenCorrection"])
+
+var array<int> chartTime = array.new<int>()
+var array<float> chartOpen = array.new<float>()
+var array<float> chartHigh = array.new<float>()
+var array<float> chartLow = array.new<float>()
+var array<float> chartClose = array.new<float>()
+var array<float> chartVolume = array.new<float>()
+var bool chartCapHit = false
+
+if barstate.isnew
+    array.push(chartTime, time)
+    array.push(chartOpen, open)
+    array.push(chartHigh, high)
+    array.push(chartLow, low)
+    array.push(chartClose, close)
+    array.push(chartVolume, volume)
+    if array.size(chartTime) > CHART_CAP
+        array.shift(chartTime)
+        array.shift(chartOpen)
+        array.shift(chartHigh)
+        array.shift(chartLow)
+        array.shift(chartClose)
+        array.shift(chartVolume)
+        chartCapHit := true
+else if array.size(chartTime) > 0
+    int last = array.size(chartTime) - 1
+    array.set(chartTime, last, time)
+    array.set(chartOpen, last, open)
+    array.set(chartHigh, last, high)
+    array.set(chartLow, last, low)
+    array.set(chartClose, last, close)
+    array.set(chartVolume, last, volume)
+
+fixturePrices(string name) =>
+    array<float> prices = array.new<float>()
+    if name == "CleanImpulse" or name == "GapImpulse"
+        prices := array.from(100.0, 120.0, 110.0, 160.0, 145.0, 175.0)
+    else if name == "SuffixZigzag"
+        prices := array.from(90.0, 120.0, 100.0, 150.0, 125.0, 175.0)
+    else if name == "NestedImpulse"
+        prices := array.from(100.0, 130.0, 110.0, 170.0, 140.0, 190.0, 170.0, 180.0, 150.0, 180.0, 160.0, 250.0, 200.0, 300.0, 270.0, 285.0, 240.0, 280.0, 250.0, 360.0, 310.0, 400.0)
+    else if name == "DeclineThenCorrection"
+        prices := array.from(400.0, 340.0, 370.0, 280.0, 310.0, 240.0, 280.0, 255.0, 300.0)
+    prices
+
+fixtureGapAfter(string name) =>
+    name == "GapImpulse" ? 2 : -1
+
+// Point bars: open, high, low, and close equal the listed price. Times are one minute apart
+// from 2026-06-01T14:00:00Z. A gap jumps two days after the named bar, matching the corpus lock.
+loadFixture(string name, array<int> times, array<float> opens, array<float> highs, array<float> lows, array<float> closes, array<float> volumes) =>
+    array.clear(times)
+    array.clear(opens)
+    array.clear(highs)
+    array.clear(lows)
+    array.clear(closes)
+    array.clear(volumes)
+    array<float> prices = fixturePrices(name)
+    int gapAfter = fixtureGapAfter(name)
+    int stamp = FIXTURE_START
+    for i = 0 to array.size(prices) - 1
+        if gapAfter >= 0 and i == gapAfter + 1
+            stamp := array.get(times, gapAfter) + 2 * 24 * 60 * 60 * 1000
+        float price = array.get(prices, i)
+        array.push(times, stamp)
+        array.push(opens, price)
+        array.push(highs, price)
+        array.push(lows, price)
+        array.push(closes, price)
+        array.push(volumes, 1.0)
+        stamp += 60 * 1000
+
+var table status = table.new(position.top_right, 2, 8, bgcolor = color.new(color.black, 20), border_width = 1)
+
+if barstate.islast
+    bool fixtureMode = fixtureName != ""
+    int shownCount = array.size(chartTime)
+    if fixtureMode
+        array<int> fixtureTime = array.new<int>()
+        array<float> fixtureOpen = array.new<float>()
+        array<float> fixtureHigh = array.new<float>()
+        array<float> fixtureLow = array.new<float>()
+        array<float> fixtureClose = array.new<float>()
+        array<float> fixtureVolume = array.new<float>()
+        loadFixture(fixtureName, fixtureTime, fixtureOpen, fixtureHigh, fixtureLow, fixtureClose, fixtureVolume)
+        shownCount := array.size(fixtureClose)
+    table.clear(status, 0, 0, 1, 7)
+    table.cell(status, 0, 0, "Elliott Wave", text_color = color.white)
+    table.cell(status, 1, 0, fixtureMode ? fixtureName : syminfo.ticker, text_color = color.white)
+    table.cell(status, 0, 1, "Bars", text_color = color.white)
+    table.cell(status, 1, 1, str.tostring(shownCount), text_color = color.white)
+    table.cell(status, 0, 2, "Search", text_color = color.white)
+    table.cell(status, 1, 2, "Search not started.", text_color = color.white)
+    table.cell(status, 0, 3, "ATR length", text_color = color.white)
+    table.cell(status, 1, 3, str.tostring(atrLength), text_color = color.white)
+    table.cell(status, 0, 4, "ATR multiple", text_color = color.white)
+    table.cell(status, 1, 4, str.tostring(atrMultiple), text_color = color.white)
+    table.cell(status, 0, 5, "Depth", text_color = color.white)
+    table.cell(status, 1, 5, str.tostring(depth), text_color = color.white)
+    table.cell(status, 0, 6, "Anchor", text_color = color.white)
+    table.cell(status, 1, 6, anchorDegree, text_color = color.white)
+    if chartCapHit and not fixtureMode
+        table.cell(status, 0, 7, "Notice", text_color = color.white)
+        table.cell(status, 1, 7, CAP_NOTICE, text_color = color.white)
+    else if fixtureMode
+        table.cell(status, 0, 7, "Fixture settings", text_color = color.white)
+        table.cell(status, 1, 7, "ATR 3, multiple 0.05, tick 0.01", text_color = color.white)
+
+// Proof plots. The table is the chart surface. These plots let a host that returns plot values
+// read the same bar count and the search state the table prints.
+plot(fixtureName != "" ? array.size(fixturePrices(fixtureName)) : array.size(chartTime), "Bar count", display = display.data_window)
+plot(0, "Search started", display = display.data_window)

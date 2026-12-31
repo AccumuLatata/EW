@@ -1,0 +1,17 @@
+fixture=NestedImpulse
+prices=100,130,110,170,140,190,170,180,150,180,160,250,200,300,270,285,240,280,250,360,310,400
+volume=1
+tick=0.01
+atrLength=3
+atrMultiple=0.05
+window=400
+maxSwingStep=5
+start=2026-06-01T14:00:00Z
+baseline.family=Impulse
+baseline.degree=Minuette
+baseline.origin=0
+baseline.end=21
+baseline.invalidation=190
+baseline.next=the pattern is complete, and the next structure is a bearish correction
+depth=3
+anchor=Minute
