@@ -1,0 +1,13 @@
+fixture=TextbookZigzag
+prices=100,150,125,175
+volume=1
+tick=0.01
+atrLength=3
+atrMultiple=0.05
+window=400
+maxSwingStep=5
+start=2026-06-01T14:00:00Z
+csharp=Zigzag_channel_is_evidence
+family=Zigzag
+origin=0
+end=3

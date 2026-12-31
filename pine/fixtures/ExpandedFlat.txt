@@ -1,0 +1,14 @@
+fixture=ExpandedFlat
+prices=100,200,90,220
+volume=1
+tick=0.01
+atrLength=3
+atrMultiple=0.05
+window=400
+maxSwingStep=5
+start=2026-06-01T14:00:00Z
+csharp=Expanded_flat_shape
+family=ExpandedFlat
+zigzag=rejected
+origin=0
+end=3

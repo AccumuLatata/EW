@@ -1,0 +1,13 @@
+fixture=RegularFlat
+prices=100,200,110,190
+volume=1
+tick=0.01
+atrLength=3
+atrMultiple=0.05
+window=400
+maxSwingStep=5
+start=2026-06-01T14:00:00Z
+csharp=Regular_flat_shape
+families=Zigzag,RegularFlat
+origin=0
+end=3

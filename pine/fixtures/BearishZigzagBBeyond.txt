@@ -1,0 +1,11 @@
+fixture=BearishZigzagBBeyond
+prices=160,120,161,100
+volume=1
+tick=0.01
+atrLength=3
+atrMultiple=0.05
+window=400
+maxSwingStep=5
+start=2026-06-01T14:00:00Z
+csharp=Zigzag_b_beyond_the_origin_is_invalid
+zigzag=rejected
