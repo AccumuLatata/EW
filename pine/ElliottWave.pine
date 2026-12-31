@@ -456,6 +456,7 @@ var array<int> impulseP5 = array.new<int>()
 var int checkValid = -1
 var int checkTruncated = 0
 var table status = table.new(position.top_right, 5, 70, bgcolor = color.new(color.black, 20), border_width = 1)
+var table impulseTable = table.new(position.bottom_right, 3, 65, bgcolor = color.new(color.black, 20), border_width = 1)
 
 // Zigzag runs on the last bar, and again when that bar confirms. The first tick of a forming bar
 // may compute the developing extreme. A later realtime tick does not rescan.
@@ -520,7 +521,7 @@ if barstate.islast
     table.cell(status, 2, 1, "Kind", text_color = color.white)
     table.cell(status, 3, 1, "Price", text_color = color.white)
     table.cell(status, 4, 1, "State", text_color = color.white)
-    int swingCount = math.min(array.size(swingBar), 40)
+    int swingCount = array.size(swingBar)
     if swingCount > 0
         for i = 0 to swingCount - 1
             int row = i + 2
@@ -537,13 +538,17 @@ if barstate.islast
     if notice != ""
         table.cell(status, 0, 68, "Notice", text_color = color.white)
         table.cell(status, 1, 68, notice, text_color = color.white)
-    int impulseRows = math.min(array.size(impulseDir), 8)
+    table.clear(impulseTable, 0, 0, 2, 64)
+    table.cell(impulseTable, 0, 0, "Direction", text_color = color.white)
+    table.cell(impulseTable, 1, 0, "Pivots", text_color = color.white)
+    table.cell(impulseTable, 2, 0, "Fifth", text_color = color.white)
+    int impulseRows = math.min(array.size(impulseDir), 64)
     if impulseRows > 0
         for n = 0 to impulseRows - 1
-            int row = 44 + n
-            table.cell(status, 0, row, array.get(impulseDir, n) > 0 ? "bullish" : "bearish", text_color = color.white)
-            table.cell(status, 1, row, str.tostring(array.get(impulseP0, n)) + "," + str.tostring(array.get(impulseP1, n)) + "," + str.tostring(array.get(impulseP2, n)) + "," + str.tostring(array.get(impulseP3, n)) + "," + str.tostring(array.get(impulseP4, n)) + "," + str.tostring(array.get(impulseP5, n)), text_color = color.white)
-            table.cell(status, 2, row, array.get(impulseTrunc, n) == 1 ? "truncated" : "not truncated", text_color = color.white)
+            int row = n + 1
+            table.cell(impulseTable, 0, row, array.get(impulseDir, n) > 0 ? "bullish" : "bearish", text_color = color.white)
+            table.cell(impulseTable, 1, row, str.tostring(array.get(impulseP0, n)) + "," + str.tostring(array.get(impulseP1, n)) + "," + str.tostring(array.get(impulseP2, n)) + "," + str.tostring(array.get(impulseP3, n)) + "," + str.tostring(array.get(impulseP4, n)) + "," + str.tostring(array.get(impulseP5, n)), text_color = color.white)
+            table.cell(impulseTable, 2, row, array.get(impulseTrunc, n) == 1 ? "truncated" : "not truncated", text_color = color.white)
     if checkValid >= 0
         table.cell(status, 0, 67, "Check", text_color = color.white)
         table.cell(status, 1, 67, checkValid == 1 ? "valid" : "invalid", text_color = color.white)
