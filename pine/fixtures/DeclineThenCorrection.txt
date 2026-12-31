@@ -1,0 +1,17 @@
+fixture=DeclineThenCorrection
+prices=400,340,370,280,310,240,280,255,300
+volume=1
+tick=0.01
+atrLength=3
+atrMultiple=0.05
+window=400
+maxSwingStep=5
+start=2026-06-01T14:00:00Z
+baseline.family=BarrierTriangle
+baseline.degree=Subminuette
+baseline.origin=3
+baseline.end=8
+baseline.invalidation=262.5
+baseline.next=the pattern is complete, and the next structure is a bearish motive wave in the direction of the larger trend
+depth=1
+anchor=Minute
