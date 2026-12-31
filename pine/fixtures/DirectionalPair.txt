@@ -1,0 +1,13 @@
+fixture=DirectionalPair
+csharp=Directional_two_zigzags_are_not_a_double_three
+prices=100,130,110,150,120,160,140,180
+volume=1
+tick=0.01
+atrLength=3
+atrMultiple=0.05
+window=400
+maxSwingStep=5
+start=2026-06-01T14:00:00Z
+family=DoubleZigzag
+endPrice=180
+doubleThree=false

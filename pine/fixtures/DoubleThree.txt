@@ -1,0 +1,12 @@
+fixture=DoubleThree
+csharp=Double_three_is_sideways_wxy
+prices=100,150,120,160,140,155,145,158
+volume=1
+tick=0.01
+atrLength=3
+atrMultiple=0.05
+window=400
+maxSwingStep=5
+start=2026-06-01T14:00:00Z
+family=DoubleThree
+endPrice=158
