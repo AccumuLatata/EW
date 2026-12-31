@@ -1129,6 +1129,25 @@ corrText(int n) =>
             pivotLine := slot == 0 ? str.tostring(bar) : pivotLine + "," + str.tostring(bar)
     pivotLine
 
+var int measuredDegree = -1
+
+motiveGlyph(int degree, int wave) =>
+    string one = wave == 1 ? "1" : wave == 2 ? "2" : wave == 3 ? "3" : wave == 4 ? "4" : "5"
+    string roman = wave == 1 ? "I" : wave == 2 ? "II" : wave == 3 ? "III" : wave == 4 ? "IV" : "V"
+    string small = wave == 1 ? "i" : wave == 2 ? "ii" : wave == 3 ? "iii" : wave == 4 ? "iv" : "v"
+    degree >= 8 ? "((" + roman + "))" : degree == 7 ? "(" + roman + ")" : degree == 5 ? one : degree == 4 ? "((" + small + "))" : degree == 3 ? "(" + small + ")" : degree == 2 ? small : degree == 1 ? small + " Micro" : degree == 0 ? small + " Submicro" : "(" + one + ")"
+
+correctiveGlyph(int degree, int wave) =>
+    string one = wave == 1 ? "A" : wave == 2 ? "B" : wave == 3 ? "C" : wave == 4 ? "D" : "E"
+    string small = wave == 1 ? "a" : wave == 2 ? "b" : wave == 3 ? "c" : wave == 4 ? "d" : "e"
+    degree >= 8 ? "((" + small + "))" : degree == 7 ? "(" + small + ")" : degree == 5 ? one : degree == 4 ? "((" + small + "))" : degree == 3 ? "(" + small + ")" : degree == 2 ? small : degree == 1 ? small + " Micro" : degree == 0 ? small + " Submicro" : "(" + one + ")"
+
+degreeLetter(int degree, string letter) =>
+    string sample = correctiveGlyph(degree, 1)
+    string source = str.contains(sample, "A") ? "A" : "a"
+    string target = source == "A" ? str.upper(letter) : str.lower(letter)
+    str.replace(sample, source, target)
+
 drawCorrective(int n) =>
     clearWaveDrawings()
     if n >= 0
@@ -1142,26 +1161,26 @@ drawCorrective(int n) =>
             array.push(waveLines, line.new(array.get(analysisTime, fromBar), array.get(swingPrice, fromIndex), array.get(analysisTime, toBar), array.get(swingPrice, toIndex), xloc = xloc.bar_time, color = color.orange, width = 2))
             string glyph = ""
             if family == 2 or (family >= 5 and family <= 7)
-                glyph := slot == 1 ? "(A)" : slot == 2 ? "(B)" : slot == 3 ? "(C)" : ""
+                glyph := slot >= 1 and slot <= 3 ? correctiveGlyph(measuredDegree < 0 ? 6 : measuredDegree, slot) : ""
             else if family == 3
-                glyph := slot == 3 ? "(W)" : slot == 4 ? "(X)" : slot == 7 ? "(Y)" : ""
+                glyph := slot == 3 ? degreeLetter(measuredDegree < 0 ? 6 : measuredDegree, "W") : slot == 4 ? degreeLetter(measuredDegree < 0 ? 6 : measuredDegree, "X") : slot == 7 ? degreeLetter(measuredDegree < 0 ? 6 : measuredDegree, "Y") : ""
             else if family == 4
-                glyph := slot == 3 ? "(W)" : slot == 4 or slot == 8 ? "(X)" : slot == 7 ? "(Y)" : slot == 11 ? "(Z)" : ""
+                glyph := slot == 3 ? degreeLetter(measuredDegree < 0 ? 6 : measuredDegree, "W") : slot == 4 or slot == 8 ? degreeLetter(measuredDegree < 0 ? 6 : measuredDegree, "X") : slot == 7 ? degreeLetter(measuredDegree < 0 ? 6 : measuredDegree, "Y") : slot == 11 ? degreeLetter(measuredDegree < 0 ? 6 : measuredDegree, "Z") : ""
             else if family >= 8 and family <= 10
-                glyph := slot == 1 ? "(A)" : slot == 2 ? "(B)" : slot == 3 ? "(C)" : slot == 4 ? "(D)" : slot == 5 ? "(E)" : ""
+                glyph := slot >= 1 and slot <= 5 ? correctiveGlyph(measuredDegree < 0 ? 6 : measuredDegree, slot) : ""
             else if family == 11 or family == 12
                 int kid1 = array.get(corrKid1, n)
                 int kid2 = array.get(corrKid2, n)
                 if slot == kid1 - 1
-                    glyph := "(W)"
+                    glyph := degreeLetter(measuredDegree < 0 ? 6 : measuredDegree, "W")
                 else if slot == kid1
-                    glyph := "(X)"
+                    glyph := degreeLetter(measuredDegree < 0 ? 6 : measuredDegree, "X")
                 else if slot == kid1 + kid2 - 1
-                    glyph := "(Y)"
+                    glyph := degreeLetter(measuredDegree < 0 ? 6 : measuredDegree, "Y")
                 else if family == 12 and slot == kid1 + kid2
-                    glyph := "(X)"
+                    glyph := degreeLetter(measuredDegree < 0 ? 6 : measuredDegree, "X")
                 else if family == 12 and slot == len - 1
-                    glyph := "(Z)"
+                    glyph := degreeLetter(measuredDegree < 0 ? 6 : measuredDegree, "Z")
             if glyph != ""
                 array.push(waveLabels, label.new(array.get(analysisTime, toBar), array.get(swingPrice, toIndex), glyph, xloc = xloc.bar_time, style = label.style_none, textcolor = color.orange))
         if family >= 8 and family <= 10
@@ -1185,7 +1204,7 @@ drawImpulse(int n) =>
             int fromBar = impulsePivot(n, slot - 1)
             int toBar = impulsePivot(n, slot)
             array.push(waveLines, line.new(array.get(analysisTime, fromBar), pivotPrice(fromBar), array.get(analysisTime, toBar), pivotPrice(toBar), xloc = xloc.bar_time, color = color.orange, width = 2))
-            string glyph = slot == 1 ? "(1)" : slot == 2 ? "(2)" : slot == 3 ? "(3)" : slot == 4 ? "(4)" : "(5)"
+            string glyph = motiveGlyph(measuredDegree < 0 ? 6 : measuredDegree, slot)
             bool hollow = slot == 5 and pivotDeveloping(toBar)
             array.push(waveLabels, label.new(array.get(analysisTime, toBar), pivotPrice(toBar), glyph, xloc = xloc.bar_time, style = hollow ? label.style_circle : label.style_none, color = hollow ? color.new(color.orange, 100) : color.new(color.orange, 100), textcolor = color.orange))
     true
@@ -1200,10 +1219,1136 @@ drawDiagonal(int n) =>
             int fromBar = diagonalPivot(n, slot - 1)
             int toBar = diagonalPivot(n, slot)
             array.push(waveLines, line.new(array.get(analysisTime, fromBar), pivotPrice(fromBar), array.get(analysisTime, toBar), pivotPrice(toBar), xloc = xloc.bar_time, color = color.orange, width = 2))
-            string glyph = slot == 1 ? "(1)" : slot == 2 ? "(2)" : slot == 3 ? "(3)" : slot == 4 ? "(4)" : "(5)"
+            string glyph = motiveGlyph(measuredDegree < 0 ? 6 : measuredDegree, slot)
             bool hollow = slot == 5 and pivotDeveloping(toBar)
             array.push(waveLabels, label.new(array.get(analysisTime, toBar), pivotPrice(toBar), glyph, xloc = xloc.bar_time, style = hollow ? label.style_circle : label.style_none, color = hollow ? color.new(color.orange, 100) : color.new(color.orange, 100), textcolor = color.orange))
     true
+
+var array<int> nestFamily = array.new<int>()
+var array<int> nestDir = array.new<int>()
+var array<int> nestOrigin = array.new<int>()
+var array<int> nestEnd = array.new<int>()
+var array<int> nestPathStart = array.new<int>()
+var array<int> nestLen = array.new<int>()
+var array<int> nestPath = array.new<int>()
+var array<int> nestChildStart = array.new<int>()
+var array<int> nestChildCount = array.new<int>()
+var array<int> nestChild = array.new<int>()
+var array<int> nestDegree = array.new<int>()
+var array<int> nestStyle = array.new<int>()
+var array<int> nestRunning = array.new<int>()
+var array<float> nestScore = array.new<float>()
+var array<int> nestPool = array.new<int>()
+var array<int> nestFound = array.new<int>()
+var array<int> majorBar = array.new<int>()
+var array<int> endpointBar = array.new<int>()
+var array<int> recoverBar = array.new<int>()
+var array<float> recoverPrice = array.new<float>()
+var int nestedIndex = -1
+var int finishedDepth = 1
+var int shownDepth = 1
+var string depthNotice = ""
+var int wave3Rejected = 0
+var int wave2TriangleRejected = 0
+var int nestedWave3 = 0
+var int nestedWave2 = 0
+var int completedImpulse = 0
+var array<int> foundBucketStart = array.new<int>()
+var array<int> foundBucket = array.new<int>()
+var array<int> poolBucketStart = array.new<int>()
+var array<int> poolBucket = array.new<int>()
+
+degreeIndex(string name) =>
+    name == "Submicro" ? 0 : name == "Micro" ? 1 : name == "Subminuette" ? 2 : name == "Minuette" ? 3 : name == "Minute" ? 4 : name == "Minor" ? 5 : name == "Intermediate" ? 6 : name == "Primary" ? 7 : name == "Cycle" ? 8 : name == "Supercycle" ? 9 : name == "Grand Supercycle" ? 10 : 4
+
+degreeName(int index) =>
+    index == 0 ? "Submicro" : index == 1 ? "Micro" : index == 2 ? "Subminuette" : index == 3 ? "Minuette" : index == 4 ? "Minute" : index == 5 ? "Minor" : index == 6 ? "Intermediate" : index == 7 ? "Primary" : index == 8 ? "Cycle" : index == 9 ? "Supercycle" : index == 10 ? "Grand Supercycle" : "Minute"
+
+lowerDegree(int index, int steps) =>
+    math.max(0, index - math.max(0, steps))
+
+swingIndexOf(int bar) =>
+    int found = -1
+    int count = array.size(swingBar)
+    if count > 0
+        for i = 0 to count - 1
+            if array.get(swingBar, i) == bar
+                found := i
+    found
+
+nestBar(int index) =>
+    index < array.size(swingBar) ? array.get(swingBar, index) : array.get(recoverBar, index - array.size(swingBar))
+
+nestSwingPrice(int index) =>
+    index < array.size(swingBar) ? array.get(swingPrice, index) : array.get(recoverPrice, index - array.size(swingBar))
+
+nestIndexOf(int bar, float price) =>
+    int found = swingIndexOf(bar)
+    if found < 0
+        int base = array.size(swingBar)
+        if array.size(recoverBar) > 0
+            for i = 0 to array.size(recoverBar) - 1
+                if found < 0 and array.get(recoverBar, i) == bar
+                    found := base + i
+        if found < 0
+            array.push(recoverBar, bar)
+            array.push(recoverPrice, price)
+            found := base + array.size(recoverBar) - 1
+    found
+
+isMotiveFamily(int family) =>
+    family == 1 or family == 13 or family == 14
+
+isFlatFamily(int family) =>
+    family >= 5 and family <= 7
+
+isComboFamily(int family) =>
+    family == 3 or family == 4 or family == 11 or family == 12
+
+clearNest() =>
+    array.clear(nestFamily)
+    array.clear(nestDir)
+    array.clear(nestOrigin)
+    array.clear(nestEnd)
+    array.clear(nestPathStart)
+    array.clear(nestLen)
+    array.clear(nestPath)
+    array.clear(nestChildStart)
+    array.clear(nestChildCount)
+    array.clear(nestChild)
+    array.clear(nestDegree)
+    array.clear(nestStyle)
+    array.clear(nestRunning)
+    array.clear(nestScore)
+    array.clear(nestPool)
+    array.clear(nestFound)
+    true
+
+pushNest(int family, int direction, array<int> pivots, array<int> children, int degree, int style, int running) =>
+    int origin = array.get(pivots, 0)
+    int finish = array.get(pivots, array.size(pivots) - 1)
+    array.push(nestFamily, family)
+    array.push(nestDir, direction)
+    array.push(nestOrigin, origin)
+    array.push(nestEnd, finish)
+    array.push(nestPathStart, array.size(nestPath))
+    array.push(nestLen, array.size(pivots))
+    for i = 0 to array.size(pivots) - 1
+        array.push(nestPath, array.get(pivots, i))
+    array.push(nestChildStart, array.size(nestChild))
+    array.push(nestChildCount, array.size(children))
+    if array.size(children) > 0
+        for i = 0 to array.size(children) - 1
+            array.push(nestChild, array.get(children, i))
+    array.push(nestDegree, degree)
+    array.push(nestStyle, style)
+    array.push(nestRunning, running)
+    array.push(nestScore, 0.0)
+    array.size(nestFamily) - 1
+
+nestPivot(int n, int slot) =>
+    array.get(nestPath, array.get(nestPathStart, n) + slot)
+
+nestChildAt(int n, int slot) =>
+    array.get(nestChild, array.get(nestChildStart, n) + slot)
+
+patternMayPass(int n) =>
+    int family = array.get(nestFamily, n)
+    bool allowed = (family == 6 or family == 7) or (isTriangleFamily(family) and array.get(nestRunning, n) == 1)
+    allowed
+
+mayPassOrigin(int n) =>
+    bool allowed = patternMayPass(n)
+    array<int> pending = array.new<int>()
+    array.push(pending, n)
+    int guard = 0
+    while array.size(pending) > 0 and guard < 64
+        guard += 1
+        int current = array.pop(pending)
+        if patternMayPass(current)
+            allowed := true
+        if isComboFamily(array.get(nestFamily, current)) and array.get(nestChildCount, current) > 0
+            for i = 0 to array.get(nestChildCount, current) - 1
+                array.push(pending, nestChildAt(current, i))
+    allowed
+
+beyondOriginAllowed(int n, int pivotIndex) =>
+    int family = array.get(nestFamily, n)
+    bool allowed = false
+    int owner = n
+    int local = pivotIndex
+    if isComboFamily(family) and array.get(nestChildCount, n) > 0
+        int offset = 0
+        for i = 0 to array.get(nestChildCount, n) - 1
+            int child = nestChildAt(n, i)
+            int childLen = array.get(nestLen, child)
+            if local >= childLen
+                local -= childLen
+            else if owner == n
+                owner := child
+            offset += childLen
+    int ownerFamily = array.get(nestFamily, owner)
+    if local == 2 and (ownerFamily == 2 or isFlatFamily(ownerFamily) or isTriangleFamily(ownerFamily)) and mayPassOrigin(owner)
+        allowed := true
+    allowed
+
+childContained(int parentDir, float parentOrigin, int child) =>
+    int start = array.get(nestOrigin, child)
+    int finish = array.get(nestEnd, child)
+    bool ok = start >= 0 and finish >= start
+    int len = array.get(nestLen, child)
+    if ok and len > 0
+        for i = 0 to len - 1
+            int pivot = nestPivot(child, i)
+            if pivot < start or pivot > finish
+                ok := false
+            float price = array.get(swingPrice, pivot)
+            bool beyond = parentDir > 0 ? priceLess(price, parentOrigin) : priceGreater(price, parentOrigin)
+            if beyond and not beyondOriginAllowed(child, i)
+                ok := false
+    ok
+
+leadingMotive(int child) =>
+    int family = array.get(nestFamily, child)
+    family == 1 or ((family == 13 or family == 14) and array.get(nestStyle, child) == 2)
+
+endingMotive(int child) =>
+    int family = array.get(nestFamily, child)
+    family == 1 or ((family == 13 or family == 14) and array.get(nestStyle, child) == 1)
+
+structureAllows(int parent, int slot, int child, int style) =>
+    int family = array.get(nestFamily, child)
+    bool allowed = false
+    if parent == 13 or parent == 14
+        int number = slot
+        if style == 1
+            allowed := family == 2
+        else if style == 2
+            if family == 13 or family == 14
+                allowed := array.get(nestStyle, child) == 2 ? leadingDiagonalAllowed(slot) : array.get(nestStyle, child) == 1 and endingDiagonalAllowed(slot)
+            else
+                bool actionary = number == 1 or number == 3 or number == 5
+                if not isMotiveFamily(family) and (not isTriangleFamily(family) or triangleAllowed(slot))
+                    allowed := true
+                if actionary and family == 1
+                    allowed := true
+    else if isComboFamily(parent)
+        if not isMotiveFamily(family)
+            if isTriangleFamily(family)
+                allowed := (slot == 11 or slot == 12) and triangleAllowed(slot)
+            else
+                allowed := slot == 6 or slot == 11 or slot == 12
+    else if isTriangleFamily(parent)
+        if not isMotiveFamily(family)
+            if isTriangleFamily(family)
+                allowed := slot == 10 and triangleAllowed(slot)
+            else
+                allowed := slot >= 6 and slot <= 10
+    else if parent == 1
+        if slot == 1
+            allowed := leadingMotive(child)
+        else if slot == 3
+            allowed := family == 1
+        else if slot == 5
+            allowed := endingMotive(child)
+        else if slot == 2 or slot == 4
+            allowed := not isMotiveFamily(family) and (not isTriangleFamily(family) or triangleAllowed(slot))
+    else if parent == 2
+        if slot == 6
+            allowed := leadingMotive(child)
+        else if slot == 7
+            allowed := not isMotiveFamily(family) and (not isTriangleFamily(family) or triangleAllowed(slot))
+        else if slot == 8
+            allowed := endingMotive(child)
+    else if isFlatFamily(parent)
+        if slot == 6
+            allowed := not isMotiveFamily(family) and not isTriangleFamily(family)
+        else if slot == 7
+            allowed := not isMotiveFamily(family) and (not isTriangleFamily(family) or triangleAllowed(slot))
+        else if slot == 8
+            allowed := endingMotive(child)
+    allowed
+
+looseDiagonal(int slot, int child) =>
+    int family = array.get(nestFamily, child)
+    bool allowed = false
+    if isTriangleFamily(family)
+        allowed := slot == 4
+    else if slot == 2 or slot == 4
+        allowed := family != 1 and family != 13 and family != 14
+    else
+        allowed := family == 1 or family == 2 or isFlatFamily(family) or family == 13 or family == 14
+    allowed
+
+labelDiagonal(array<int> legs) =>
+    int style = 1
+    if array.size(legs) == 5
+        bool allZigzag = true
+        bool fiveThree = true
+        bool allThree = true
+        for i = 0 to 4
+            int family = array.get(nestFamily, array.get(legs, i))
+            if family != 2
+                allZigzag := false
+            bool motive = isMotiveFamily(family)
+            bool corrective = not motive
+            if i % 2 == 0
+                fiveThree := fiveThree and motive
+            else
+                fiveThree := fiveThree and corrective
+            allThree := allThree and corrective
+        if allZigzag
+            style := 1
+        else if fiveThree or allThree
+            style := 2
+        else
+            style := 0
+    style
+
+pricesClear(int child, int direction, float bound) =>
+    bool ok = true
+    array<int> pending = array.new<int>()
+    array.push(pending, child)
+    int guard = 0
+    while array.size(pending) > 0 and guard < 64
+        guard += 1
+        int current = array.pop(pending)
+        int len = array.get(nestLen, current)
+        if len > 0
+            for i = 0 to len - 1
+                float price = array.get(swingPrice, nestPivot(current, i))
+                if direction > 0 ? not priceGreater(price, bound) : not priceLess(price, bound)
+                    ok := false
+        if array.get(nestChildCount, current) > 0
+            for i = 0 to array.get(nestChildCount, current) - 1
+                array.push(pending, nestChildAt(current, i))
+    ok
+
+pivotKey(int n) =>
+    string key = str.tostring(array.get(nestFamily, n)) + ":" + str.tostring(array.get(nestDir, n))
+    int len = array.get(nestLen, n)
+    if len > 0
+        for i = 0 to len - 1
+            key := key + "," + str.tostring(array.get(swingBar, nestPivot(n, i)))
+    key
+
+findPivotMatch(int family, int direction, array<int> bars) =>
+    int found = -1
+    int count = array.size(nestPool)
+    if count > 0
+        for i = 0 to count - 1
+            int n = array.get(nestPool, i)
+            if found < 0 and array.get(nestFamily, n) == family and array.get(nestDir, n) == direction and array.get(nestLen, n) == array.size(bars)
+                bool same = true
+                for slot = 0 to array.size(bars) - 1
+                    if array.get(swingBar, nestPivot(n, slot)) != array.get(bars, slot)
+                        same := false
+                if same
+                    found := n
+    found
+
+connectorAllowed(int family, array<int> actionary) =>
+    bool ok = true
+    int last = array.size(actionary) - 1
+    if last > 0
+        for i = 0 to last - 1
+            int left = array.get(actionary, i)
+            int right = array.get(actionary, i + 1)
+            int slot = i == last - 1 ? 12 : 6
+            bool any = false
+            bool allowed = false
+            int connectorOrigin = array.get(nestEnd, left)
+            int poolStart = connectorOrigin >= 0 and connectorOrigin + 1 < array.size(poolBucketStart) ? array.get(poolBucketStart, connectorOrigin) : 0
+            int poolStop = connectorOrigin >= 0 and connectorOrigin + 1 < array.size(poolBucketStart) ? array.get(poolBucketStart, connectorOrigin + 1) : 0
+            if poolStart < poolStop
+                for p = poolStart to poolStop - 1
+                    int pattern = array.get(poolBucket, p)
+                    if array.get(nestEnd, pattern) == array.get(nestOrigin, right) and array.get(nestDir, pattern) != array.get(nestDir, left)
+                        any := true
+                        bool fits = structureAllows(family, slot, pattern, 0)
+                        if fits and slot == 12
+                            int triangles = isTriangleFamily(array.get(nestFamily, pattern)) ? 1 : 0
+                            for a = 0 to array.size(actionary) - 1
+                                if isTriangleFamily(array.get(nestFamily, array.get(actionary, a)))
+                                    triangles += 1
+                            fits := triangles <= 1
+                            if fits and triangles == 1
+                                bool lastActionary = isTriangleFamily(array.get(nestFamily, array.get(actionary, array.size(actionary) - 1)))
+                                bool xTriangle = isTriangleFamily(array.get(nestFamily, pattern))
+                                fits := lastActionary or xTriangle
+                                if lastActionary and not triangleAllowed(11)
+                                    fits := false
+                                if xTriangle and not triangleAllowed(12)
+                                    fits := false
+                        if fits
+                            allowed := true
+            int foundStart = connectorOrigin >= 0 and connectorOrigin + 1 < array.size(foundBucketStart) ? array.get(foundBucketStart, connectorOrigin) : 0
+            int foundStop = connectorOrigin >= 0 and connectorOrigin + 1 < array.size(foundBucketStart) ? array.get(foundBucketStart, connectorOrigin + 1) : 0
+            if foundStart < foundStop
+                for p = foundStart to foundStop - 1
+                    int pattern = array.get(foundBucket, p)
+                    if array.get(nestEnd, pattern) == array.get(nestOrigin, right) and array.get(nestDir, pattern) != array.get(nestDir, left)
+                        any := true
+                        bool fitsFound = structureAllows(family, slot, pattern, 0)
+                        if fitsFound and slot == 12
+                            int trianglesFound = isTriangleFamily(array.get(nestFamily, pattern)) ? 1 : 0
+                            for a = 0 to array.size(actionary) - 1
+                                if isTriangleFamily(array.get(nestFamily, array.get(actionary, a)))
+                                    trianglesFound += 1
+                            fitsFound := trianglesFound <= 1
+                            if fitsFound and trianglesFound == 1
+                                bool lastActionaryFound = isTriangleFamily(array.get(nestFamily, array.get(actionary, array.size(actionary) - 1)))
+                                bool xTriangleFound = isTriangleFamily(array.get(nestFamily, pattern))
+                                fitsFound := lastActionaryFound or xTriangleFound
+                                if lastActionaryFound and not triangleAllowed(11)
+                                    fitsFound := false
+                                if xTriangleFound and not triangleAllowed(12)
+                                    fitsFound := false
+                        if fitsFound
+                            allowed := true
+            if any and not allowed
+                ok := false
+    ok
+
+dropIllegalCombos() =>
+    array<int> kept = array.new<int>()
+    int count = array.size(nestPool)
+    if count > 0
+        for i = 0 to count - 1
+            int n = array.get(nestPool, i)
+            bool keep = true
+            if isComboFamily(array.get(nestFamily, n)) and array.get(nestChildCount, n) > 0
+                array<int> actionary = array.new<int>()
+                for c = 0 to array.get(nestChildCount, n) - 1
+                    array.push(actionary, nestChildAt(n, c))
+                keep := connectorAllowed(array.get(nestFamily, n), actionary)
+            if keep
+                array.push(kept, n)
+    array.clear(nestPool)
+    if array.size(kept) > 0
+        for i = 0 to array.size(kept) - 1
+            array.push(nestPool, array.get(kept, i))
+    true
+
+bestFromStart() =>
+    array<int> kept = array.new<int>()
+    int count = array.size(nestPool)
+    if count > 0
+        for i = 0 to count - 1
+            int n = array.get(nestPool, i)
+            int seen = 0
+            if array.size(kept) > 0
+                for k = 0 to array.size(kept) - 1
+                    int other = array.get(kept, k)
+                    if array.get(nestOrigin, other) == array.get(nestOrigin, n) and array.get(nestFamily, other) == array.get(nestFamily, n)
+                        seen += 1
+            if seen < 1
+                array.push(kept, n)
+    array.clear(nestPool)
+    if array.size(kept) > 0
+        for i = 0 to array.size(kept) - 1
+            array.push(nestPool, array.get(kept, i))
+    true
+
+takeBest(array<int> assembled) =>
+    array.clear(nestPool)
+    int count = array.size(assembled)
+    if count > 0 and count <= 8
+        for i = 0 to count - 1
+            array.push(nestPool, array.get(assembled, i))
+    else if count > 8
+        for i = 0 to count - 1
+            int n = array.get(assembled, i)
+            int seen = 0
+            if array.size(nestPool) > 0
+                for k = 0 to array.size(nestPool) - 1
+                    int other = array.get(nestPool, k)
+                    if array.get(nestOrigin, other) == array.get(nestOrigin, n) and array.get(nestEnd, other) == array.get(nestEnd, n) and array.get(nestFamily, other) == array.get(nestFamily, n)
+                        seen += 1
+            if seen < 8
+                array.push(nestPool, n)
+    true
+
+addBeam(array<int> origins, array<int> ats, array<int> counts, array<int> dirs, array<int> l0, array<int> l1, array<int> l2, array<int> l3, array<int> l4, int origin, int at, int count, int direction, int c0, int c1, int c2, int c3, int c4) =>
+    int same = 0
+    int size = array.size(origins)
+    if size > 0
+        for i = 0 to size - 1
+            if array.get(origins, i) == origin and array.get(ats, i) == at
+                same += 1
+    if same < 8
+        array.push(origins, origin)
+        array.push(ats, at)
+        array.push(counts, count)
+        array.push(dirs, direction)
+        array.push(l0, c0)
+        array.push(l1, c1)
+        array.push(l2, c2)
+        array.push(l3, c3)
+        array.push(l4, c4)
+    true
+
+slotFor(int mode, int leg) =>
+    mode == 4 ? 6 + leg : mode == 2 or mode == 3 ? 6 + leg : leg + 1
+
+legAllowed(int mode, int slot, int child) =>
+    mode == 5 ? looseDiagonal(slot, child) : mode == 1 ? structureAllows(1, slot, child, 0) : mode == 2 ? structureAllows(2, slot, child, 0) : mode == 3 ? structureAllows(5, slot, child, 0) : structureAllows(8, slot, child, 0)
+
+impulsePrefix(array<int> legs, int direction) =>
+    bool ok = true
+    int count = array.size(legs)
+    if count >= 2
+        float origin = array.get(swingPrice, array.get(nestOrigin, array.get(legs, 0)))
+        float wave1 = array.get(swingPrice, array.get(nestEnd, array.get(legs, 0)))
+        for i = 1 to count - 1
+            float finish = array.get(swingPrice, array.get(nestEnd, array.get(legs, i)))
+            if i == 1 and (direction > 0 ? not priceGreater(finish, origin) : not priceLess(finish, origin))
+                ok := false
+            if (i == 2 or i == 3) and (direction > 0 ? not priceGreater(finish, wave1) : not priceLess(finish, wave1))
+                ok := false
+    ok
+
+rebuildFoundBuckets() =>
+    array.clear(foundBucketStart)
+    array.clear(foundBucket)
+    int swings = array.size(swingBar)
+    if swings > 0
+        for i = 0 to swings - 1
+            array.push(foundBucketStart, array.size(foundBucket))
+            int count = array.size(nestFound)
+            if count > 0
+                for n = 0 to count - 1
+                    int index = array.get(nestFound, n)
+                    if array.get(nestOrigin, index) == i
+                        array.push(foundBucket, index)
+        array.push(foundBucketStart, array.size(foundBucket))
+    true
+
+rebuildPoolBuckets() =>
+    array.clear(poolBucketStart)
+    array.clear(poolBucket)
+    int swings = array.size(swingBar)
+    if swings > 0
+        for i = 0 to swings - 1
+            array.push(poolBucketStart, array.size(poolBucket))
+            int count = array.size(nestPool)
+            if count > 0
+                for n = 0 to count - 1
+                    int index = array.get(nestPool, n)
+                    if array.get(nestOrigin, index) == i
+                        array.push(poolBucket, index)
+        array.push(poolBucketStart, array.size(poolBucket))
+    true
+
+chainMode(int mode, int degree, array<int> assembled) =>
+    int legsNeeded = mode == 4 or mode == 1 or mode == 5 ? 5 : 3
+    array<int> origins = array.new<int>()
+    array<int> ats = array.new<int>()
+    array<int> counts = array.new<int>()
+    array<int> dirs = array.new<int>()
+    array<int> l0 = array.new<int>()
+    array<int> l1 = array.new<int>()
+    array<int> l2 = array.new<int>()
+    array<int> l3 = array.new<int>()
+    array<int> l4 = array.new<int>()
+    rebuildPoolBuckets()
+    int poolCount = array.size(nestPool)
+    if poolCount > 0
+        for i = 0 to poolCount - 1
+            int child = array.get(nestPool, i)
+            int slot = slotFor(mode, 0)
+            if legAllowed(mode, slot, child)
+                int start = array.get(nestOrigin, child)
+                int finish = array.get(nestEnd, child)
+                if finish > start
+                    addBeam(origins, ats, counts, dirs, l0, l1, l2, l3, l4, start, finish, 1, array.get(nestDir, child), child, -1, -1, -1, -1)
+    for leg = 1 to legsNeeded - 1
+        array<int> nextOrigin = array.new<int>()
+        array<int> nextAt = array.new<int>()
+        array<int> nextCount = array.new<int>()
+        array<int> nextDir = array.new<int>()
+        array<int> n0 = array.new<int>()
+        array<int> n1 = array.new<int>()
+        array<int> n2 = array.new<int>()
+        array<int> n3 = array.new<int>()
+        array<int> n4 = array.new<int>()
+        int stage = array.size(origins)
+        if stage > 0 and poolCount > 0
+            for s = 0 to stage - 1
+                int at = array.get(ats, s)
+                int bucketStart = at >= 0 and at + 1 < array.size(poolBucketStart) ? array.get(poolBucketStart, at) : 0
+                int bucketStop = at >= 0 and at + 1 < array.size(poolBucketStart) ? array.get(poolBucketStart, at + 1) : 0
+                if bucketStart < bucketStop
+                    for p = bucketStart to bucketStop - 1
+                        int child = array.get(poolBucket, p)
+                        int direction = array.get(dirs, s)
+                        bool same = array.get(nestDir, child) == direction
+                        bool directionOk = leg % 2 == 1 ? not same : same
+                        int slot = slotFor(mode, leg)
+                        if directionOk and legAllowed(mode, slot, child) and array.get(nestEnd, child) > array.get(ats, s)
+                            array<int> legs = array.new<int>()
+                            array.push(legs, array.get(l0, s))
+                            if leg >= 1
+                                array.push(legs, leg == 1 ? child : array.get(l1, s))
+                            if leg >= 2
+                                array.push(legs, leg == 2 ? child : array.get(l2, s))
+                            if leg >= 3
+                                array.push(legs, leg == 3 ? child : array.get(l3, s))
+                            if leg >= 4
+                                array.push(legs, child)
+                            bool contained = true
+                            float parentOrigin = array.get(swingPrice, array.get(nestOrigin, array.get(legs, 0)))
+                            for c = 0 to array.size(legs) - 1
+                                if not childContained(direction, parentOrigin, array.get(legs, c))
+                                    contained := false
+                            bool prefix = mode != 1 or impulsePrefix(legs, direction)
+                            if contained and prefix
+                                addBeam(nextOrigin, nextAt, nextCount, nextDir, n0, n1, n2, n3, n4, array.get(origins, s), array.get(nestEnd, child), leg + 1, direction, array.get(legs, 0), array.size(legs) > 1 ? array.get(legs, 1) : -1, array.size(legs) > 2 ? array.get(legs, 2) : -1, array.size(legs) > 3 ? array.get(legs, 3) : -1, array.size(legs) > 4 ? array.get(legs, 4) : -1)
+        origins := nextOrigin
+        ats := nextAt
+        counts := nextCount
+        dirs := nextDir
+        l0 := n0
+        l1 := n1
+        l2 := n2
+        l3 := n3
+        l4 := n4
+        if array.size(origins) == 0
+            break
+    int done = array.size(origins)
+    if done > 0
+        for s = 0 to done - 1
+            if array.get(counts, s) == legsNeeded
+                array<int> legs = array.from(array.get(l0, s), array.get(l1, s), array.get(l2, s))
+                if legsNeeded == 5
+                    array.push(legs, array.get(l3, s))
+                    array.push(legs, array.get(l4, s))
+                array<int> ends = array.new<int>()
+                array.push(ends, array.get(nestOrigin, array.get(legs, 0)))
+                for c = 0 to array.size(legs) - 1
+                    array.push(ends, array.get(nestEnd, array.get(legs, c)))
+                int direction = array.get(dirs, s)
+                bool legsOk = true
+                for c = 0 to array.size(legs) - 1
+                    int slot = slotFor(mode, c)
+                    int parent = mode == 1 ? 1 : mode == 2 ? 2 : mode == 3 ? 5 : mode == 4 ? 8 : 13
+                    int style = mode == 5 ? labelDiagonal(legs) : 0
+                    if mode == 5 and style == 0
+                        legsOk := false
+                    else if not structureAllows(parent, slot, array.get(legs, c), style)
+                        legsOk := false
+                if legsOk
+                    if mode == 1
+                        array<int> bars = array.new<int>()
+                        array<float> prices = array.new<float>()
+                        array<int> kinds = array.new<int>()
+                        for c = 0 to 5
+                            int pivot = array.get(ends, c)
+                            array.push(bars, array.get(swingBar, pivot))
+                            array.push(prices, array.get(swingPrice, pivot))
+                            array.push(kinds, array.get(swingKind, pivot))
+                        array<int> truncFlag = array.new<int>()
+                        int accepted = acceptImpulse(analysisHigh, analysisLow, bars, prices, kinds, direction, truncFlag)
+                        float wave1 = array.get(prices, 1)
+                        bool interior = pricesClear(array.get(legs, 3), direction, wave1)
+                        if accepted == 1 and interior
+                            array.push(assembled, pushNest(1, direction, ends, legs, degree, 0, 0))
+                    else if mode == 2 or mode == 3
+                        array<int> families = array.new<int>()
+                        classifyMonowave(direction, array.get(swingPrice, array.get(ends, 0)), array.get(swingPrice, array.get(ends, 1)), array.get(swingPrice, array.get(ends, 2)), array.get(swingPrice, array.get(ends, 3)), families)
+                        if array.size(families) > 0
+                            for f = 0 to array.size(families) - 1
+                                int family = array.get(families, f)
+                                bool wanted = mode == 2 ? family == 2 : isFlatFamily(family)
+                                bool flatLegs = true
+                                if wanted
+                                    for c = 0 to 2
+                                        if not structureAllows(family, 6 + c, array.get(legs, c), 0)
+                                            flatLegs := false
+                                if wanted and flatLegs
+                                    array.push(assembled, pushNest(family, direction, ends, legs, degree, 0, 0))
+                    else if mode == 4
+                        array<int> runningOut = array.new<int>()
+                        int family = classifyTriangle(direction, swingBar, swingPrice, array.get(ends, 0), array.get(ends, 1), array.get(ends, 2), array.get(ends, 3), array.get(ends, 4), array.get(ends, 5), runningOut)
+                        if family != 0
+                            array.push(assembled, pushNest(family, direction, ends, legs, degree, 0, array.get(runningOut, 0)))
+                    else if mode == 5
+                        array<int> bars = array.new<int>()
+                        array<float> prices = array.new<float>()
+                        for c = 0 to 5
+                            array.push(bars, array.get(swingBar, array.get(ends, c)))
+                            array.push(prices, array.get(swingPrice, array.get(ends, c)))
+                        int family = classifyDiagonal(direction, bars, prices)
+                        int style = labelDiagonal(legs)
+                        float originPrice = array.get(prices, 0)
+                        bool wave2 = pricesClear(array.get(legs, 1), direction, originPrice)
+                        if family != 0 and style != 0 and wave2
+                            array.push(assembled, pushNest(family, direction, ends, legs, degree, style, 0))
+    true
+
+promoteCombos(int degree, array<int> assembled) =>
+    rebuildPoolBuckets()
+    int count = array.size(nestFound)
+    if count > 0
+        for i = 0 to count - 1
+            int combo = array.get(nestFound, i)
+            int family = array.get(nestFamily, combo)
+            if isComboFamily(family) and array.get(nestChildCount, combo) > 0
+                array<int> mapped = array.new<int>()
+                bool matched = true
+                for c = 0 to array.get(nestChildCount, combo) - 1
+                    int child = nestChildAt(combo, c)
+                    array<int> bars = array.new<int>()
+                    for slot = 0 to array.get(nestLen, child) - 1
+                        array.push(bars, array.get(swingBar, nestPivot(child, slot)))
+                    int foundChild = findPivotMatch(array.get(nestFamily, child), array.get(nestDir, child), bars)
+                    int slot = c == array.get(nestChildCount, combo) - 1 ? 11 : 6
+                    if foundChild < 0 or not structureAllows(family, slot, foundChild, 0)
+                        matched := false
+                    else
+                        array.push(mapped, foundChild)
+                if matched and connectorAllowed(family, mapped)
+                    array<int> pivots = array.new<int>()
+                    for slot = 0 to array.get(nestLen, combo) - 1
+                        array.push(pivots, nestPivot(combo, slot))
+                    array.push(assembled, pushNest(family, array.get(nestDir, combo), pivots, mapped, degree, 0, 0))
+    true
+
+pushMono(int family, int direction, array<int> pivots, int degree, int style, int running) =>
+    array<int> children = array.new<int>()
+    int index = pushNest(family, direction, pivots, children, degree, style, running)
+    array.push(nestPool, index)
+    array.push(nestFound, index)
+    index
+
+attachComboChildren(int combo, array<int> childIndexes) =>
+    array.set(nestChildStart, combo, array.size(nestChild))
+    array.set(nestChildCount, combo, array.size(childIndexes))
+    if array.size(childIndexes) > 0
+        for i = 0 to array.size(childIndexes) - 1
+            array.push(nestChild, array.get(childIndexes, i))
+    true
+
+findFound(int family, int direction, int origin, int finish, int length) =>
+    int found = -1
+    if origin >= 0 and origin + 1 < array.size(foundBucketStart)
+        int start = array.get(foundBucketStart, origin)
+        int stop = array.get(foundBucketStart, origin + 1)
+        if start < stop
+            for i = start to stop - 1
+                int n = array.get(foundBucket, i)
+                if found < 0 and array.get(nestFamily, n) == family and array.get(nestDir, n) == direction and array.get(nestEnd, n) == finish and array.get(nestLen, n) == length
+                    found := n
+    found
+
+findFoundBySpan(int origin, int finish, int length) =>
+    int found = -1
+    if origin >= 0 and origin + 1 < array.size(foundBucketStart)
+        int start = array.get(foundBucketStart, origin)
+        int stop = array.get(foundBucketStart, origin + 1)
+        if start < stop
+            for i = start to stop - 1
+                int n = array.get(foundBucket, i)
+                if found < 0 and not isComboFamily(array.get(nestFamily, n)) and array.get(nestEnd, n) == finish and array.get(nestLen, n) == length
+                    found := n
+    found
+
+buildMonoPool(int degree) =>
+    clearNest()
+    if array.size(impulseDir) > 0
+        for n = 0 to array.size(impulseDir) - 1
+            array<int> pivots = array.new<int>()
+            for slot = 0 to 5
+                array.push(pivots, swingIndexOf(impulsePivot(n, slot)))
+            pushMono(1, array.get(impulseDir, n), pivots, degree, 0, 0)
+    if array.size(corrFamily) > 0
+        for n = 0 to array.size(corrFamily) - 1
+            int family = array.get(corrFamily, n)
+            if not isComboFamily(family)
+                array<int> pivots = array.new<int>()
+                for slot = 0 to array.get(corrLen, n) - 1
+                    array.push(pivots, corrPivot(n, slot))
+                pushMono(family, array.get(corrDir, n), pivots, degree, 0, array.get(corrRunning, n))
+    if array.size(diagFamily) > 0
+        for n = 0 to array.size(diagFamily) - 1
+            array<int> pivots = array.new<int>()
+            for slot = 0 to 5
+                array.push(pivots, swingIndexOf(diagonalPivot(n, slot)))
+            pushMono(array.get(diagFamily, n), array.get(diagDir, n), pivots, degree, 1, 0)
+    rebuildFoundBuckets()
+    if array.size(corrFamily) > 0
+        for n = 0 to array.size(corrFamily) - 1
+            int family = array.get(corrFamily, n)
+            if isComboFamily(family)
+                array<int> pivots = array.new<int>()
+                for slot = 0 to array.get(corrLen, n) - 1
+                    array.push(pivots, corrPivot(n, slot))
+                int combo = pushMono(family, array.get(corrDir, n), pivots, degree, 0, 0)
+                array<int> kids = array.new<int>()
+                int len = array.get(corrLen, n)
+                if family == 3 and len == 8
+                    array.push(kids, findFound(2, array.get(corrDir, n), corrPivot(n, 0), corrPivot(n, 3), 4))
+                    array.push(kids, findFound(2, array.get(corrDir, n), corrPivot(n, 4), corrPivot(n, 7), 4))
+                else if family == 4 and len == 12
+                    array.push(kids, findFound(2, array.get(corrDir, n), corrPivot(n, 0), corrPivot(n, 3), 4))
+                    array.push(kids, findFound(2, array.get(corrDir, n), corrPivot(n, 4), corrPivot(n, 7), 4))
+                    array.push(kids, findFound(2, array.get(corrDir, n), corrPivot(n, 8), corrPivot(n, 11), 4))
+                else
+                    int kid1 = array.get(corrKid1, n)
+                    int kid2 = array.get(corrKid2, n)
+                    int kid3 = array.get(corrKid3, n)
+                    if kid1 > 1
+                        array.push(kids, findFoundBySpan(corrPivot(n, 0), corrPivot(n, kid1 - 1), kid1))
+                    if kid2 > 1
+                        array.push(kids, findFoundBySpan(corrPivot(n, kid1), corrPivot(n, kid1 + kid2 - 1), kid2))
+                    if kid3 > 1
+                        array.push(kids, findFoundBySpan(corrPivot(n, kid1 + kid2), corrPivot(n, kid1 + kid2 + kid3 - 1), kid3))
+                bool kidsOk = array.size(kids) > 0
+                if kidsOk
+                    for k = 0 to array.size(kids) - 1
+                        if array.get(kids, k) < 0
+                            kidsOk := false
+                if kidsOk
+                    attachComboChildren(combo, kids)
+    rebuildPoolBuckets()
+    dropIllegalCombos()
+    if array.size(swingBar) >= 48 and array.size(nestPool) > 80
+        bestFromStart()
+    true
+
+topEndpointsMajor(int n) =>
+    bool ok = array.size(endpointBar) == 0
+    if not ok
+        int originBar = nestBar(array.get(nestOrigin, n))
+        int endBar = nestBar(array.get(nestEnd, n))
+        ok := array.includes(endpointBar, originBar) and array.includes(endpointBar, endBar)
+        if ok and array.get(nestChildCount, n) == 0
+            int len = array.get(nestLen, n)
+            if len > 0
+                for i = 0 to len - 1
+                    if not array.includes(endpointBar, nestBar(nestPivot(n, i)))
+                        ok := false
+        else if ok
+            for c = 0 to array.get(nestChildCount, n) - 1
+                int child = nestChildAt(n, c)
+                if not array.includes(endpointBar, nestBar(array.get(nestOrigin, child))) or not array.includes(endpointBar, nestBar(array.get(nestEnd, child)))
+                    ok := false
+    ok
+
+filterMajorPool() =>
+    if array.size(majorBar) > 0
+        array<int> kept = array.new<int>()
+        int count = array.size(nestPool)
+        if count > 0
+            for i = 0 to count - 1
+                int n = array.get(nestPool, i)
+                int originBar = nestBar(array.get(nestOrigin, n))
+                int endBar = nestBar(array.get(nestEnd, n))
+                if array.includes(majorBar, originBar) and array.includes(majorBar, endBar)
+                    array.push(kept, n)
+        array.clear(nestPool)
+        if array.size(kept) > 0
+            for i = 0 to array.size(kept) - 1
+                array.push(nestPool, array.get(kept, i))
+    true
+
+dropMinorTop(int anchor) =>
+    if array.size(endpointBar) > 0
+        array<int> kept = array.new<int>()
+        int count = array.size(nestPool)
+        if count > 0
+            for i = 0 to count - 1
+                int n = array.get(nestPool, i)
+                if array.get(nestDegree, n) != anchor or topEndpointsMajor(n)
+                    array.push(kept, n)
+        array.clear(nestPool)
+        if array.size(kept) > 0
+            for i = 0 to array.size(kept) - 1
+                array.push(nestPool, array.get(kept, i))
+    true
+
+nestedComplete(int depth, int anchor) =>
+    int clamped = math.max(1, math.min(5, depth))
+    int finished = 1
+    if clamped == 1
+        buildMonoPool(anchor)
+        takeBest(nestPool)
+        finished := 1
+    else
+        int bottom = lowerDegree(anchor, clamped - 1)
+        buildMonoPool(bottom)
+        for level = 2 to clamped
+            int degree = lowerDegree(anchor, clamped - level)
+            if level == clamped
+                filterMajorPool()
+            array<int> assembled = array.new<int>()
+            chainMode(1, degree, assembled)
+            chainMode(2, degree, assembled)
+            chainMode(3, degree, assembled)
+            chainMode(4, degree, assembled)
+            chainMode(5, degree, assembled)
+            promoteCombos(degree, assembled)
+            if array.size(assembled) == 0
+                break
+            takeBest(assembled)
+            finished := level
+            if array.size(swingBar) >= 48 and array.size(nestPool) > 80
+                bestFromStart()
+        dropMinorTop(anchor)
+    finished
+
+largestPercent(int n) =>
+    float largest = 0.0
+    int family = array.get(nestFamily, n)
+    int len = array.get(nestLen, n)
+    if isComboFamily(family) and array.get(nestChildCount, n) > 0
+        for c = 0 to array.get(nestChildCount, n) - 1
+            int child = nestChildAt(n, c)
+            float start = nestSwingPrice(array.get(nestOrigin, child))
+            float finish = nestSwingPrice(array.get(nestEnd, child))
+            if math.abs(start) > priceEpsilon(start)
+                largest := math.max(largest, math.abs(finish - start) / math.abs(start) * 100)
+    else if len >= 2
+        float start = nestSwingPrice(nestPivot(n, 0))
+        float finish = nestSwingPrice(nestPivot(n, 1))
+        if math.abs(start) > priceEpsilon(start)
+            largest := math.max(largest, math.abs(finish - start) / math.abs(start) * 100)
+        if len >= 4
+            start := nestSwingPrice(nestPivot(n, 2))
+            finish := nestSwingPrice(nestPivot(n, 3))
+            if math.abs(start) > priceEpsilon(start)
+                largest := math.max(largest, math.abs(finish - start) / math.abs(start) * 100)
+        if (family == 1 or family == 13 or family == 14 or isTriangleFamily(family)) and len >= 6
+            start := nestSwingPrice(nestPivot(n, 4))
+            finish := nestSwingPrice(nestPivot(n, 5))
+            if math.abs(start) > priceEpsilon(start)
+                largest := math.max(largest, math.abs(finish - start) / math.abs(start) * 100)
+    largest
+
+degreeFromPercent(float percent) =>
+    percent < 4 ? 0 : percent < 10 ? 1 : percent < 25 ? 2 : percent < 150 ? 3 : percent < 400 ? 4 : percent < 1000 ? 5 : percent < 2500 ? 6 : percent < 6000 ? 7 : percent < 15000 ? 8 : percent < 40000 ? 9 : 10
+
+relabelNest(int n, int degree) =>
+    array<int> pending = array.new<int>()
+    array<int> degrees = array.new<int>()
+    array.push(pending, n)
+    array.push(degrees, degree)
+    int guard = 0
+    while array.size(pending) > 0 and guard < 64
+        guard += 1
+        int current = array.pop(pending)
+        int currentDegree = array.pop(degrees)
+        array.set(nestDegree, current, currentDegree)
+        if array.get(nestChildCount, current) > 0
+            int childDegree = lowerDegree(currentDegree, 1)
+            for c = 0 to array.get(nestChildCount, current) - 1
+                array.push(pending, nestChildAt(current, c))
+                array.push(degrees, childDegree)
+    true
+
+nestDifferent(int candidate, int primary) =>
+    bool different = false
+    if candidate >= 0 and primary >= 0
+        if array.get(nestFamily, candidate) != array.get(nestFamily, primary)
+            different := true
+        else if array.get(nestLen, candidate) == array.get(nestLen, primary)
+            bool shift = true
+            int changes = 0
+            for slot = 0 to array.get(nestLen, candidate) - 1
+                int leftBar = nestBar(nestPivot(candidate, slot))
+                int rightBar = nestBar(nestPivot(primary, slot))
+                if leftBar != rightBar
+                    changes += 1
+                if math.abs(leftBar - rightBar) > 1
+                    shift := false
+            different := not shift and changes >= 2
+        else
+            different := true
+    different
+
+betterNest(int left, int right) =>
+    int leftEnd = nestBar(array.get(nestEnd, left))
+    int rightEnd = nestBar(array.get(nestEnd, right))
+    int leftOrigin = nestBar(array.get(nestOrigin, left))
+    int rightOrigin = nestBar(array.get(nestOrigin, right))
+    leftEnd > rightEnd or (leftEnd == rightEnd and leftOrigin < rightOrigin) or (leftEnd == rightEnd and leftOrigin == rightOrigin and array.get(nestDir, left) > array.get(nestDir, right)) or (leftEnd == rightEnd and leftOrigin == rightOrigin and array.get(nestDir, left) == array.get(nestDir, right) and array.get(nestLen, left) > array.get(nestLen, right)) or (leftEnd == rightEnd and leftOrigin == rightOrigin and array.get(nestDir, left) == array.get(nestDir, right) and array.get(nestLen, left) == array.get(nestLen, right) and array.get(nestFamily, left) > array.get(nestFamily, right))
+
+selectNested() =>
+    int best = -1
+    int latestMotive = -1
+    int count = array.size(nestPool)
+    if count > 0
+        for i = 0 to count - 1
+            int n = array.get(nestPool, i)
+            if isMotiveFamily(array.get(nestFamily, n))
+                latestMotive := math.max(latestMotive, nestBar(array.get(nestEnd, n)))
+        for i = 0 to count - 1
+            int n = array.get(nestPool, i)
+            bool motive = isMotiveFamily(array.get(nestFamily, n))
+            int endBar = nestBar(array.get(nestEnd, n))
+            if motive or endBar > latestMotive
+                if best < 0 or betterNest(n, best)
+                    best := n
+    best
+
+nestText(int n) =>
+    string line = ""
+    if n >= 0
+        int len = array.get(nestLen, n)
+        for slot = 0 to len - 1
+            int bar = nestBar(nestPivot(n, slot))
+            line := slot == 0 ? str.tostring(bar) : line + "," + str.tostring(bar)
+    line
+
+drawNested(int n) =>
+    clearWaveDrawings()
+    if n >= 0
+        int family = array.get(nestFamily, n)
+        int len = array.get(nestLen, n)
+        int degree = array.get(nestDegree, n)
+        for slot = 1 to len - 1
+            int fromIndex = nestPivot(n, slot - 1)
+            int toIndex = nestPivot(n, slot)
+            int fromBar = nestBar(fromIndex)
+            int toBar = nestBar(toIndex)
+            array.push(waveLines, line.new(array.get(analysisTime, fromBar), nestSwingPrice(fromIndex), array.get(analysisTime, toBar), nestSwingPrice(toIndex), xloc = xloc.bar_time, color = color.orange, width = 2))
+            bool motive = family == 1 or family == 13 or family == 14
+            string glyph = motive and slot <= 5 ? motiveGlyph(degree, slot) : slot <= 5 ? correctiveGlyph(degree, slot) : ""
+            if family == 3
+                glyph := slot == 3 ? degreeLetter(degree, "W") : slot == 4 ? degreeLetter(degree, "X") : slot == 7 ? degreeLetter(degree, "Y") : ""
+            else if family == 4
+                glyph := slot == 3 ? degreeLetter(degree, "W") : slot == 4 or slot == 8 ? degreeLetter(degree, "X") : slot == 7 ? degreeLetter(degree, "Y") : slot == 11 ? degreeLetter(degree, "Z") : ""
+            else if (family == 11 or family == 12) and array.get(nestChildCount, n) >= 2
+                int kid1 = array.get(nestLen, nestChildAt(n, 0))
+                int kid2 = array.get(nestLen, nestChildAt(n, 1))
+                if slot == kid1 - 1
+                    glyph := degreeLetter(degree, "W")
+                else if slot == kid1
+                    glyph := degreeLetter(degree, "X")
+                else if slot == kid1 + kid2 - 1
+                    glyph := degreeLetter(degree, "Y")
+                else if family == 12 and slot == kid1 + kid2
+                    glyph := degreeLetter(degree, "X")
+                else if family == 12 and slot == len - 1
+                    glyph := degreeLetter(degree, "Z")
+                else
+                    glyph := ""
+            if glyph != ""
+                array.push(waveLabels, label.new(array.get(analysisTime, toBar), nestSwingPrice(toIndex), glyph, xloc = xloc.bar_time, style = label.style_none, textcolor = color.orange))
+    true
+
+priceOn(array<int> bars, array<float> prices, int bar) =>
+    float price = na
+    if array.size(bars) > 0
+        for i = 0 to array.size(bars) - 1
+            if na(price) and array.get(bars, i) == bar
+                price := array.get(prices, i)
+    price
+
+alreadyNested(int family, int originBar, int endBar, int length) =>
+    bool found = false
+    if array.size(nestPool) > 0
+        for i = 0 to array.size(nestPool) - 1
+            int n = array.get(nestPool, i)
+            if not found and array.get(nestFamily, n) == family and nestBar(array.get(nestOrigin, n)) == originBar and nestBar(array.get(nestEnd, n)) == endBar and array.get(nestLen, n) == length
+                found := true
+    found
+
+pushRecovered(int family, int direction, array<int> bars, array<float> prices, int degree) =>
+    int added = 0
+    int originBar = array.get(bars, 0)
+    int endBar = array.get(bars, array.size(bars) - 1)
+    if not alreadyNested(family, originBar, endBar, array.size(bars))
+        array<int> pivots = array.new<int>()
+        for i = 0 to array.size(bars) - 1
+            array.push(pivots, nestIndexOf(array.get(bars, i), array.get(prices, i)))
+        int index = pushNest(family, direction, pivots, array.new<int>(), degree, 0, 0)
+        array.push(nestPool, index)
+        added := 1
+    added
+
+scanAll(array<float> highs, array<float> lows, array<int> bars, array<float> prices, array<int> kinds) =>
+    scanImpulses(highs, lows, bars, prices, kinds, maxSwingStep, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5)
+    scanDiagonals(bars, prices, kinds, maxSwingStep)
+    scanCorrectives(bars, prices, kinds, maxSwingStep, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd)
+    linkZigzags(prices, kinds, maxSwingStep, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd)
+    scanTriangles(bars, prices, kinds, maxSwingStep, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd)
+    linkCombinations(prices, maxSwingStep, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd)
+    true
+
+recoverOlder(array<float> highs, array<float> lows, array<int> times, array<float> atr, bool lastBarConfirms, int oldestMinor, int degree) =>
+    int added = 0
+    array<int> scaleBar = array.new<int>()
+    array<int> scaleTime = array.new<int>()
+    array<float> scalePrice = array.new<float>()
+    array<int> scaleKind = array.new<int>()
+    array<int> scaleDeveloping = array.new<int>()
+    float scaleMultiple = atrMultiple
+    for scale = 1 to 7
+        scaleMultiple := scaleMultiple * 2.5
+        detectZigZag(highs, lows, times, atr, scaleMultiple, lastBarConfirms, scaleBar, scaleTime, scalePrice, scaleKind, scaleDeveloping)
+        if array.size(scaleBar) < 6
+            break
+        keepRecent(scaleBar, scaleTime, scalePrice, scaleKind, scaleDeveloping)
+        if scale >= 2
+            int lastOlder = -1
+            for i = 0 to array.size(scaleBar) - 1
+                if array.get(scaleBar, i) < oldestMinor
+                    lastOlder := i
+            if lastOlder >= 0
+                int recoveryEnd = math.min(array.size(scaleBar), lastOlder + 1 + maxSwingStep)
+                array<int> recBar = array.new<int>()
+                array<float> recPrice = array.new<float>()
+                array<int> recKind = array.new<int>()
+                for i = 0 to recoveryEnd - 1
+                    array.push(recBar, array.get(scaleBar, i))
+                    array.push(recPrice, array.get(scalePrice, i))
+                    array.push(recKind, array.get(scaleKind, i))
+                if array.size(recBar) >= 2
+                    scanAll(highs, lows, recBar, recPrice, recKind)
+                    if array.size(impulseDir) > 0
+                        for n = 0 to array.size(impulseDir) - 1
+                            if array.get(impulseP0, n) < oldestMinor or array.get(impulseP5, n) < oldestMinor
+                                array<int> bars = array.new<int>()
+                                array<float> prices = array.new<float>()
+                                for slot = 0 to 5
+                                    int bar = impulsePivot(n, slot)
+                                    array.push(bars, bar)
+                                    array.push(prices, priceOn(recBar, recPrice, bar))
+                                added += pushRecovered(1, array.get(impulseDir, n), bars, prices, degree)
+                    if array.size(diagFamily) > 0
+                        for n = 0 to array.size(diagFamily) - 1
+                            if array.get(diagP0, n) < oldestMinor or array.get(diagP5, n) < oldestMinor
+                                array<int> bars = array.new<int>()
+                                array<float> prices = array.new<float>()
+                                for slot = 0 to 5
+                                    int bar = diagonalPivot(n, slot)
+                                    array.push(bars, bar)
+                                    array.push(prices, priceOn(recBar, recPrice, bar))
+                                added += pushRecovered(array.get(diagFamily, n), array.get(diagDir, n), bars, prices, degree)
+                    if array.size(corrFamily) > 0
+                        for n = 0 to array.size(corrFamily) - 1
+                            int originBar = array.get(recBar, corrPivot(n, 0))
+                            if originBar < oldestMinor or array.get(corrEnd, n) < oldestMinor
+                                array<int> bars = array.new<int>()
+                                array<float> prices = array.new<float>()
+                                for slot = 0 to array.get(corrLen, n) - 1
+                                    int pivot = corrPivot(n, slot)
+                                    array.push(bars, array.get(recBar, pivot))
+                                    array.push(prices, array.get(recPrice, pivot))
+                                added += pushRecovered(array.get(corrFamily, n), array.get(corrDir, n), bars, prices, degree)
+    scanAll(highs, lows, swingBar, swingPrice, swingKind)
+    added > 0
+
+findNestedImpulse() =>
+    int found = -1
+    int count = array.size(nestPool)
+    if count > 0
+        for i = 0 to count - 1
+            int n = array.get(nestPool, i)
+            if array.get(nestFamily, n) == 1 and nestBar(array.get(nestOrigin, n)) == 0 and nestBar(array.get(nestEnd, n)) == 21 and array.get(nestChildCount, n) == 5
+                found := n
+    found
 
 var int checkValid = -1
 var int checkTruncated = 0
@@ -1243,12 +2388,7 @@ if runZigZag
         array.push(analysisTime, array.get(useTime, i))
         array.push(analysisHigh, array.get(useHigh, i))
         array.push(analysisLow, array.get(useLow, i))
-    scanImpulses(analysisHigh, analysisLow, swingBar, swingPrice, swingKind, maxSwingStep, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5)
-    scanDiagonals(swingBar, swingPrice, swingKind, maxSwingStep)
-    scanCorrectives(swingBar, swingPrice, swingKind, maxSwingStep, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd)
-    linkZigzags(swingPrice, swingKind, maxSwingStep, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd)
-    scanTriangles(swingBar, swingPrice, swingKind, maxSwingStep, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd)
-    linkCombinations(swingPrice, maxSwingStep, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd)
+    scanAll(analysisHigh, analysisLow, swingBar, swingPrice, swingKind)
     primaryIndex := bestImpulse(-1)
     primaryDiag := bestDiagonal()
     primaryCorr := -1
@@ -1287,6 +2427,108 @@ if runZigZag
         primaryIndex := -1
         primaryDiag := -1
     alternateIndex := bestAlternate(primaryIndex)
+    int clampedDepth = math.max(1, math.min(5, depth))
+    int anchorIndex = degreeIndex(anchorDegree)
+    array.clear(majorBar)
+    array.clear(endpointBar)
+    array.clear(recoverBar)
+    array.clear(recoverPrice)
+    depthNotice := ""
+    shownDepth := 1
+    nestedIndex := -1
+    measuredDegree := -1
+    nestedWave3 := 0
+    nestedWave2 := 0
+    wave3Rejected := 1
+    wave2TriangleRejected := triangleAllowed(2) ? 0 : 1
+    completedImpulse := 0
+    if array.size(impulseP0) > 0
+        for n = 0 to array.size(impulseP0) - 1
+            if array.get(impulseP0, n) == 0 and array.get(impulseP5, n) == 5
+                completedImpulse := 1
+    if clampedDepth > 1
+        array<int> scaleBar = array.new<int>()
+        array<int> scaleTime = array.new<int>()
+        array<float> scalePrice = array.new<float>()
+        array<int> scaleKind = array.new<int>()
+        array<int> scaleDeveloping = array.new<int>()
+        float scaleMultiple = atrMultiple
+        for scale = 1 to 7
+            scaleMultiple := scaleMultiple * 2.5
+            detectZigZag(useHigh, useLow, useTime, atr, scaleMultiple, lastBarConfirms, scaleBar, scaleTime, scalePrice, scaleKind, scaleDeveloping)
+            if array.size(scaleBar) < 6
+                break
+            if array.size(scaleBar) > SWING_CAP
+                depthNotice := depthNotice == "" ? "Swing scale " + str.tostring(scale) + " cap was hit." : depthNotice + " Swing scale " + str.tostring(scale) + " cap was hit."
+            if scale == 1
+                int majorCount = math.min(array.size(scaleBar), SWING_CAP)
+                int majorStart = array.size(scaleBar) - majorCount
+                for i = majorStart to array.size(scaleBar) - 1
+                    int majorSwing = array.get(scaleBar, i)
+                    array.push(majorBar, majorSwing)
+                    array.push(endpointBar, majorSwing)
+            else if array.size(swingBar) > 0
+                int oldestMinor = array.get(swingBar, 0)
+                int coarseCount = math.min(array.size(scaleBar), SWING_CAP)
+                int coarseStart = array.size(scaleBar) - coarseCount
+                for i = coarseStart to array.size(scaleBar) - 1
+                    int coarseBar = array.get(scaleBar, i)
+                    if coarseBar < oldestMinor and not array.includes(endpointBar, coarseBar)
+                        array.push(endpointBar, coarseBar)
+        finishedDepth := nestedComplete(clampedDepth, anchorIndex)
+        if finishedDepth == 1
+            array.clear(nestPool)
+        bool recovered = false
+        if array.size(swingBar) > 0
+            recovered := recoverOlder(useHigh, useLow, useTime, atr, lastBarConfirms, array.get(swingBar, 0), lowerDegree(anchorIndex, 1))
+        nestedIndex := (finishedDepth > 1 or recovered) ? selectNested() : -1
+        if nestedIndex >= 0
+            shownDepth := finishedDepth == 1 and recovered ? clampedDepth : finishedDepth
+            primaryFamily := array.get(nestFamily, nestedIndex)
+            primaryIndex := -1
+            primaryDiag := -1
+            primaryCorr := -1
+            alternateIndex := -1
+            measuredDegree := degreeFromPercent(largestPercent(nestedIndex))
+            relabelNest(nestedIndex, measuredDegree)
+            alternateIndex := -1
+            if array.size(nestPool) > 0
+                for i = 0 to array.size(nestPool) - 1
+                    int member = array.get(nestPool, i)
+                    if nestDifferent(member, nestedIndex) and (alternateIndex < 0 or betterNest(member, alternateIndex))
+                        alternateIndex := member
+            if alternateIndex >= 0
+                relabelNest(alternateIndex, degreeFromPercent(largestPercent(alternateIndex)))
+                relabelNest(nestedIndex, measuredDegree)
+        else
+            depthNotice := depthNotice == "" ? "Nested waves were not found. Showing the depth 1 count." : depthNotice + " Nested waves were not found. Showing the depth 1 count."
+            shownDepth := 1
+    if measuredDegree < 0
+        if primaryIndex >= 0
+            measuredDegree := degreeFromPercent(math.max(math.abs(array.get(swingPrice, swingIndexOf(array.get(impulseP1, primaryIndex))) - array.get(swingPrice, swingIndexOf(array.get(impulseP0, primaryIndex)))) / math.abs(array.get(swingPrice, swingIndexOf(array.get(impulseP0, primaryIndex)))) * 100, math.max(math.abs(array.get(swingPrice, swingIndexOf(array.get(impulseP3, primaryIndex))) - array.get(swingPrice, swingIndexOf(array.get(impulseP2, primaryIndex)))) / math.abs(array.get(swingPrice, swingIndexOf(array.get(impulseP2, primaryIndex)))) * 100, math.abs(array.get(swingPrice, swingIndexOf(array.get(impulseP5, primaryIndex))) - array.get(swingPrice, swingIndexOf(array.get(impulseP4, primaryIndex)))) / math.abs(array.get(swingPrice, swingIndexOf(array.get(impulseP4, primaryIndex)))) * 100)))
+        else if primaryDiag >= 0
+            measuredDegree := degreeFromPercent(math.max(math.abs(pivotPrice(array.get(diagP1, primaryDiag)) - pivotPrice(array.get(diagP0, primaryDiag))) / math.abs(pivotPrice(array.get(diagP0, primaryDiag))) * 100, math.max(math.abs(pivotPrice(array.get(diagP3, primaryDiag)) - pivotPrice(array.get(diagP2, primaryDiag))) / math.abs(pivotPrice(array.get(diagP2, primaryDiag))) * 100, math.abs(pivotPrice(array.get(diagP5, primaryDiag)) - pivotPrice(array.get(diagP4, primaryDiag))) / math.abs(pivotPrice(array.get(diagP4, primaryDiag))) * 100)))
+        else if primaryCorr >= 0
+            buildMonoPool(anchorIndex)
+            int match = -1
+            if array.size(nestFound) > 0
+                for i = 0 to array.size(nestFound) - 1
+                    int n = array.get(nestFound, i)
+                    if match < 0 and array.get(nestFamily, n) == array.get(corrFamily, primaryCorr) and array.get(swingBar, array.get(nestOrigin, n)) == array.get(swingBar, array.get(corrP0, primaryCorr)) and array.get(swingBar, array.get(nestEnd, n)) == array.get(corrEnd, primaryCorr)
+                        match := n
+            if match >= 0
+                measuredDegree := degreeFromPercent(largestPercent(match))
+    if measuredDegree >= 0 and measuredDegree != anchorIndex
+        string degreeNotice = "Measured degree " + degreeName(measuredDegree) + ". Requested anchor " + degreeName(anchorIndex) + "."
+        depthNotice := depthNotice == "" ? degreeNotice : depthNotice + " " + degreeNotice
+    int nestedHit = findNestedImpulse()
+    if nestedHit >= 0
+        nestedWave3 := array.get(nestFamily, nestChildAt(nestedHit, 2))
+        nestedWave2 := array.get(nestFamily, nestChildAt(nestedHit, 1))
+        if nestedWave3 != 1
+            wave3Rejected := 0
+        if isTriangleFamily(nestedWave2)
+            wave2TriangleRejected := 0
     checkFamily := 0
     if array.size(corrFamily) > 0
         for n = 0 to array.size(corrFamily) - 1
@@ -1410,6 +2652,8 @@ if barstate.islast
         notice := CAP_NOTICE
     if swingCapHit
         notice := notice == "" ? SWING_CAP_NOTICE : notice + " " + SWING_CAP_NOTICE
+    if depthNotice != ""
+        notice := notice == "" ? depthNotice : notice + " " + depthNotice
     if notice != ""
         table.cell(status, 0, 68, "Notice", text_color = color.white)
         table.cell(status, 1, 68, notice, text_color = color.white)
@@ -1430,9 +2674,9 @@ if barstate.islast
         table.cell(status, 2, 67, checkTruncated == 1 ? "truncated" : "not truncated", text_color = color.white)
     int shown = countChoice == "Alternate" ? alternateIndex : primaryIndex
     table.cell(status, 0, 66, "Primary", text_color = color.white)
-    table.cell(status, 1, 66, primaryIndex >= 0 ? pivotText(primaryIndex) : primaryDiag >= 0 ? diagonalText(primaryDiag) : primaryCorr >= 0 ? corrText(primaryCorr) : "none", text_color = color.white)
+    table.cell(status, 1, 66, nestedIndex >= 0 ? nestText(nestedIndex) : primaryIndex >= 0 ? pivotText(primaryIndex) : primaryDiag >= 0 ? diagonalText(primaryDiag) : primaryCorr >= 0 ? corrText(primaryCorr) : "none", text_color = color.white)
     table.cell(status, 2, 66, "Alternate", text_color = color.white)
-    table.cell(status, 3, 66, alternateIndex < 0 ? "no diverse alternate" : pivotText(alternateIndex), text_color = color.white)
+    table.cell(status, 3, 66, alternateIndex < 0 ? "no diverse alternate" : nestedIndex >= 0 ? nestText(alternateIndex) : pivotText(alternateIndex), text_color = color.white)
     table.cell(status, 4, 66, primaryFamily == 0 ? "" : familyName(primaryFamily), text_color = color.white)
     table.cell(status, 0, 65, "Correctives", text_color = color.white)
     table.cell(status, 1, 65, str.tostring(array.size(corrFamily)), text_color = color.white)
@@ -1453,8 +2697,21 @@ if barstate.islast
     if checkDiagonal >= 0
         table.cell(status, 0, 63, "Diagonal check", text_color = color.white)
         table.cell(status, 1, 63, checkDiagonal == 0 ? "not a diagonal" : familyName(checkDiagonal), text_color = color.white)
+    table.cell(status, 0, 62, "Degree", text_color = color.white)
+    table.cell(status, 1, 62, measuredDegree < 0 ? "none" : degreeName(measuredDegree), text_color = color.white)
+    table.cell(status, 2, 62, "Depth", text_color = color.white)
+    table.cell(status, 3, 62, str.tostring(shownDepth), text_color = color.white)
+    if nestedIndex >= 0 and array.get(nestChildCount, nestedIndex) > 0
+        string childLine = ""
+        for c = 0 to array.get(nestChildCount, nestedIndex) - 1
+            int child = nestChildAt(nestedIndex, c)
+            childLine := childLine == "" ? familyName(array.get(nestFamily, child)) + " " + degreeName(array.get(nestDegree, child)) : childLine + ", " + familyName(array.get(nestFamily, child)) + " " + degreeName(array.get(nestDegree, child))
+        table.cell(status, 0, 61, "Children", text_color = color.white)
+        table.cell(status, 1, 61, childLine, text_color = color.white)
     if fixtureMode
         clearWaveDrawings()
+    else if nestedIndex >= 0
+        drawNested(countChoice == "Alternate" and alternateIndex >= 0 ? alternateIndex : nestedIndex)
     else if primaryFamily == 1
         drawImpulse(shown)
     else if primaryDiag >= 0
@@ -1484,17 +2741,33 @@ plot(primaryIndex < 0 ? na : array.get(impulseP0, primaryIndex), "Impulse origin
 plot(primaryIndex < 0 ? na : array.get(impulseP5, primaryIndex), "Impulse end", display = display.data_window)
 plot(checkValid, "Check valid", display = display.data_window)
 plot(checkTruncated, "Check truncated", display = display.data_window)
-plot(primaryIndex >= 0 ? array.get(impulseP0, primaryIndex) : primaryDiag >= 0 ? array.get(diagP0, primaryDiag) : na, "Primary origin", display = display.data_window)
-plot(primaryIndex >= 0 ? array.get(impulseP5, primaryIndex) : primaryDiag >= 0 ? array.get(diagP5, primaryDiag) : na, "Primary end", display = display.data_window)
+plot(nestedIndex >= 0 ? nestBar(array.get(nestOrigin, nestedIndex)) : primaryIndex >= 0 ? array.get(impulseP0, primaryIndex) : primaryDiag >= 0 ? array.get(diagP0, primaryDiag) : na, "Primary origin", display = display.data_window)
+plot(nestedIndex >= 0 ? nestBar(array.get(nestEnd, nestedIndex)) : primaryIndex >= 0 ? array.get(impulseP5, primaryIndex) : primaryDiag >= 0 ? array.get(diagP5, primaryDiag) : na, "Primary end", display = display.data_window)
 plot(alternateIndex, "Alternate index", display = display.data_window)
 plot(countChoice == "Alternate" ? 1 : 0, "Showing alternate", display = display.data_window)
 plot(primaryFamily, "Primary family", display = display.data_window)
 plot(array.size(corrFamily), "Corrective count", display = display.data_window)
 plot(checkFamily, "Check family", display = display.data_window)
-plot(primaryIndex >= 0 ? array.get(impulseP5, primaryIndex) : primaryDiag >= 0 ? array.get(diagP5, primaryDiag) : primaryCorr < 0 ? na : array.get(corrEnd, primaryCorr), "Primary end bar", display = display.data_window)
+plot(nestedIndex >= 0 ? nestBar(array.get(nestEnd, nestedIndex)) : primaryIndex >= 0 ? array.get(impulseP5, primaryIndex) : primaryDiag >= 0 ? array.get(diagP5, primaryDiag) : primaryCorr < 0 ? na : array.get(corrEnd, primaryCorr), "Primary end bar", display = display.data_window)
 plot(primaryCorr < 0 ? na : array.get(corrLen, primaryCorr), "Primary corrective pivots", display = display.data_window)
-plot(primaryCorr >= 0 ? array.get(swingBar, array.get(corrP0, primaryCorr)) : primaryDiag >= 0 ? array.get(diagP0, primaryDiag) : primaryIndex < 0 ? na : array.get(impulseP0, primaryIndex), "Primary start bar", display = display.data_window)
+plot(nestedIndex >= 0 ? nestBar(array.get(nestOrigin, nestedIndex)) : primaryCorr >= 0 ? array.get(swingBar, array.get(corrP0, primaryCorr)) : primaryDiag >= 0 ? array.get(diagP0, primaryDiag) : primaryIndex < 0 ? na : array.get(impulseP0, primaryIndex), "Primary start bar", display = display.data_window)
 plot(triangleAllowed(2) ? 1 : 0, "Wave2 triangle allowed", display = display.data_window)
 plot(primaryCorr < 0 ? 0 : array.get(corrRunning, primaryCorr), "Primary running", display = display.data_window)
 plot(array.size(diagFamily), "Diagonal count", display = display.data_window)
 plot(checkDiagonal, "Check diagonal", display = display.data_window)
+plot(completedImpulse, "Completed impulse", display = display.data_window)
+plot(findNestedImpulse() >= 0 ? 1 : 0, "Nested impulse", display = display.data_window)
+plot(findNestedImpulse() < 0 ? na : nestBar(array.get(nestOrigin, findNestedImpulse())), "Nested origin", display = display.data_window)
+plot(findNestedImpulse() < 0 ? na : nestBar(array.get(nestEnd, findNestedImpulse())), "Nested end", display = display.data_window)
+plot(findNestedImpulse() < 0 ? 0 : array.get(nestChildCount, findNestedImpulse()), "Nested children", display = display.data_window)
+plot(findNestedImpulse() < 0 ? na : array.get(nestDegree, findNestedImpulse()), "Nested degree", display = display.data_window)
+plot(nestedWave3, "Nested wave 3", display = display.data_window)
+plot(nestedWave2, "Nested wave 2", display = display.data_window)
+plot(wave3Rejected, "Wave 3 non impulse rejected", display = display.data_window)
+plot(wave2TriangleRejected, "Wave 2 triangle rejected", display = display.data_window)
+plot(shownDepth, "Shown depth", display = display.data_window)
+plot(finishedDepth, "Finished depth", display = display.data_window)
+plot(measuredDegree, "Measured degree", display = display.data_window)
+plot(nestedIndex < 0 ? na : nestBar(array.get(nestOrigin, nestedIndex)), "Nested primary origin", display = display.data_window)
+plot(nestedIndex < 0 ? na : nestBar(array.get(nestEnd, nestedIndex)), "Nested primary end", display = display.data_window)
+plot(array.size(nestPool), "Nested count", display = display.data_window)
