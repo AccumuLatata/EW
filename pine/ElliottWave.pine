@@ -260,7 +260,7 @@ if barstate.islast
     table.cell(status, 1, 0, fixtureMode ? fixtureName : syminfo.ticker, text_color = color.white)
     table.cell(status, 2, 0, "Bars " + str.tostring(shownCount), text_color = color.white)
     table.cell(status, 3, 0, "ATR " + str.tostring(atrLength) + " x " + str.tostring(atrMultiple), text_color = color.white)
-    table.cell(status, 4, 0, "Pattern search not started.", text_color = color.white)
+    table.cell(status, 4, 0, "Search not started.", text_color = color.white)
     table.cell(status, 0, 1, "Bar", text_color = color.white)
     table.cell(status, 1, 1, "Time UTC", text_color = color.white)
     table.cell(status, 2, 1, "Kind", text_color = color.white)
