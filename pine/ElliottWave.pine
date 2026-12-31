@@ -2214,6 +2214,25 @@ drawNested(int n) =>
             array.push(waveLines, line.new(array.get(analysisTime, fromBar), nestSwingPrice(fromIndex), array.get(analysisTime, toBar), nestSwingPrice(toIndex), xloc = xloc.bar_time, color = color.orange, width = 2))
             bool motive = family == 1 or family == 13 or family == 14
             string glyph = motive and slot <= 5 ? motiveGlyph(degree, slot) : slot <= 5 ? correctiveGlyph(degree, slot) : ""
+            if family == 3
+                glyph := slot == 3 ? degreeLetter(degree, "W") : slot == 4 ? degreeLetter(degree, "X") : slot == 7 ? degreeLetter(degree, "Y") : ""
+            else if family == 4
+                glyph := slot == 3 ? degreeLetter(degree, "W") : slot == 4 or slot == 8 ? degreeLetter(degree, "X") : slot == 7 ? degreeLetter(degree, "Y") : slot == 11 ? degreeLetter(degree, "Z") : ""
+            else if (family == 11 or family == 12) and array.get(nestChildCount, n) >= 2
+                int kid1 = array.get(nestLen, nestChildAt(n, 0))
+                int kid2 = array.get(nestLen, nestChildAt(n, 1))
+                if slot == kid1 - 1
+                    glyph := degreeLetter(degree, "W")
+                else if slot == kid1
+                    glyph := degreeLetter(degree, "X")
+                else if slot == kid1 + kid2 - 1
+                    glyph := degreeLetter(degree, "Y")
+                else if family == 12 and slot == kid1 + kid2
+                    glyph := degreeLetter(degree, "X")
+                else if family == 12 and slot == len - 1
+                    glyph := degreeLetter(degree, "Z")
+                else
+                    glyph := ""
             if glyph != ""
                 array.push(waveLabels, label.new(array.get(analysisTime, toBar), nestSwingPrice(toIndex), glyph, xloc = xloc.bar_time, style = label.style_none, textcolor = color.orange))
     true
