@@ -1,0 +1,12 @@
+fixture=CleanImpulseAppend
+prices=100,120,110,160,145,175,168
+volume=1
+tick=0.01
+atrLength=3
+atrMultiple=0.05
+window=400
+maxSwingStep=5
+start=2026-06-01T14:00:00Z
+note=Seventh bar appended to CleanImpulse. Confirmed swings stay. Bar 5 at 175 becomes confirmed. Bar 6 at 168 is the developing low.
+depth=1
+anchor=Minute
