@@ -818,8 +818,11 @@ if runZigZag
             int bestOrigin = bestCorr < 0 ? 0 : array.get(swingBar, array.get(corrP0, bestCorr))
             bool later = bestCorr < 0 or array.get(corrEnd, n) > array.get(corrEnd, bestCorr)
             bool earlierOrigin = bestCorr >= 0 and array.get(corrEnd, n) == array.get(corrEnd, bestCorr) and corrOrigin < bestOrigin
-            bool bullishTie = bestCorr >= 0 and array.get(corrEnd, n) == array.get(corrEnd, bestCorr) and corrOrigin == bestOrigin and array.get(corrDir, n) > array.get(corrDir, bestCorr)
-            if array.get(corrEnd, n) > latestImpulse and (later or earlierOrigin or bullishTie)
+            bool samePlace = bestCorr >= 0 and array.get(corrEnd, n) == array.get(corrEnd, bestCorr) and corrOrigin == bestOrigin
+            bool bullishTie = samePlace and array.get(corrDir, n) > array.get(corrDir, bestCorr)
+            bool morePivots = samePlace and array.get(corrDir, n) == array.get(corrDir, bestCorr) and array.get(corrLen, n) > array.get(corrLen, bestCorr)
+            bool higherFamily = samePlace and array.get(corrDir, n) == array.get(corrDir, bestCorr) and array.get(corrLen, n) == array.get(corrLen, bestCorr) and array.get(corrFamily, n) > array.get(corrFamily, bestCorr)
+            if array.get(corrEnd, n) > latestImpulse and (later or earlierOrigin or bullishTie or morePivots or higherFamily)
                 bestCorr := n
     if bestCorr >= 0
         primaryCorr := bestCorr
@@ -917,9 +920,9 @@ if barstate.islast
     table.cell(status, 4, 66, primaryFamily == 0 ? "" : familyName(primaryFamily), text_color = color.white)
     table.cell(status, 0, 65, "Correctives", text_color = color.white)
     table.cell(status, 1, 65, str.tostring(array.size(corrFamily)), text_color = color.white)
-    int flatFamily = 0
+    int flatFamily = primaryFamily >= 5 ? primaryFamily : 0
     int flatEnd = -1
-    if array.size(corrFamily) > 0
+    if flatFamily == 0 and array.size(corrFamily) > 0
         for n = 0 to array.size(corrFamily) - 1
             int family = array.get(corrFamily, n)
             if family >= 5 and (flatFamily == 0 or array.get(corrEnd, n) > flatEnd)
@@ -964,3 +967,4 @@ plot(primaryFamily, "Primary family", display = display.data_window)
 plot(array.size(corrFamily), "Corrective count", display = display.data_window)
 plot(checkFamily, "Check family", display = display.data_window)
 plot(primaryIndex < 0 ? (primaryCorr < 0 ? na : array.get(corrEnd, primaryCorr)) : array.get(impulseP5, primaryIndex), "Primary end bar", display = display.data_window)
+plot(primaryCorr < 0 ? na : array.get(corrLen, primaryCorr), "Primary corrective pivots", display = display.data_window)
