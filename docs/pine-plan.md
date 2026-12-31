@@ -334,7 +334,7 @@ In scope:
 
 Out of scope: requiring zigzag legs, the nested search, throw-over scoring, assigning Ending or Leading without a parent slot.
 
-Done when the contracting fixture is invalid as an impulse and valid as a contracting diagonal, and the TV-04 wick-overlap fixture is invalid as an impulse and is not returned as a diagonal.
+Done when the contracting fixture is invalid as an impulse and valid as a contracting diagonal, and the TV-04 wick-overlap pivots are invalid as an impulse and are not a diagonal. Those pivots are the ones in `Wick_overlap_is_not_a_diagonal`: wave 4 is the low at 130, and the wick to 119 is not a pivot. The zigzag of the TV-04 bars places the swing on that wick, and `DiagonalScanner` on those swings returns an expanding diagonal. The wick check uses the supplied pivots.
 
 Drift lock: do not loosen IMP-4.
 
