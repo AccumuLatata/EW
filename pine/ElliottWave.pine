@@ -2674,9 +2674,25 @@ if barstate.islast
         if labelsCapped
             liveText := liveText + "\nlabels capped"
     if shown >= 0
-        string rules = ruleText(shown)
+        int checklist = shown
         if waveChoice != ""
-            rules := waveChoice + "\n" + rules
+            checklist := -1
+            array<int> pending = array.new<int>()
+            array.push(pending, shown)
+            int guard = 0
+            while array.size(pending) > 0 and guard < 64 and checklist < 0
+                guard += 1
+                int n = array.pop(pending)
+                int degree = patternDegree(n)
+                bool motive = array.get(nestFamily, n) == 1 or array.get(nestFamily, n) == 13 or array.get(nestFamily, n) == 14
+                int last = math.min(5, array.get(nestLen, n) - 1)
+                if last >= 1
+                    for wave = 1 to last
+                        if glyphOf(degree, wave, motive) == waveChoice
+                            checklist := n
+                for c = 0 to array.get(nestChildCount, n) - 1
+                    array.push(pending, nestChildAt(n, c))
+        string rules = checklist >= 0 ? ruleText(checklist) : "Wave " + waveChoice + " was not found."
         liveText := liveText == "" ? rules : liveText + "\n" + rules
     if showTargets == "Selected" and not (shownTargetLow == shownTargetLow)
         liveText := liveText + "\nno target zone, targets Selected"
