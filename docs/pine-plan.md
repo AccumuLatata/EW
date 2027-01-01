@@ -923,7 +923,7 @@ In scope:
 
 Out of scope: new rules, publishing a public TradingView script unless the user asks, broker orders.
 
-Done when the manual script is in the pull request body with each step marked done, and the README names `pine/ElliottWave.pine`.
+Done when the manual script is in the pull request body with each step marked done, and the README names `pine/ElliottWave.pine`. The checklist also lives in `docs/pine-live-check.md`. Each step stays unmarked until the chart check is run.
 
 Drift lock: a failure in the manual script is fixed inside the owning pull request’s rules. It is not papered over with a new guideline.
 
