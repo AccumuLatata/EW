@@ -271,6 +271,35 @@ def named_args(call: str) -> list[str]:
     return names
 
 
+EMPTY_SIZE_LOOP = re.compile(
+    r"for\s+[A-Za-z_][A-Za-z0-9_]*\s*=\s*0\s+to\s+array\.size\(([^)]+)\)\s*-\s*1\b"
+)
+
+
+def check_empty_size_loops(path: Path) -> list[Finding]:
+    """Pine runs `for i = 0 to -1` downward, so an empty array throws on get(0)."""
+    if path.name not in {"ElliottWave.pine", "ElliottWaveExtras.pine"}:
+        return []
+    findings: list[Finding] = []
+    lines = path.read_text(encoding="utf-8").splitlines()
+    for index, raw in enumerate(lines):
+        match = EMPTY_SIZE_LOOP.search(raw)
+        if not match:
+            continue
+        target = match.group(1).strip()
+        window = "\n".join(lines[max(0, index - 4) : index])
+        guarded = (
+            f"array.size({target}) > 0" in window
+            or f"array.size({target}) >0" in window
+            or "? na :" in raw
+        )
+        if not guarded:
+            findings.append(
+                Finding(path, index + 1, f"loop over array.size({target}) - 1 needs a size guard")
+            )
+    return findings
+
+
 def check_file(path: Path, host: set[str], published: set[str]) -> list[Finding]:
     findings: list[Finding] = []
     raw_lines = path.read_text(encoding="utf-8").splitlines()
@@ -672,6 +701,7 @@ def main() -> int:
     estimates: list[tuple[Path, int, int]] = []
     for path in files:
         findings.extend(check_file(path, host, published))
+        findings.extend(check_empty_size_loops(path))
         line_count = len(path.read_text(encoding="utf-8").splitlines())
         estimate = line_count * TOKENS_PER_LINE
         estimates.append((path, line_count, estimate))

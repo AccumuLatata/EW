@@ -5,7 +5,7 @@ import Accumu_Latata/ElliottWaveNestStrict/1 as nestStrict
 import Accumu_Latata/ElliottWaveScore/3 as score
 import Accumu_Latata/ElliottWavePhase/1 as phase
 import Accumu_Latata/ElliottWaveRead/3 as read
-import Accumu_Latata/ElliottWaveExtras/2 as extras
+import Accumu_Latata/ElliottWaveExtras/3 as extras
 indicator("Elliott Wave", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500)
 
 const int CHART_CAP = 5000
@@ -211,8 +211,9 @@ fixturePrices(string name) =>
     array<float> prices = array.new<float>()
     if packed != ""
         array<string> parts = str.split(packed, ",")
-        for i = 0 to array.size(parts) - 1
-            array.push(prices, str.tonumber(array.get(parts, i)))
+        if array.size(parts) > 0
+            for i = 0 to array.size(parts) - 1
+                array.push(prices, str.tonumber(array.get(parts, i)))
     prices
 
 fixtureGapAfter(string name) =>
@@ -351,17 +352,18 @@ loadFixture(string name, array<int> times, array<float> opens, array<float> high
     array<float> prices = fixturePrices(name)
     int gapAfter = fixtureGapAfter(name)
     int stamp = FIXTURE_START
-    for i = 0 to array.size(prices) - 1
-        if gapAfter >= 0 and i == gapAfter + 1
-            stamp := array.get(times, gapAfter) + 2 * 24 * 60 * 60 * 1000
-        float price = array.get(prices, i)
-        array.push(times, stamp)
-        array.push(opens, price)
-        array.push(highs, price)
-        array.push(lows, price)
-        array.push(closes, price)
-        array.push(volumes, 1.0)
-        stamp += 60 * 1000
+    if array.size(prices) > 0
+        for i = 0 to array.size(prices) - 1
+            if gapAfter >= 0 and i == gapAfter + 1
+                stamp := array.get(times, gapAfter) + 2 * 24 * 60 * 60 * 1000
+            float price = array.get(prices, i)
+            array.push(times, stamp)
+            array.push(opens, price)
+            array.push(highs, price)
+            array.push(lows, price)
+            array.push(closes, price)
+            array.push(volumes, 1.0)
+            stamp += 60 * 1000
     if name == "SessionGap"
         array.set(times, 0, 1780689540000)
         array.set(times, 1, 1780689600000)
@@ -1365,13 +1367,14 @@ if runZigZag
         array<float> spanSwingPrice = array.new<float>()
         array<int> spanSwingKind = array.new<int>()
         array<int> spanSwingDeveloping = array.new<int>()
-        for i = 0 to array.size(swingBar) - 1
-            if array.get(swingBar, i) >= spanStartBar
-                array.push(spanSwingBar, array.get(swingBar, i))
-                array.push(spanSwingTime, array.get(swingTime, i))
-                array.push(spanSwingPrice, array.get(swingPrice, i))
-                array.push(spanSwingKind, array.get(swingKind, i))
-                array.push(spanSwingDeveloping, array.get(swingDeveloping, i))
+        if array.size(swingBar) > 0
+            for i = 0 to array.size(swingBar) - 1
+                if array.get(swingBar, i) >= spanStartBar
+                    array.push(spanSwingBar, array.get(swingBar, i))
+                    array.push(spanSwingTime, array.get(swingTime, i))
+                    array.push(spanSwingPrice, array.get(swingPrice, i))
+                    array.push(spanSwingKind, array.get(swingKind, i))
+                    array.push(spanSwingDeveloping, array.get(swingDeveloping, i))
         array.clear(swingBar)
         array.clear(swingTime)
         array.clear(swingPrice)
@@ -1390,14 +1393,16 @@ if runZigZag
         pinNotice := pinNotice == "" ? "The pin returns when Clear pin is turned Off. A lasting removal also sets Pin time back to empty." : pinNotice + " The pin returns when Clear pin is turned Off. A lasting removal also sets Pin time back to empty."
     if pinActive and array.size(swingBar) > 0 and array.size(useTime) > 0
         int pinSwing = -1
-        for i = 0 to array.size(swingTime) - 1
-            if array.get(swingTime, i) == pinTime
-                pinSwing := i
+        if array.size(swingTime) > 0
+            for i = 0 to array.size(swingTime) - 1
+                if array.get(swingTime, i) == pinTime
+                    pinSwing := i
         if pinSwing < 0
             int clicked = -1
-            for i = 0 to array.size(useTime) - 1
-                if array.get(useTime, i) == pinTime
-                    clicked := i
+            if array.size(useTime) > 0
+                for i = 0 to array.size(useTime) - 1
+                    if array.get(useTime, i) == pinTime
+                        clicked := i
             if clicked >= 0
                 pinSwing := 0
                 int best = math.abs(array.get(swingBar, 0) - clicked)
@@ -1467,13 +1472,14 @@ if runZigZag
                     array<float> keptScalePrice = array.new<float>()
                     array<int> keptScaleKind = array.new<int>()
                     array<int> keptScaleDeveloping = array.new<int>()
-                    for i = 0 to array.size(scaleBar) - 1
-                        if array.get(scaleBar, i) >= spanStartBar
-                            array.push(keptScaleBar, array.get(scaleBar, i))
-                            array.push(keptScaleTime, array.get(scaleTime, i))
-                            array.push(keptScalePrice, array.get(scalePrice, i))
-                            array.push(keptScaleKind, array.get(scaleKind, i))
-                            array.push(keptScaleDeveloping, array.get(scaleDeveloping, i))
+                    if array.size(scaleBar) > 0
+                        for i = 0 to array.size(scaleBar) - 1
+                            if array.get(scaleBar, i) >= spanStartBar
+                                array.push(keptScaleBar, array.get(scaleBar, i))
+                                array.push(keptScaleTime, array.get(scaleTime, i))
+                                array.push(keptScalePrice, array.get(scalePrice, i))
+                                array.push(keptScaleKind, array.get(scaleKind, i))
+                                array.push(keptScaleDeveloping, array.get(scaleDeveloping, i))
                     array.clear(scaleBar)
                     array.clear(scaleTime)
                     array.clear(scalePrice)
@@ -1785,8 +1791,9 @@ if barstate.islast and not formingTick
     sceneRead := read.Scene.new(fixtureName, showFibs, showChannels, channelDegree, showWaveLines, showContext, fontSize, labelPlate, labelText, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisClose, analysisVolume, scoreAtr, scoreTick, waveLines, waveLabels, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestRunning, nestScore, nestPhase, shownFibLevels, nestFound, recoverBar, recoverPrice, visibleMask, priceFormat)
     linesCapped := false
     boxesCapped := false
-    if nestedIndex >= 0 and shown >= 0 and shown < array.size(nestFamily)
-        [labelCount, channelCount, fibCount, contextCount, fibLevel, capped] = read.drawNested(sceneRead, shown)
+    bool drawReady = shown >= 0 and shown < array.size(nestFamily) and shown < array.size(nestOrigin) and shown < array.size(nestEnd) and shown < array.size(nestLen) and array.size(swingBar) > 0 and array.size(nestFound) > 0
+    if nestedIndex >= 0 and drawReady
+        [labelCount, channelCount, fibCount, contextCount, fibLevel, capped] = extras.drawNested(sceneRead, shown)
         shownLabels := labelCount
         shownChannels := channelCount
         shownFibs := fibCount
@@ -1800,6 +1807,8 @@ if barstate.islast and not formingTick
         shownFibs := 0
         shownContext := 0
         labelsCapped := false
+        if nestedIndex >= 0 and not drawReady
+            depthNotice := depthNotice == "" ? "No valid count in this window." : depthNotice + " No valid count in this window."
     if array.size(waveLines) > 500
         while array.size(waveLines) > 500
             line.delete(array.pop(waveLines))
