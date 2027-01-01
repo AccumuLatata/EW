@@ -462,7 +462,7 @@ export emitChannel(Scene scene, int n, string name, int a, int b, int through, i
     float shift = nestPivotPrice(scene, n, through) - lineAt(barA, nestPivotPrice(scene, n, a), barB, nestPivotPrice(scene, n, b), barT)
     float parEnd = lineAt(barA, nestPivotPrice(scene, n, a) + shift, barB, nestPivotPrice(scene, n, b) + shift, barD)
     bool owned = false
-    if scene.channelDegree == "Top"
+    if scene.channelDegree == "Top" and array.get(scene.nestChildCount, n) > 0
         for c = 0 to array.get(scene.nestChildCount, n) - 1
             if channelOwns(scene, nestChildAt(scene, n, c), name, barA, barD, barT, barD)
                 owned := true
@@ -494,7 +494,7 @@ export patternChannels(Scene scene, int n, bool paint, bool context) =>
         int barD = pivotBar(scene, n, 4)
         int barE = pivotBar(scene, n, 5)
         bool owned = false
-        if scene.channelDegree == "Top"
+        if scene.channelDegree == "Top" and array.get(scene.nestChildCount, n) > 0
             for c = 0 to array.get(scene.nestChildCount, n) - 1
                 if channelOwns(scene, nestChildAt(scene, n, c), "Triangle boundaries", barA, barE, barB, barE)
                     owned := true
@@ -979,7 +979,7 @@ export ruleText(Scene scene, int n, int shown) =>
             rows := rows + "\nCorrective channel deviation " + str.tostring(correctiveDeviation(scene, n), "#.###")
         else if family >= 8 and family <= 10 and len >= 6 and array.get(scene.nestPhase, n) == 0
             rows := rows + "\nTriangle boundaries deviation 0"
-        else if isComboFamily(family) and array.get(scene.nestPhase, n) == 0
+        else if isComboFamily(family) and array.get(scene.nestPhase, n) == 0 and array.get(scene.nestChildCount, n) > 0
             for c = 0 to array.get(scene.nestChildCount, n) - 1
                 int child = nestChildAt(scene, n, c)
                 if (array.get(scene.nestFamily, child) == 2 or isFlatFamily(array.get(scene.nestFamily, child))) and array.get(scene.nestLen, child) >= 4
@@ -1005,7 +1005,7 @@ export waveChild(Scene scene, int shown, string choice) =>
         for slot = 1 to last
             if glyphOf(degree, slot, motive) == choice or letterGlyph(degree, slot == 1 ? "w" : slot == 2 ? "x" : slot == 3 ? "y" : "z") == choice
                 wave := slot
-    if wave > 0
+    if wave > 0 and array.get(scene.nestChildCount, shown) > 0
         for c = 0 to array.get(scene.nestChildCount, shown) - 1
             int child = nestChildAt(scene, shown, c)
             int mapped = c + 1
