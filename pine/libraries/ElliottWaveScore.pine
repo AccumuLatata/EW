@@ -1062,16 +1062,56 @@ export takeBest(Scene scene, array<int> assembled) =>
         for i = 0 to count - 1
             array.push(scene.nestPool, array.get(source, i))
     else if count > 8
+        map<int, int> groupOf = map.new<int, int>()
+        array<int> groupCount = array.new<int>()
+        array<int> groupIndex = array.new<int>()
+        array<float> groupRank = array.new<float>()
         for i = 0 to count - 1
             int n = array.get(source, i)
-            int better = 0
-            for k = 0 to count - 1
-                int other = array.get(source, k)
-                if other != n and array.get(scene.nestOrigin, other) == array.get(scene.nestOrigin, n) and array.get(scene.nestEnd, other) == array.get(scene.nestEnd, n) and array.get(scene.nestFamily, other) == array.get(scene.nestFamily, n)
-                    if array.get(scene.nestRank, other) > array.get(scene.nestRank, n) or (array.get(scene.nestRank, other) == array.get(scene.nestRank, n) and k < i)
-                        better += 1
-            if better < 8
-                array.push(scene.nestPool, n)
+            int key = array.get(scene.nestOrigin, n) * 100000 + array.get(scene.nestEnd, n) * 100 + array.get(scene.nestFamily, n)
+            int group = -1
+            if map.contains(groupOf, key)
+                group := map.get(groupOf, key)
+            else
+                group := array.size(groupCount)
+                map.put(groupOf, key, group)
+                array.push(groupCount, 0)
+                for bit = 0 to 7
+                    array.push(groupIndex, -1)
+                    array.push(groupRank, 0.0)
+            int kept = array.get(groupCount, group)
+            float rank = array.get(scene.nestRank, n)
+            int place = kept
+            if kept > 0
+                for bit = 0 to kept - 1
+                    float otherRank = array.get(groupRank, group * 8 + bit)
+                    int otherIndex = array.get(groupIndex, group * 8 + bit)
+                    if place == kept and (rank > otherRank or (rank == otherRank and i < otherIndex))
+                        place := bit
+            if place < 8
+                int last = math.min(kept, 7)
+                if last > place
+                    for bit = 0 to last - place - 1
+                        int from = last - bit - 1
+                        array.set(groupIndex, group * 8 + from + 1, array.get(groupIndex, group * 8 + from))
+                        array.set(groupRank, group * 8 + from + 1, array.get(groupRank, group * 8 + from))
+                array.set(groupIndex, group * 8 + place, i)
+                array.set(groupRank, group * 8 + place, rank)
+                if kept < 8
+                    array.set(groupCount, group, kept + 1)
+        array<int> chosen = array.new<int>()
+        for i = 0 to count - 1
+            array.push(chosen, 0)
+        int groups = array.size(groupCount)
+        if groups > 0
+            for group = 0 to groups - 1
+                int kept = array.get(groupCount, group)
+                if kept > 0
+                    for bit = 0 to kept - 1
+                        array.set(chosen, array.get(groupIndex, group * 8 + bit), 1)
+        for i = 0 to count - 1
+            if array.get(chosen, i) == 1
+                array.push(scene.nestPool, array.get(source, i))
     true
 
 
