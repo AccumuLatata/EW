@@ -70,7 +70,7 @@ The indicator is Pine Script v6. TV-11 is the pull request that first failed the
 | ElliottWaveNest | `pine/libraries/ElliottWaveNest.pine` | `Accumu_Latata/ElliottWaveNest/1` | https://www.tradingview.com/script/qdZc1oZJ-ElliottWaveNest/ |
 | ElliottWaveScore | `pine/libraries/ElliottWaveScore.pine` | `Accumu_Latata/ElliottWaveScore/1` | https://www.tradingview.com/script/fNFzBnKZ-ElliottWaveScore/ |
 | ElliottWavePhase | `pine/libraries/ElliottWavePhase.pine` | `Accumu_Latata/ElliottWavePhase/1` | https://www.tradingview.com/script/rQGsOlyi-ElliottWavePhase/ |
-| ElliottWaveRead | `pine/libraries/ElliottWaveRead.pine` | `Accumu_Latata/ElliottWaveRead/1` | https://www.tradingview.com/script/CYy6AGHz-ElliottWaveRead/ |
+| ElliottWaveRead | `pine/libraries/ElliottWaveRead.pine` | `Accumu_Latata/ElliottWaveRead/2` | https://www.tradingview.com/script/CYy6AGHz-ElliottWaveRead/ |
 
 A published version `/n` is never changed. A later pull request that changes a library updates the git file at the same path and publishes `/n+1`. The indicator keeps the old import until the new publication path is confirmed, then pins that exact version. The commit each published version came from is recorded in the token budget section.
 
@@ -149,7 +149,7 @@ The git file at each path below is the current source. A published `/n` is never
 | ElliottWaveScore | 1 | `9806770867b20e0b19d105fec40703100f083a1b` | `Accumu_Latata/ElliottWaveScore/1` |
 | ElliottWavePhase | 1 | `9806770867b20e0b19d105fec40703100f083a1b` | `Accumu_Latata/ElliottWavePhase/1` |
 | ElliottWaveRead | 1 | `9806770867b20e0b19d105fec40703100f083a1b` | `Accumu_Latata/ElliottWaveRead/1` |
-| ElliottWaveRead | 2 | pending publication | `Accumu_Latata/ElliottWaveRead/2` |
+| ElliottWaveRead | 2 | `89615d4a89ebb6cdf66caefe98f40a562b198290` | `Accumu_Latata/ElliottWaveRead/2` |
 
 The import path is the expected path after a private publication. The publisher confirms the exact path. Until that confirmation, the pull request records the expected path and does not claim the script compiles on TradingView. After publication, this table records the commit the published source came from.
 
@@ -610,7 +610,7 @@ In scope:
 
 Out of scope: Strict switches, pins, bias, holds, alerts.
 
-TV-13 changes `pine/libraries/ElliottWaveRead.pine` and publishes `ElliottWaveRead/2`. The published `/1` stays importable. Score, Phase, Scan, and Nest stay on `/1`. The indicator keeps `ElliottWaveRead/1` until `/2` is published, then pins `/2`.
+TV-13 changes `pine/libraries/ElliottWaveRead.pine`. `ElliottWaveRead/2` is published from `89615d4a89ebb6cdf66caefe98f40a562b198290` at https://www.tradingview.com/script/CYy6AGHz-ElliottWaveRead/. The published `/1` stays importable. Score, Phase, Scan, and Nest stay on `/1`. The indicator pins `Accumu_Latata/ElliottWaveRead/2`.
 
 Done when toggling Show fibs leaves NestedImpulse pivot bars unchanged, Regular session on a fixture that includes an overnight gap changes duration only when the C# session window does, and Intraday hides a degree the shown count does not use only when Show counted degrees is off. The pull request body records pivot bars before and after the fib toggle.
 
