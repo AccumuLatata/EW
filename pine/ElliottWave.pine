@@ -35,6 +35,11 @@ strictS5 = input.bool(false, "Strict S-5")
 logScale = input.bool(false, "Log scale")
 spanStart = input.time(0, "Span start", confirm = true)
 spanEnd = input.time(0, "Span end", confirm = true)
+pinTime = input.time(0, "Pin time", confirm = true)
+forcedPivotTimes = input.string("", "Forced pivot times")
+forcedPivotClick = input.time(0, "Next forced pivot", confirm = true)
+clearPin = input.bool(false, "Clear pin")
+clearForced = input.bool(false, "Clear forced pivots")
 presetChoice = input.string("Intraday", "Preset", options = ["Intraday", "Swing", "All", "Custom"])
 showCounted = input.bool(true, "Show counted degrees")
 deg0 = input.bool(false, "Degree Submicro")
@@ -48,7 +53,7 @@ deg7 = input.bool(false, "Degree Primary")
 deg8 = input.bool(false, "Degree Cycle")
 deg9 = input.bool(false, "Degree Supercycle")
 deg10 = input.bool(false, "Degree Grand Supercycle")
-fixtureName = input.string("", "Fixture", options = ["", "CleanImpulse", "CleanImpulsePrefix", "CleanImpulseAppend", "GapImpulse", "SessionGap", "SuffixZigzag", "NestedImpulse", "DeclineThenCorrection", "DeepWave4", "ImpulseWave2Touch", "ImpulseWave3Tie", "ImpulseWave3Percent", "ImpulseWave4Wick", "ImpulseWave3Exceed", "ImpulseTruncatedFifth", "ImpulseBadSequence", "TextbookZigzag", "ZigzagBTouch", "ZigzagBBeyond", "BearishZigzagBTouch", "BearishZigzagBBeyond", "ShallowRetrace", "FlatFloor", "RegularFlat", "ExpandedFlat", "ExpandedTouch", "RunningFlat", "DoubleZigzag", "TripleZigzag", "ZigzagXTouch", "ZigzagXBeyond", "ContractingTriangle", "ExpandingTriangle", "BarrierTriangle", "RunningTriangle", "BothFlatTriangle", "DoubleThree", "TripleThree", "DirectionalPair", "ContractingDiagonal", "ExpandingDiagonal", "BearishContractingDiagonal"])
+fixtureName = input.string("", "Fixture", options = ["", "CleanImpulse", "CleanImpulsePrefix", "CleanImpulseAppend", "GapImpulse", "SessionGap", "SuffixZigzag", "NestedImpulse", "DeclineThenCorrection", "DeepWave4", "ImpulseWave2Touch", "ImpulseWave3Tie", "ImpulseWave3Percent", "ImpulseWave4Wick", "ImpulseWave3Exceed", "ImpulseTruncatedFifth", "ImpulseBadSequence", "TextbookZigzag", "ZigzagBTouch", "ZigzagBBeyond", "BearishZigzagBTouch", "BearishZigzagBBeyond", "ShallowRetrace", "FlatFloor", "RegularFlat", "ExpandedFlat", "ExpandedTouch", "RunningFlat", "DoubleZigzag", "TripleZigzag", "ZigzagXTouch", "ZigzagXBeyond", "ContractingTriangle", "ExpandingTriangle", "BarrierTriangle", "RunningTriangle", "BothFlatTriangle", "DoubleThree", "TripleThree", "DirectionalPair", "ContractingDiagonal", "ExpandingDiagonal", "BearishContractingDiagonal", "ForcedPivot"])
 countChoice = input.string("Preferred", "Count", options = ["Preferred", "Primary", "Alternate"])
 latticeChoice = input.string("", "Lattice count")
 showInvalidation = input.bool(true, "Show invalidation")
@@ -111,6 +116,8 @@ fixturePrices(string name) =>
         packed := "100,120,110,160,145,175"
     else if name == "CleanImpulsePrefix"
         packed := "100,120,110,160,145"
+    else if name == "ForcedPivot"
+        packed := "100,101,99,130"
     else if name == "DeepWave4"
         packed := "100,120,110,160,128,175"
     else if name == "CleanImpulseAppend"
@@ -482,6 +489,78 @@ detectZigZag(array<float> highs, array<float> lows, array<int> barTimes, array<f
             addSwing(bars, times, prices, kinds, developing, highs, lows, barTimes, extremeIndex, -1, 1)
     true
 
+parseUtc(string stamp) =>
+    string trimmed = str.trim(stamp)
+    int parsed = na
+    if str.length(trimmed) >= 19
+        int yearPart = str.tonumber(str.substring(trimmed, 0, 4))
+        int monthPart = str.tonumber(str.substring(trimmed, 5, 7))
+        int dayPart = str.tonumber(str.substring(trimmed, 8, 10))
+        int hourPart = str.tonumber(str.substring(trimmed, 11, 13))
+        int minutePart = str.tonumber(str.substring(trimmed, 14, 16))
+        int secondPart = str.tonumber(str.substring(trimmed, 17, 19))
+        if yearPart == yearPart and monthPart == monthPart and dayPart == dayPart and hourPart == hourPart and minutePart == minutePart and secondPart == secondPart
+            parsed := timestamp("UTC", int(yearPart), int(monthPart), int(dayPart), int(hourPart), int(minutePart), int(secondPart))
+    parsed
+
+forcedKind(array<int> kinds, int previous, int next, array<float> highs, array<float> lows, array<float> closes, int bar) =>
+    int kind = 1
+    if previous >= 0
+        kind := array.get(kinds, previous) == 1 ? -1 : 1
+    else if next >= 0
+        kind := array.get(kinds, next) == 1 ? -1 : 1
+    else
+        float highPrice = array.get(highs, bar)
+        float closePrice = array.get(closes, bar)
+        kind := highPrice - closePrice >= closePrice - array.get(lows, bar) ? 1 : -1
+    kind
+
+applyForced(array<int> bars, array<int> times, array<float> prices, array<int> kinds, array<int> developing, array<float> highs, array<float> lows, array<float> closes, array<int> barTimes, array<int> forcedTimes, array<string> notes) =>
+    array.clear(notes)
+    int forcedCount = array.size(forcedTimes)
+    if forcedCount > 1
+        for i = 1 to forcedCount - 1
+            int value = array.get(forcedTimes, i)
+            int place = i
+            while place > 0 and array.get(forcedTimes, place - 1) > value
+                array.set(forcedTimes, place, array.get(forcedTimes, place - 1))
+                place -= 1
+            array.set(forcedTimes, place, value)
+    if forcedCount > 0
+        for f = 0 to forcedCount - 1
+            int stamp = array.get(forcedTimes, f)
+            if f == 0 or stamp != array.get(forcedTimes, f - 1)
+                int bar = -1
+                if array.size(barTimes) > 0
+                    for i = 0 to array.size(barTimes) - 1
+                        if array.get(barTimes, i) == stamp
+                            bar := i
+                if bar >= 0
+                    int existing = -1
+                    if array.size(bars) > 0
+                        for i = 0 to array.size(bars) - 1
+                            if array.get(bars, i) == bar
+                                existing := i
+                    if existing < 0
+                        int previous = -1
+                        int next = -1
+                        if array.size(bars) > 0
+                            for i = 0 to array.size(bars) - 1
+                                if array.get(bars, i) < bar
+                                    previous := i
+                        next := previous + 1 < array.size(bars) ? previous + 1 : -1
+                        int kind = forcedKind(kinds, previous, next, highs, lows, closes, bar)
+                        if next >= 0 and array.get(kinds, next) == kind
+                            array.push(notes, "Forced pivot at " + str.format_time(stamp, "yyyy-MM-dd'T'HH:mm:ss'Z'", "UTC") + " was rejected because it breaks alternation.")
+                        else
+                            float price = kind == 1 ? array.get(highs, bar) : array.get(lows, bar)
+                            array.insert(bars, previous + 1, bar)
+                            array.insert(times, previous + 1, stamp)
+                            array.insert(prices, previous + 1, price)
+                            array.insert(kinds, previous + 1, kind)
+                            array.insert(developing, previous + 1, 0)
+    array.size(notes)
+
 keepRecent(array<int> bars, array<int> times, array<float> prices, array<int> kinds, array<int> developing) =>
     bool capped = array.size(bars) > SWING_CAP
     while array.size(bars) > SWING_CAP
@@ -590,6 +669,7 @@ var box targetBox = na
 var array<box> clusterBoxes = array.new<box>()
 var array<int> latticeNodes = array.new<int>()
 var string latticeNotice = ""
+var string pinNotice = ""
 var table guideTable = table.new(position.bottom_left, 1, 1, bgcolor = color.new(color.black, 20), border_width = 1)
 var array<int> nestPool = array.new<int>()
 var array<int> nestFound = array.new<int>()
@@ -619,6 +699,152 @@ var array<int> poolBucket = array.new<int>()
 score.Scene sceneScore = score.Scene.new(swingBar, swingPrice, swingDeveloping, analysisClose, analysisVolume, scoreAtr, scoreTick, scoreVolume, logScale ? 1 : 0, corrFamily, corrDir, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3, impulseDir, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, majorBar, endpointBar, recoverBar, recoverPrice, foundBucketStart, foundBucket, poolBucketStart, poolBucket)
 phase.Scene scenePhase = phase.Scene.new(atrLength, atrMultiple, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisHigh, analysisLow, analysisClose, scoreAtr, scoreTick, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, recoverBar, recoverPrice)
 read.Scene sceneRead = read.Scene.new(fixtureName, showFibs, showChannels, channelDegree, showWaveLines, showContext, fontSize, labelPlate, labelText, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisClose, analysisVolume, scoreAtr, scoreTick, waveLines, waveLabels, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestRunning, nestScore, nestPhase, shownFibLevels, nestFound, recoverBar, recoverPrice, presetMask, priceFormat)
+
+pinOutsideCap(int pinBar, bool capped, bool pinOnCoarse, int depth) =>
+    bool outside = false
+    if capped and pinBar >= 0 and array.size(swingBar) > 0 and pinBar < array.get(swingBar, 0)
+        outside := depth <= 1 or not pinOnCoarse
+    outside
+
+dropNotAtPin(array<int> pool, int pinBar) =>
+    if pinBar >= 0 and array.size(pool) > 0
+        array<int> kept = array.new<int>()
+        for i = 0 to array.size(pool) - 1
+            int n = array.get(pool, i)
+            if score.nestBar(sceneScore, array.get(nestOrigin, n)) == pinBar
+                array.push(kept, n)
+        array.clear(pool)
+        if array.size(kept) > 0
+            for i = 0 to array.size(kept) - 1
+                array.push(pool, array.get(kept, i))
+    array.size(pool)
+
+recoveryPrice(array<int> bars, array<float> prices, int bar) =>
+    float price = na
+    if array.size(bars) > 0
+        for i = 0 to array.size(bars) - 1
+            if array.get(bars, i) == bar
+                price := array.get(prices, i)
+    price
+
+recoveryNode(array<int> bars, array<float> prices, int swing) =>
+    int node = -1
+    if swing >= 0 and swing < array.size(bars)
+        node := score.nestIndexOf(sceneScore, array.get(bars, swing), array.get(prices, swing))
+    node
+
+recoveryBarNode(array<int> bars, array<float> prices, int bar) =>
+    float price = recoveryPrice(bars, prices, bar)
+    na(price) ? -1 : score.nestIndexOf(sceneScore, bar, price)
+
+recoveryChild(int family, int direction, int originBar, int endBar, int firstNode) =>
+    int found = -1
+    int nodes = array.size(nestFamily)
+    if nodes > firstNode
+        for n = firstNode to nodes - 1
+            bool familyOk = family == 0 ? not score.isComboFamily(array.get(nestFamily, n)) : array.get(nestFamily, n) == family and array.get(nestDir, n) == direction
+            if found < 0 and familyOk and score.nestBar(sceneScore, array.get(nestOrigin, n)) == originBar and score.nestBar(sceneScore, array.get(nestEnd, n)) == endBar
+                found := n
+    found
+
+keepRecoverySpan(int originBar, int endBar, int oldestMinor, int windowStart) =>
+    endBar >= windowStart and (originBar < oldestMinor or endBar < oldestMinor)
+
+pushRecoveryScan(array<int> bars, array<float> prices, int degree, int oldestMinor, int windowStart) =>
+    int firstNode = array.size(nestFamily)
+    int added = 0
+    if array.size(impulseDir) > 0
+        for n = 0 to array.size(impulseDir) - 1
+            array<int> pivots = array.new<int>()
+            bool mapped = true
+            for slot = 0 to 5
+                int node = recoveryBarNode(bars, prices, score.impulsePivot(sceneScore, n, slot))
+                if node < 0
+                    mapped := false
+                array.push(pivots, node)
+            int originBar = score.impulsePivot(sceneScore, n, 0)
+            int endBar = score.impulsePivot(sceneScore, n, 5)
+            if mapped and keepRecoverySpan(originBar, endBar, oldestMinor, windowStart)
+                score.pushMono(sceneScore, 1, array.get(impulseDir, n), pivots, degree, 0, 0)
+                added += 1
+    if array.size(corrFamily) > 0
+        for n = 0 to array.size(corrFamily) - 1
+            int family = array.get(corrFamily, n)
+            if not score.isComboFamily(family)
+                int len = array.get(corrLen, n)
+                array<int> pivots = array.new<int>()
+                bool mapped = len >= 2
+                if len >= 2
+                    for slot = 0 to len - 1
+                        int node = recoveryNode(bars, prices, score.corrPivot(sceneScore, n, slot))
+                        if node < 0
+                            mapped := false
+                        array.push(pivots, node)
+                int originSwing = mapped ? score.corrPivot(sceneScore, n, 0) : -1
+                int endSwing = mapped ? score.corrPivot(sceneScore, n, len - 1) : -1
+                if mapped and originSwing >= 0 and endSwing >= 0 and originSwing < array.size(bars) and endSwing < array.size(bars) and keepRecoverySpan(array.get(bars, originSwing), array.get(bars, endSwing), oldestMinor, windowStart)
+                    score.pushMono(sceneScore, family, array.get(corrDir, n), pivots, degree, 0, array.get(corrRunning, n))
+                    added += 1
+    if array.size(diagFamily) > 0
+        for n = 0 to array.size(diagFamily) - 1
+            array<int> pivots = array.new<int>()
+            bool mapped = true
+            for slot = 0 to 5
+                int node = recoveryBarNode(bars, prices, score.diagonalPivot(sceneScore, n, slot))
+                if node < 0
+                    mapped := false
+                array.push(pivots, node)
+            int originBar = score.diagonalPivot(sceneScore, n, 0)
+            int endBar = score.diagonalPivot(sceneScore, n, 5)
+            if mapped and keepRecoverySpan(originBar, endBar, oldestMinor, windowStart)
+                score.pushMono(sceneScore, array.get(diagFamily, n), array.get(diagDir, n), pivots, degree, 1, 0)
+                added += 1
+    score.rebuildFoundBuckets(sceneScore)
+    if array.size(corrFamily) > 0
+        for n = 0 to array.size(corrFamily) - 1
+            int family = array.get(corrFamily, n)
+            if score.isComboFamily(family)
+                int len = array.get(corrLen, n)
+                array<int> pivots = array.new<int>()
+                bool mapped = len >= 2
+                if len >= 2
+                    for slot = 0 to len - 1
+                        int node = recoveryNode(bars, prices, score.corrPivot(sceneScore, n, slot))
+                        if node < 0
+                            mapped := false
+                        array.push(pivots, node)
+                int originSwing = mapped ? score.corrPivot(sceneScore, n, 0) : -1
+                int endSwing = mapped ? score.corrPivot(sceneScore, n, len - 1) : -1
+                if mapped and originSwing >= 0 and endSwing >= 0 and originSwing < array.size(bars) and endSwing < array.size(bars) and keepRecoverySpan(array.get(bars, originSwing), array.get(bars, endSwing), oldestMinor, windowStart)
+                    int combo = score.pushMono(sceneScore, family, array.get(corrDir, n), pivots, degree, 0, 0)
+                    array<int> kids = array.new<int>()
+                    if family == 3 and len == 8
+                        array.push(kids, recoveryChild(2, array.get(corrDir, n), array.get(bars, score.corrPivot(sceneScore, n, 0)), array.get(bars, score.corrPivot(sceneScore, n, 3)), firstNode))
+                        array.push(kids, recoveryChild(2, array.get(corrDir, n), array.get(bars, score.corrPivot(sceneScore, n, 4)), array.get(bars, score.corrPivot(sceneScore, n, 7)), firstNode))
+                    else if family == 4 and len == 12
+                        array.push(kids, recoveryChild(2, array.get(corrDir, n), array.get(bars, score.corrPivot(sceneScore, n, 0)), array.get(bars, score.corrPivot(sceneScore, n, 3)), firstNode))
+                        array.push(kids, recoveryChild(2, array.get(corrDir, n), array.get(bars, score.corrPivot(sceneScore, n, 4)), array.get(bars, score.corrPivot(sceneScore, n, 7)), firstNode))
+                        array.push(kids, recoveryChild(2, array.get(corrDir, n), array.get(bars, score.corrPivot(sceneScore, n, 8)), array.get(bars, score.corrPivot(sceneScore, n, 11)), firstNode))
+                    else
+                        int kid1 = array.get(corrKid1, n)
+                        int kid2 = array.get(corrKid2, n)
+                        int kid3 = array.get(corrKid3, n)
+                        if kid1 > 1
+                            array.push(kids, recoveryChild(0, array.get(corrDir, n), array.get(bars, score.corrPivot(sceneScore, n, 0)), array.get(bars, score.corrPivot(sceneScore, n, kid1 - 1)), firstNode))
+                        if kid2 > 1
+                            array.push(kids, recoveryChild(0, array.get(corrDir, n), array.get(bars, score.corrPivot(sceneScore, n, kid1)), array.get(bars, score.corrPivot(sceneScore, n, kid1 + kid2 - 1)), firstNode))
+                        if kid3 > 1
+                            array.push(kids, recoveryChild(0, array.get(corrDir, n), array.get(bars, score.corrPivot(sceneScore, n, kid1 + kid2)), array.get(bars, score.corrPivot(sceneScore, n, kid1 + kid2 + kid3 - 1)), firstNode))
+                    bool kidsOk = array.size(kids) > 0
+                    if kidsOk
+                        for k = 0 to array.size(kids) - 1
+                            if array.get(kids, k) < 0
+                                kidsOk := false
+                    if kidsOk
+                        score.attachComboChildren(sceneScore, combo, kids)
+                    added += 1
+    score.rebuildPoolBuckets(sceneScore)
+    added
 
 dropOutsideSpan(score.Scene scene, array<int> pool, int spanStartBar, int spanEndBar) =>
     array<int> kept = array.new<int>()
@@ -1337,6 +1563,26 @@ if runZigZag
                 scoreVolume := 1
     bool lastBarConfirms = fixtureMode or barstate.isconfirmed or (array.size(useTime) > 0 and array.get(useTime, array.size(useTime) - 1) != loadedLast)
     detectZigZag(useHigh, useLow, useTime, atr, atrMultiple, lastBarConfirms, swingBar, swingTime, swingPrice, swingKind, swingDeveloping)
+    pinNotice := ""
+    array<int> forcedTimes = array.new<int>()
+    if not clearForced
+        string forcedText = str.trim(forcedPivotTimes)
+        if forcedText != ""
+            array<string> forcedParts = str.split(forcedText, ",")
+            if array.size(forcedParts) > 0
+                for i = 0 to array.size(forcedParts) - 1
+                    int stamp = parseUtc(array.get(forcedParts, i))
+                    if stamp == stamp
+                        array.push(forcedTimes, stamp)
+        if forcedPivotClick > 0
+            array.push(forcedTimes, forcedPivotClick)
+    array<string> forcedNotes = array.new<string>()
+    applyForced(swingBar, swingTime, swingPrice, swingKind, swingDeveloping, useHigh, useLow, useClose, useTime, forcedTimes, forcedNotes)
+    if array.size(forcedNotes) > 0
+        for i = 0 to array.size(forcedNotes) - 1
+            pinNotice := pinNotice == "" ? array.get(forcedNotes, i) : pinNotice + " " + array.get(forcedNotes, i)
+    if clearForced and (str.trim(forcedPivotTimes) != "" or forcedPivotClick > 0)
+        pinNotice := pinNotice == "" ? "Forced pivots return when Clear forced pivots is turned Off." : pinNotice + " Forced pivots return when Clear forced pivots is turned Off."
     int windowSize = windowMode == "Chart" ? CHART_CAP : windowBars
     int windowStart = array.size(useTime) <= windowSize ? 0 : array.size(useTime) - windowSize
     if spanSelected and not foundStart
@@ -1370,6 +1616,32 @@ if runZigZag
                 array.push(swingPrice, array.get(spanSwingPrice, i))
                 array.push(swingKind, array.get(spanSwingKind, i))
                 array.push(swingDeveloping, array.get(spanSwingDeveloping, i))
+    int pinBar = -1
+    bool pinActive = not clearPin and pinTime > 0
+    if clearPin and pinTime > 0
+        pinNotice := pinNotice == "" ? "The pin returns when Clear pin is turned Off. A lasting removal also sets Pin time back to empty." : pinNotice + " The pin returns when Clear pin is turned Off. A lasting removal also sets Pin time back to empty."
+    if pinActive and array.size(swingBar) > 0 and array.size(useTime) > 0
+        int pinSwing = -1
+        for i = 0 to array.size(swingTime) - 1
+            if array.get(swingTime, i) == pinTime
+                pinSwing := i
+        if pinSwing < 0
+            int clicked = -1
+            for i = 0 to array.size(useTime) - 1
+                if array.get(useTime, i) == pinTime
+                    clicked := i
+            if clicked >= 0
+                pinSwing := 0
+                int best = math.abs(array.get(swingBar, 0) - clicked)
+                for i = 1 to array.size(swingBar) - 1
+                    int gap = math.abs(array.get(swingBar, i) - clicked)
+                    if gap < best
+                        best := gap
+                        pinSwing := i
+                pinNotice := pinNotice == "" ? "Pinned origin moved to the swing at " + str.format_time(array.get(swingTime, pinSwing), "yyyy-MM-dd'T'HH:mm:ss'Z'", "UTC") + "." : pinNotice + " Pinned origin moved to the swing at " + str.format_time(array.get(swingTime, pinSwing), "yyyy-MM-dd'T'HH:mm:ss'Z'", "UTC") + "."
+        if pinSwing >= 0
+            pinBar := array.get(swingBar, pinSwing)
+    bool pinOnCoarse = false
     swingCapHit := keepRecent(swingBar, swingTime, swingPrice, swingKind, swingDeveloping)
     array.clear(analysisTime)
     array.clear(analysisHigh)
@@ -1412,6 +1684,10 @@ if runZigZag
             array<float> scalePrice = array.new<float>()
             array<int> scaleKind = array.new<int>()
             array<int> scaleDeveloping = array.new<int>()
+            array<int> coarseScaleStart = array.new<int>()
+            array<int> coarseScaleBar = array.new<int>()
+            array<float> coarseScalePrice = array.new<float>()
+            array<int> coarseScaleKind = array.new<int>()
             float scaleMultiple = atrMultiple
             for scale = 1 to 7
                 scaleMultiple := scaleMultiple * 2.5
@@ -1443,27 +1719,71 @@ if runZigZag
                             array.push(scaleDeveloping, array.get(keptScaleDeveloping, i))
                 if array.size(scaleBar) < 6
                     break
+                int keptCount = math.min(array.size(scaleBar), SWING_CAP)
+                int keptStart = array.size(scaleBar) - keptCount
+                if pinBar >= 0
+                    for i = keptStart to array.size(scaleBar) - 1
+                        if array.get(scaleBar, i) == pinBar
+                            pinOnCoarse := true
                 if array.size(scaleBar) > SWING_CAP
                     depthNotice := depthNotice == "" ? "Swing scale " + str.tostring(scale) + " cap was hit." : depthNotice + " Swing scale " + str.tostring(scale) + " cap was hit."
                 if scale == 1
-                    int majorCount = math.min(array.size(scaleBar), SWING_CAP)
-                    int majorStart = array.size(scaleBar) - majorCount
-                    for i = majorStart to array.size(scaleBar) - 1
+                    for i = keptStart to array.size(scaleBar) - 1
                         int majorSwing = array.get(scaleBar, i)
                         array.push(majorBar, majorSwing)
                         array.push(endpointBar, majorSwing)
                 else if array.size(swingBar) > 0
                     int oldestMinor = array.get(swingBar, 0)
-                    int coarseCount = math.min(array.size(scaleBar), SWING_CAP)
-                    int coarseStart = array.size(scaleBar) - coarseCount
-                    for i = coarseStart to array.size(scaleBar) - 1
+                    array.push(coarseScaleStart, array.size(coarseScaleBar))
+                    for i = keptStart to array.size(scaleBar) - 1
                         int coarseBar = array.get(scaleBar, i)
+                        array.push(coarseScaleBar, coarseBar)
+                        array.push(coarseScalePrice, array.get(scalePrice, i))
+                        array.push(coarseScaleKind, array.get(scaleKind, i))
                         if coarseBar < oldestMinor and not array.includes(endpointBar, coarseBar)
                             array.push(endpointBar, coarseBar)
+                    array.push(coarseScaleStart, array.size(coarseScaleBar))
             finishedDepth := nestedComplete(clampedDepth, anchorIndex)
             if finishedDepth == 1
                 array.clear(nestPool)
             bool recovered = false
+            if array.size(swingBar) > 0 and array.size(coarseScaleStart) > 1
+                int oldestMinor = array.get(swingBar, 0)
+                int recoveryDegree = score.lowerDegree(anchorIndex, 1)
+                int scaleCount = array.size(coarseScaleStart) / 2
+                for scaleIndex = 0 to scaleCount - 1
+                    int scaleFrom = array.get(coarseScaleStart, scaleIndex * 2)
+                    int scaleTo = array.get(coarseScaleStart, scaleIndex * 2 + 1)
+                    bool reachesOlder = false
+                    if scaleTo - scaleFrom >= 2
+                        for i = scaleFrom to scaleTo - 1
+                            if array.get(coarseScaleBar, i) < oldestMinor
+                                reachesOlder := true
+                    if reachesOlder
+                        array<int> recoveryBar = array.new<int>()
+                        array<float> recoveryPrice = array.new<float>()
+                        array<int> recoveryKind = array.new<int>()
+                        if pinBar >= 0 and pinBar < oldestMinor
+                            for i = scaleFrom to scaleTo - 1
+                                array.push(recoveryBar, array.get(coarseScaleBar, i))
+                                array.push(recoveryPrice, array.get(coarseScalePrice, i))
+                                array.push(recoveryKind, array.get(coarseScaleKind, i))
+                        else
+                            int lastOlder = -1
+                            for i = scaleFrom to scaleTo - 1
+                                if array.get(coarseScaleBar, i) < oldestMinor
+                                    lastOlder := i
+                            int recoveryEnd = math.min(scaleTo, lastOlder + 1 + 5)
+                            if lastOlder >= 0 and recoveryEnd > scaleFrom
+                                for i = scaleFrom to recoveryEnd - 1
+                                    array.push(recoveryBar, array.get(coarseScaleBar, i))
+                                    array.push(recoveryPrice, array.get(coarseScalePrice, i))
+                                    array.push(recoveryKind, array.get(coarseScaleKind, i))
+                        if array.size(recoveryBar) >= 2
+                            scan.scanAll(analysisHigh, analysisLow, recoveryBar, recoveryPrice, recoveryKind, maxSwingStep, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3)
+                            if pushRecoveryScan(recoveryBar, recoveryPrice, recoveryDegree, oldestMinor, windowStart) > 0
+                                recovered := true
+                scan.scanAll(analysisHigh, analysisLow, swingBar, swingPrice, swingKind, maxSwingStep, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3)
             if finishedDepth > 1 or recovered
                 score.scoreAll(sceneScore)
                 phase.buildPhases(scenePhase, clampedDepth, anchorIndex)
@@ -1520,6 +1840,43 @@ if runZigZag
                     score.relabelNest(sceneScore, alternateIndex, score.degreeFromPercent(score.largestPercent(sceneScore, alternateIndex)))
                     score.relabelNest(sceneScore, nestedIndex, measuredDegree)
                 measureFoundDegrees()
+        if pinActive
+            if pinBar < 0
+                nestedIndex := -1
+                alternateIndex := -1
+                pinNotice := pinNotice == "" ? "Pinned origin admits no valid count." : pinNotice + " Pinned origin admits no valid count."
+            else
+                dropNotAtPin(nestPool, pinBar)
+                dropNotAtPin(nestFound, pinBar)
+                nestedIndex := score.selectNested(sceneScore)
+                alternateIndex := nestedIndex >= 0 ? score.selectAlternate(sceneScore, nestedIndex) : -1
+                if nestedIndex < 0 and clampedDepth > 1 and not pinOutsideCap(pinBar, swingCapHit, pinOnCoarse, clampedDepth)
+                    score.buildMonoPool(sceneScore, anchorIndex)
+                    score.takeBest(sceneScore, nestPool)
+                    score.scoreAll(sceneScore)
+                    phase.buildPhases(scenePhase, 1, anchorIndex)
+                    score.scoreAll(sceneScore)
+                    score.applyPass(sceneScore)
+                    dropEndedBefore(sceneScore, nestPool, windowStart)
+                    dropEndedBefore(sceneScore, nestFound, windowStart)
+                    dropStrictPools()
+                    dropNotAtPin(nestPool, pinBar)
+                    dropNotAtPin(nestFound, pinBar)
+                    nestedIndex := score.selectNested(sceneScore)
+                    alternateIndex := nestedIndex >= 0 ? score.selectAlternate(sceneScore, nestedIndex) : -1
+                    if nestedIndex >= 0
+                        shownDepth := 1
+                        pinNotice := pinNotice == "" ? "No nested count starts at the pinned origin. Showing the depth 1 count." : pinNotice + " No nested count starts at the pinned origin. Showing the depth 1 count."
+                if nestedIndex < 0
+                    string pinFail = pinOutsideCap(pinBar, swingCapHit, pinOnCoarse, clampedDepth) ? "Pinned origin is outside the last 64 swings." : "Pinned origin admits no valid count."
+                    pinNotice := pinNotice == "" ? pinFail : pinNotice + " " + pinFail
+                else
+                    primaryFamily := array.get(nestFamily, nestedIndex)
+                    measuredDegree := score.degreeFromPercent(score.largestPercent(sceneScore, nestedIndex))
+                    score.relabelNest(sceneScore, nestedIndex, measuredDegree)
+                    if alternateIndex >= 0
+                        score.relabelNest(sceneScore, alternateIndex, score.degreeFromPercent(score.largestPercent(sceneScore, alternateIndex)))
+                    pinNotice := pinNotice == "" ? "Origin pinned at " + str.format_time(array.get(useTime, pinBar), "yyyy-MM-dd'T'HH:mm:ss'Z'", "UTC") + "." : pinNotice + " Origin pinned at " + str.format_time(array.get(useTime, pinBar), "yyyy-MM-dd'T'HH:mm:ss'Z'", "UTC") + "."
         shownScore := nestedIndex >= 0 ? array.get(nestScore, nestedIndex) : na
         if measuredDegree >= 0 and measuredDegree != anchorIndex
             string degreeNotice = "Measured degree " + score.degreeName(measuredDegree) + ". Requested anchor " + score.degreeName(anchorIndex) + "."
@@ -1838,6 +2195,8 @@ if barstate.islast
         liveText := liveText == "" ? sessionNotice : liveText + "\n" + sessionNotice
     if spanNotice != ""
         liveText := liveText == "" ? spanNotice : liveText + "\n" + spanNotice
+    if pinNotice != ""
+        liveText := liveText == "" ? pinNotice : liveText + "\n" + pinNotice
     if logScale
         liveText := liveText == "" ? "Log" : liveText + "\nLog"
     if liveText == "" or na(liveText)
