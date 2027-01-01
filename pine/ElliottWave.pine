@@ -1,7 +1,8 @@
 //@version=6
 import Accumu_Latata/ElliottWaveScan/1 as scan
 import Accumu_Latata/ElliottWaveNest/2 as nest
-import Accumu_Latata/ElliottWaveScore/2 as score
+import Accumu_Latata/ElliottWaveNestStrict/1 as nestStrict
+import Accumu_Latata/ElliottWaveScore/3 as score
 import Accumu_Latata/ElliottWavePhase/1 as phase
 import Accumu_Latata/ElliottWaveRead/3 as read
 indicator("Elliott Wave", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500)
@@ -25,6 +26,15 @@ sessionZone = input.string("America/New_York", "Session time zone")
 maxSwingStep = input.int(5, "Max swing step", minval = 1, maxval = 11)
 anchorDegree = input.string("Minute", "Anchor degree", options = ["Submicro", "Micro", "Subminuette", "Minuette", "Minute", "Minor", "Intermediate", "Primary", "Cycle", "Supercycle", "Grand Supercycle"])
 depth = input.int(3, "Depth", minval = 1, maxval = 5)
+profileChoice = input.string("Orthodox", "Profile", options = ["Orthodox", "Strict"])
+strictS1 = input.bool(false, "Strict S-1")
+strictS2 = input.bool(false, "Strict S-2")
+strictS3 = input.bool(false, "Strict S-3")
+strictS4 = input.bool(false, "Strict S-4")
+strictS5 = input.bool(false, "Strict S-5")
+logScale = input.bool(false, "Log scale")
+spanStart = input.time(0, "Span start", confirm = true)
+spanEnd = input.time(0, "Span end", confirm = true)
 presetChoice = input.string("Intraday", "Preset", options = ["Intraday", "Swing", "All", "Custom"])
 showCounted = input.bool(true, "Show counted degrees")
 deg0 = input.bool(false, "Degree Submicro")
@@ -557,6 +567,7 @@ var array<float> nestPen = array.new<float>()
 var array<float> nestRank = array.new<float>()
 var array<int> nestCluster = array.new<int>()
 var array<int> nestPhase = array.new<int>()
+var array<int> nestTrunc = array.new<int>()
 var float shownScore = na
 var float shownInvalidation = na
 var float shownCap = na
@@ -590,6 +601,7 @@ var int shownDepth = 1
 var int shownCount = -1
 var string depthNotice = ""
 var string sessionNotice = ""
+var string spanNotice = ""
 var int wave3Rejected = 0
 var int wave2TriangleRejected = 0
 var int nestedWave3 = 0
@@ -600,9 +612,25 @@ var array<int> foundBucket = array.new<int>()
 var array<int> poolBucketStart = array.new<int>()
 var array<int> poolBucket = array.new<int>()
 
-score.Scene sceneScore = score.Scene.new(swingBar, swingPrice, swingDeveloping, analysisClose, analysisVolume, scoreAtr, scoreTick, scoreVolume, corrFamily, corrDir, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3, impulseDir, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, majorBar, endpointBar, recoverBar, recoverPrice, foundBucketStart, foundBucket, poolBucketStart, poolBucket)
+score.Scene sceneScore = score.Scene.new(swingBar, swingPrice, swingDeveloping, analysisClose, analysisVolume, scoreAtr, scoreTick, scoreVolume, logScale ? 1 : 0, corrFamily, corrDir, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3, impulseDir, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, majorBar, endpointBar, recoverBar, recoverPrice, foundBucketStart, foundBucket, poolBucketStart, poolBucket)
 phase.Scene scenePhase = phase.Scene.new(atrLength, atrMultiple, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisHigh, analysisLow, analysisClose, scoreAtr, scoreTick, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, recoverBar, recoverPrice)
 read.Scene sceneRead = read.Scene.new(fixtureName, showFibs, showChannels, channelDegree, showWaveLines, showContext, fontSize, labelPlate, labelText, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisClose, analysisVolume, scoreAtr, scoreTick, waveLines, waveLabels, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestRunning, nestScore, nestPhase, shownFibLevels, nestFound, recoverBar, recoverPrice, presetMask, priceFormat)
+
+dropOutsideSpan(score.Scene scene, array<int> pool, int spanStartBar, int spanEndBar) =>
+    array<int> kept = array.new<int>()
+    int count = array.size(pool)
+    if count > 0
+        for i = 0 to count - 1
+            int n = array.get(pool, i)
+            int originBar = score.nestBar(scene, array.get(nestOrigin, n))
+            int endBar = score.nestBar(scene, array.get(nestEnd, n))
+            if originBar >= spanStartBar and endBar <= spanEndBar
+                array.push(kept, n)
+    array.clear(pool)
+    if array.size(kept) > 0
+        for i = 0 to array.size(kept) - 1
+            array.push(pool, array.get(kept, i))
+    array.size(pool)
 
 dropEndedBefore(score.Scene scene, array<int> pool, int windowStart) =>
     array<int> kept = array.new<int>()
@@ -646,6 +674,36 @@ shownDegreeMask(int root) =>
                             array.push(seen, child)
                             array.push(pending, child)
     mask
+
+nestBarAt(int n, int slot) =>
+    int pivot = array.get(nestPath, array.get(nestPathStart, n) + slot)
+    pivot >= 0 and pivot < array.size(swingBar) ? array.get(swingBar, pivot) : -1
+
+storeNestTrunc() =>
+    array.clear(nestTrunc)
+    int nodes = array.size(nestFamily)
+    if nodes > 0
+        for n = 0 to nodes - 1
+            int flag = 0
+            if array.get(nestFamily, n) == 1 and array.get(nestLen, n) >= 6 and array.get(nestPhase, n) == 0
+                int matched = -1
+                int scanned = array.size(impulseDir)
+                if scanned > 0
+                    for i = 0 to scanned - 1
+                        if matched < 0 and array.get(impulseDir, i) == array.get(nestDir, n) and array.get(impulseP0, i) == nestBarAt(n, 0) and array.get(impulseP1, i) == nestBarAt(n, 1) and array.get(impulseP2, i) == nestBarAt(n, 2) and array.get(impulseP3, i) == nestBarAt(n, 3) and array.get(impulseP4, i) == nestBarAt(n, 4) and array.get(impulseP5, i) == nestBarAt(n, 5)
+                            matched := i
+                if matched >= 0
+                    flag := array.get(impulseTrunc, matched)
+            array.push(nestTrunc, flag)
+    array.size(nestTrunc)
+
+dropStrictPools() =>
+    if profileChoice == "Strict"
+        storeNestTrunc()
+        nestStrict.Book book = nestStrict.Book.new(analysisHigh, analysisLow, foundBucket, foundBucketStart, nestChild, nestChildCount, nestChildStart, nestCluster, nestDegree, nestDen, nestDir, nestEarned, nestEnd, nestFamily, nestFound, nestLen, nestOrigin, nestPath, nestPathStart, nestPen, nestPhase, nestPool, nestRank, nestRunning, nestScore, nestStyle, poolBucket, poolBucketStart, swingBar, swingKind, swingPrice, nestTrunc)
+        nestStrict.dropStrict(book, nestPool, 1, strictS1 ? 1 : 0, strictS2 ? 1 : 0, strictS3 ? 1 : 0, strictS4 ? 1 : 0, strictS5 ? 1 : 0)
+        nestStrict.dropStrict(book, nestFound, 1, strictS1 ? 1 : 0, strictS2 ? 1 : 0, strictS3 ? 1 : 0, strictS4 ? 1 : 0, strictS5 ? 1 : 0)
+    array.size(nestPool)
 
 takeBestSpan(array<int> assembled) =>
     array<int> source = array.copy(assembled)
@@ -921,7 +979,48 @@ if runZigZag
                 if array.size(useTime) == 0
                     sessionNotice := "No bars in the regular session."
     array<float> atr = wilderAtr(useHigh, useLow, useClose, atrLength)
-    scoreAtr := array.size(atr) > 0 ? array.get(atr, array.size(atr) - 1) : 0.0
+    spanNotice := ""
+    int spanEndBar = array.size(useTime) > 0 ? array.size(useTime) - 1 : -1
+    int spanStartBar = 0
+    bool spanSelected = spanStart > 0 or spanEnd > 0
+    if spanEnd > 0 and array.size(useTime) > 0
+        bool foundEnd = false
+        for i = 0 to array.size(useTime) - 1
+            if not foundEnd and array.get(useTime, i) == spanEnd
+                spanEndBar := i
+                foundEnd := true
+        if not foundEnd
+            spanEndBar := array.size(useTime) - 1
+    bool foundStart = false
+    if spanStart > 0 and array.size(useTime) > 0
+        for i = 0 to array.size(useTime) - 1
+            if not foundStart and array.get(useTime, i) == spanStart
+                spanStartBar := i
+                foundStart := true
+    if spanSelected and spanEndBar >= 0 and spanEndBar < array.size(useTime) - 1
+        array<int> spanTime = array.new<int>()
+        array<float> spanOpen = array.new<float>()
+        array<float> spanHigh = array.new<float>()
+        array<float> spanLow = array.new<float>()
+        array<float> spanClose = array.new<float>()
+        array<float> spanVolume = array.new<float>()
+        array<float> spanAtr = array.new<float>()
+        for i = 0 to spanEndBar
+            array.push(spanTime, array.get(useTime, i))
+            array.push(spanOpen, array.get(useOpen, i))
+            array.push(spanHigh, array.get(useHigh, i))
+            array.push(spanLow, array.get(useLow, i))
+            array.push(spanClose, array.get(useClose, i))
+            array.push(spanVolume, array.get(useVolume, i))
+            array.push(spanAtr, array.get(atr, i))
+        useTime := spanTime
+        useOpen := spanOpen
+        useHigh := spanHigh
+        useLow := spanLow
+        useClose := spanClose
+        useVolume := spanVolume
+        atr := spanAtr
+    scoreAtr := array.size(atr) > 0 ? array.get(atr, math.min(spanEndBar, array.size(atr) - 1)) : 0.0
     scoreTick := fixtureMode ? 0.01 : syminfo.mintick
     scoreVolume := 0
     if array.size(useVolume) > 0
@@ -930,6 +1029,39 @@ if runZigZag
                 scoreVolume := 1
     bool lastBarConfirms = fixtureMode or barstate.isconfirmed or (array.size(useTime) > 0 and array.get(useTime, array.size(useTime) - 1) != loadedLast)
     detectZigZag(useHigh, useLow, useTime, atr, atrMultiple, lastBarConfirms, swingBar, swingTime, swingPrice, swingKind, swingDeveloping)
+    int windowSize = windowMode == "Chart" ? CHART_CAP : windowBars
+    int windowStart = array.size(useTime) <= windowSize ? 0 : array.size(useTime) - windowSize
+    if spanSelected and not foundStart
+        spanStartBar := windowStart
+    if spanSelected
+        windowStart := spanStartBar
+        if array.size(useTime) > 0
+            spanNotice := "Span " + str.format_time(array.get(useTime, math.min(spanStartBar, array.size(useTime) - 1)), "yyyy-MM-dd'T'HH:mm:ss'Z'", "UTC") + " to " + str.format_time(array.get(useTime, array.size(useTime) - 1), "yyyy-MM-dd'T'HH:mm:ss'Z'", "UTC")
+    if spanSelected and array.size(swingBar) > 0
+        array<int> spanSwingBar = array.new<int>()
+        array<int> spanSwingTime = array.new<int>()
+        array<float> spanSwingPrice = array.new<float>()
+        array<int> spanSwingKind = array.new<int>()
+        array<int> spanSwingDeveloping = array.new<int>()
+        for i = 0 to array.size(swingBar) - 1
+            if array.get(swingBar, i) >= spanStartBar
+                array.push(spanSwingBar, array.get(swingBar, i))
+                array.push(spanSwingTime, array.get(swingTime, i))
+                array.push(spanSwingPrice, array.get(swingPrice, i))
+                array.push(spanSwingKind, array.get(swingKind, i))
+                array.push(spanSwingDeveloping, array.get(swingDeveloping, i))
+        array.clear(swingBar)
+        array.clear(swingTime)
+        array.clear(swingPrice)
+        array.clear(swingKind)
+        array.clear(swingDeveloping)
+        if array.size(spanSwingBar) > 0
+            for i = 0 to array.size(spanSwingBar) - 1
+                array.push(swingBar, array.get(spanSwingBar, i))
+                array.push(swingTime, array.get(spanSwingTime, i))
+                array.push(swingPrice, array.get(spanSwingPrice, i))
+                array.push(swingKind, array.get(spanSwingKind, i))
+                array.push(swingDeveloping, array.get(spanSwingDeveloping, i))
     swingCapHit := keepRecent(swingBar, swingTime, swingPrice, swingKind, swingDeveloping)
     array.clear(analysisTime)
     array.clear(analysisHigh)
@@ -943,7 +1075,7 @@ if runZigZag
             array.push(analysisLow, array.get(useLow, i))
             array.push(analysisClose, array.get(useClose, i))
             array.push(analysisVolume, array.get(useVolume, i))
-    sceneScore := score.Scene.new(swingBar, swingPrice, swingDeveloping, analysisClose, analysisVolume, scoreAtr, scoreTick, scoreVolume, corrFamily, corrDir, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3, impulseDir, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, majorBar, endpointBar, recoverBar, recoverPrice, foundBucketStart, foundBucket, poolBucketStart, poolBucket)
+    sceneScore := score.Scene.new(swingBar, swingPrice, swingDeveloping, analysisClose, analysisVolume, scoreAtr, scoreTick, scoreVolume, logScale ? 1 : 0, corrFamily, corrDir, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3, impulseDir, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, majorBar, endpointBar, recoverBar, recoverPrice, foundBucketStart, foundBucket, poolBucketStart, poolBucket)
     scenePhase := phase.Scene.new(atrLength, atrMultiple, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisHigh, analysisLow, analysisClose, scoreAtr, scoreTick, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, recoverBar, recoverPrice)
     sceneRead := read.Scene.new(fixtureName, showFibs, showChannels, channelDegree, showWaveLines, showContext, fontSize, labelPlate, labelText, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisClose, analysisVolume, scoreAtr, scoreTick, waveLines, waveLabels, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestRunning, nestScore, nestPhase, shownFibLevels, nestFound, recoverBar, recoverPrice, presetMask, priceFormat)
     if array.size(analysisTime) == 0
@@ -958,8 +1090,6 @@ if runZigZag
         alternateIndex := -1
         int clampedDepth = math.max(1, math.min(5, effectiveDepth))
         int anchorIndex = score.degreeIndex(effectiveAnchor)
-        int windowSize = windowMode == "Chart" ? CHART_CAP : windowBars
-        int windowStart = array.size(analysisTime) <= windowSize ? 0 : array.size(analysisTime) - windowSize
         array.clear(majorBar)
         array.clear(endpointBar)
         array.clear(recoverBar)
@@ -978,6 +1108,31 @@ if runZigZag
             for scale = 1 to 7
                 scaleMultiple := scaleMultiple * 2.5
                 detectZigZag(useHigh, useLow, useTime, atr, scaleMultiple, lastBarConfirms, scaleBar, scaleTime, scalePrice, scaleKind, scaleDeveloping)
+                if spanSelected and array.size(scaleBar) > 0
+                    array<int> keptScaleBar = array.new<int>()
+                    array<int> keptScaleTime = array.new<int>()
+                    array<float> keptScalePrice = array.new<float>()
+                    array<int> keptScaleKind = array.new<int>()
+                    array<int> keptScaleDeveloping = array.new<int>()
+                    for i = 0 to array.size(scaleBar) - 1
+                        if array.get(scaleBar, i) >= spanStartBar
+                            array.push(keptScaleBar, array.get(scaleBar, i))
+                            array.push(keptScaleTime, array.get(scaleTime, i))
+                            array.push(keptScalePrice, array.get(scalePrice, i))
+                            array.push(keptScaleKind, array.get(scaleKind, i))
+                            array.push(keptScaleDeveloping, array.get(scaleDeveloping, i))
+                    array.clear(scaleBar)
+                    array.clear(scaleTime)
+                    array.clear(scalePrice)
+                    array.clear(scaleKind)
+                    array.clear(scaleDeveloping)
+                    if array.size(keptScaleBar) > 0
+                        for i = 0 to array.size(keptScaleBar) - 1
+                            array.push(scaleBar, array.get(keptScaleBar, i))
+                            array.push(scaleTime, array.get(keptScaleTime, i))
+                            array.push(scalePrice, array.get(keptScalePrice, i))
+                            array.push(scaleKind, array.get(keptScaleKind, i))
+                            array.push(scaleDeveloping, array.get(keptScaleDeveloping, i))
                 if array.size(scaleBar) < 6
                     break
                 if array.size(scaleBar) > SWING_CAP
@@ -1008,6 +1163,10 @@ if runZigZag
                 score.applyPass(sceneScore)
                 dropEndedBefore(sceneScore, nestPool, windowStart)
                 dropEndedBefore(sceneScore, nestFound, windowStart)
+                dropStrictPools()
+                if spanSelected
+                    dropOutsideSpan(sceneScore, nestPool, spanStartBar, spanEndBar)
+                    dropOutsideSpan(sceneScore, nestFound, spanStartBar, spanEndBar)
             nestedIndex := (finishedDepth > 1 or recovered) ? score.selectNested(sceneScore) : -1
             if nestedIndex >= 0
                 shownDepth := finishedDepth == 1 and recovered ? clampedDepth : finishedDepth
@@ -1034,6 +1193,10 @@ if runZigZag
             score.applyPass(sceneScore)
             dropEndedBefore(sceneScore, nestPool, windowStart)
             dropEndedBefore(sceneScore, nestFound, windowStart)
+            dropStrictPools()
+            if spanSelected
+                dropOutsideSpan(sceneScore, nestPool, spanStartBar, spanEndBar)
+                dropOutsideSpan(sceneScore, nestFound, spanStartBar, spanEndBar)
             nestedIndex := score.selectNested(sceneScore)
             if nestedIndex >= 0
                 shownDepth := 1
@@ -1062,7 +1225,7 @@ else if barstate.islast and barstate.isrealtime and not barstate.isconfirmed and
             array.set(swingPrice, lastSwing, kind == 1 ? high : low)
 
 if barstate.islast
-    sceneScore := score.Scene.new(swingBar, swingPrice, swingDeveloping, analysisClose, analysisVolume, scoreAtr, scoreTick, scoreVolume, corrFamily, corrDir, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3, impulseDir, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, majorBar, endpointBar, recoverBar, recoverPrice, foundBucketStart, foundBucket, poolBucketStart, poolBucket)
+    sceneScore := score.Scene.new(swingBar, swingPrice, swingDeveloping, analysisClose, analysisVolume, scoreAtr, scoreTick, scoreVolume, logScale ? 1 : 0, corrFamily, corrDir, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3, impulseDir, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, majorBar, endpointBar, recoverBar, recoverPrice, foundBucketStart, foundBucket, poolBucketStart, poolBucket)
     scenePhase := phase.Scene.new(atrLength, atrMultiple, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisHigh, analysisLow, analysisClose, scoreAtr, scoreTick, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, recoverBar, recoverPrice)
     sceneRead := read.Scene.new(fixtureName, showFibs, showChannels, channelDegree, showWaveLines, showContext, fontSize, labelPlate, labelText, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisClose, analysisVolume, scoreAtr, scoreTick, waveLines, waveLabels, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestRunning, nestScore, nestPhase, shownFibLevels, nestFound, recoverBar, recoverPrice, presetMask, priceFormat)
     shownCount := countChoice == "Alternate" and alternateIndex >= 0 ? alternateIndex : nestedIndex
@@ -1169,6 +1332,10 @@ if barstate.islast
         liveText := liveText + "\ntargets Selected"
     if sessionNotice != ""
         liveText := liveText == "" ? sessionNotice : liveText + "\n" + sessionNotice
+    if spanNotice != ""
+        liveText := liveText == "" ? spanNotice : liveText + "\n" + spanNotice
+    if logScale
+        liveText := liveText == "" ? "Log" : liveText + "\nLog"
     if liveText == "" or na(liveText)
         liveText := nestedIndex < 0 ? "no count" : "no reading"
     table.cell(guideTable, 0, 0, liveText, text_color = labelText, bgcolor = labelPlate)

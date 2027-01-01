@@ -1,0 +1,795 @@
+//@version=6
+library("ElliottWaveNestStrict")
+
+export type Book
+    array<float> analysisHigh
+    array<float> analysisLow
+    array<int> foundBucket
+    array<int> foundBucketStart
+    array<int> nestChild
+    array<int> nestChildCount
+    array<int> nestChildStart
+    array<int> nestCluster
+    array<int> nestDegree
+    array<float> nestDen
+    array<int> nestDir
+    array<float> nestEarned
+    array<int> nestEnd
+    array<int> nestFamily
+    array<int> nestFound
+    array<int> nestLen
+    array<int> nestOrigin
+    array<int> nestPath
+    array<int> nestPathStart
+    array<float> nestPen
+    array<int> nestPhase
+    array<int> nestPool
+    array<float> nestRank
+    array<int> nestRunning
+    array<float> nestScore
+    array<int> nestStyle
+    array<int> poolBucket
+    array<int> poolBucketStart
+    array<int> swingBar
+    array<int> swingKind
+    array<float> swingPrice
+
+priceEpsilon(Book book, float scale) =>
+    math.max(1e-8, math.abs(scale) * 1e-9)
+
+priceGreater(Book book, float left, float right) =>
+    left > right + priceEpsilon(book, right)
+
+priceLess(Book book, float left, float right) =>
+    left < right - priceEpsilon(book, right)
+
+lowestLow(Book book, array<float> lows, int fromIndex, int toIndex) =>
+    float lowPrice = 1e100
+    int start = math.min(fromIndex, toIndex)
+    int finish = math.max(fromIndex, toIndex)
+    if start <= finish and start < array.size(lows)
+        for i = math.max(start, 0) to math.min(finish, array.size(lows) - 1)
+            lowPrice := math.min(lowPrice, array.get(lows, i))
+    lowPrice
+
+highestHigh(Book book, array<float> highs, int fromIndex, int toIndex) =>
+    float highPrice = -1e100
+    int start = math.min(fromIndex, toIndex)
+    int finish = math.max(fromIndex, toIndex)
+    if start <= finish and start < array.size(highs)
+        for i = math.max(start, 0) to math.min(finish, array.size(highs) - 1)
+            highPrice := math.max(highPrice, array.get(highs, i))
+    highPrice
+
+// Returns 1 when the six pivots pass the impulse hard rules, including wick checks.
+// Truncation is written to truncatedOut as 1 or 0.
+
+acceptImpulse(Book book, array<float> highs, array<float> lows, array<int> bars, array<float> prices, array<int> kinds, int direction, array<int> truncatedOut) =>
+    array.clear(truncatedOut)
+    if array.size(bars) != 6
+        0
+    else
+        int sign = direction
+        bool kindsOk = true
+        bool ordered = true
+        for i = 0 to 5
+            int expect = (i % 2 == 0) ? (direction > 0 ? -1 : 1) : (direction > 0 ? 1 : -1)
+            kindsOk := kindsOk and array.get(kinds, i) == expect
+            if i > 0
+                ordered := ordered and array.get(bars, i) > array.get(bars, i - 1)
+        float p0 = array.get(prices, 0)
+        float p1 = array.get(prices, 1)
+        float p2 = array.get(prices, 2)
+        float p3 = array.get(prices, 3)
+        float p4 = array.get(prices, 4)
+        float p5 = array.get(prices, 5)
+        float wave1 = (p1 - p0) * sign
+        float wave3 = (p3 - p2) * sign
+        float wave5 = (p5 - p4) * sign
+        bool wave2 = direction > 0 ? priceGreater(book, p2, p0) : priceLess(book, p2, p0)
+        bool beyond = direction > 0 ? priceGreater(book, p3, p1) : priceLess(book, p3, p1)
+        bool priceShortest = not priceGreater(book, wave3, wave1) and not priceGreater(book, wave3, wave5)
+        float basis1 = math.abs(p0) < 1e-12 ? wave1 : wave1 / math.abs(p0)
+        float basis3 = math.abs(p2) < 1e-12 ? wave3 : wave3 / math.abs(p2)
+        float basis5 = math.abs(p4) < 1e-12 ? wave5 : wave5 / math.abs(p4)
+        bool percentShortest = not priceGreater(book, basis3, basis1) and not priceGreater(book, basis3, basis5)
+        bool notShortest = wave1 > 0 and wave3 > 0 and wave5 > 0 and not priceShortest and not percentShortest
+        bool overlap = direction > 0 ? priceGreater(book, p4, p1) : priceLess(book, p4, p1)
+        bool originWick = true
+        bool wave4Wick = true
+        if direction > 0
+            originWick := lowestLow(book, lows, array.get(bars, 1) + 1, array.get(bars, 5)) > p0 + priceEpsilon(book, p0)
+            wave4Wick := lowestLow(book, lows, array.get(bars, 3) + 1, array.get(bars, 4)) > p1 + priceEpsilon(book, p1)
+        else
+            originWick := highestHigh(book, highs, array.get(bars, 1) + 1, array.get(bars, 5)) < p0 - priceEpsilon(book, p0)
+            wave4Wick := highestHigh(book, highs, array.get(bars, 3) + 1, array.get(bars, 4)) < p1 - priceEpsilon(book, p1)
+        bool valid = kindsOk and ordered and wave2 and beyond and notShortest and overlap and wave1 > 0 and wave3 > 0 and wave5 > 0 and originWick and wave4Wick
+        bool truncated = not priceGreater(book, (p5 - p3) * sign, 0)
+        array.push(truncatedOut, truncated ? 1 : 0)
+        valid ? 1 : 0
+
+classifyMonowave(Book book, int direction, float origin, float endA, float endB, float endC, array<int> families) =>
+    array.clear(families)
+    int sign = direction
+    float waveA = (endA - origin) * sign
+    float waveC = (endC - endB) * sign
+    if waveA > 0 and waveC > 0
+        float retrace = (endA - endB) * sign / waveA
+        bool beyondOrigin = direction > 0 ? priceLess(book, endB, origin) : priceGreater(book, endB, origin)
+        bool reachesA = direction > 0 ? not priceLess(book, endC, endA) : not priceGreater(book, endC, endA)
+        if not beyondOrigin
+            array.push(families, 2)
+        if retrace + 1e-9 >= 0.90
+            int flat = not beyondOrigin ? 5 : reachesA ? 6 : 7
+            array.push(families, flat)
+    array.size(families)
+
+triangleAllowed(Book book, int slot) =>
+    slot == 0 or slot == 4 or slot == 7 or slot == 10 or slot == 11 or slot == 12
+
+leadingDiagonalAllowed(Book book, int slot) =>
+    slot == 1 or slot == 6
+
+endingDiagonalAllowed(Book book, int slot) =>
+    slot == 5 or slot == 8
+
+isTriangleFamily(Book book, int family) =>
+    family == 8 or family == 9 or family == 10
+
+boundaryCross(Book book, float x1, float p1, float x2, float p2, float x3, float p3, float x4, float p4) =>
+    float dx1 = x2 - x1
+    float dx2 = x4 - x3
+    float cross = na
+    if math.abs(dx1) >= 1e-9 and math.abs(dx2) >= 1e-9
+        float slope1 = (p2 - p1) / dx1
+        float slope2 = (p4 - p3) / dx2
+        float delta = slope1 - slope2
+        if math.abs(delta) >= 1e-12
+            cross := (p3 - (slope2 * x3) - p1 + (slope1 * x1)) / delta
+    cross
+
+classifyTriangle(Book book, int direction, array<int> swingBars, array<float> swingPrices, int i0, int i1, int i2, int i3, int i4, int i5, array<int> runningOut) =>
+    array.clear(runningOut)
+    float origin = array.get(swingPrices, i0)
+    float endA = array.get(swingPrices, i1)
+    float endB = array.get(swingPrices, i2)
+    float endC = array.get(swingPrices, i3)
+    float endD = array.get(swingPrices, i4)
+    float endE = array.get(swingPrices, i5)
+    int family = 0
+    if (endA - origin) * direction > 0
+        bool cPassesA = direction > 0 ? priceGreater(book, endC, endA) : priceLess(book, endC, endA)
+        bool dPassesB = direction > 0 ? priceLess(book, endD, endB) : priceGreater(book, endD, endB)
+        bool ePassesC = direction > 0 ? priceGreater(book, endE, endC) : priceLess(book, endE, endC)
+        bool bExceeds = direction > 0 ? priceLess(book, endB, origin) : priceGreater(book, endB, origin)
+        float highPivot = math.max(endA, math.max(endB, math.max(endC, math.max(endD, endE))))
+        float lowPivot = math.min(endA, math.min(endB, math.min(endC, math.min(endD, endE))))
+        float height = highPivot - lowPivot
+        if height > priceEpsilon(book, highPivot)
+            bool flatAC = math.abs(endC - endA) <= 0.25 * height
+            bool flatBD = math.abs(endD - endB) <= 0.25 * height
+            float cross = boundaryCross(book, array.get(swingBars, i1), endA, array.get(swingBars, i3), endC, array.get(swingBars, i2), endB, array.get(swingBars, i4), endD)
+            bool converges = not na(cross) and cross > math.max(array.get(swingBars, i3), array.get(swingBars, i4))
+            bool diverges = not na(cross) and cross < math.min(array.get(swingBars, i1), array.get(swingBars, i2))
+            if diverges and cPassesA and dPassesB and ePassesC
+                family := 10
+            else if flatAC != flatBD and converges
+                family := 9
+            else if converges and not cPassesA and not dPassesB and not ePassesC
+                family := 8
+            if family != 0 and not triangleAllowed(book, 0)
+                family := 0
+            if family != 0
+                array.push(runningOut, bExceeds ? 1 : 0)
+    family
+
+diagonalPercent(Book book, float length, float start) =>
+    math.abs(start) < 1e-12 ? length : length / math.abs(start)
+
+// Returns 13 contracting, 14 expanding, or 0. Whole-count ending versus leading stays unassigned.
+
+classifyDiagonal(Book book, int direction, array<int> bars, array<float> prices) =>
+    int family = 0
+    if array.size(bars) == 6 and array.size(prices) == 6
+        float origin = array.get(prices, 0)
+        float end1 = array.get(prices, 1)
+        float end2 = array.get(prices, 2)
+        float end3 = array.get(prices, 3)
+        float end4 = array.get(prices, 4)
+        float end5 = array.get(prices, 5)
+        float wave1 = (end1 - origin) * direction
+        float wave2 = (end1 - end2) * direction
+        float wave3 = (end3 - end2) * direction
+        float wave4 = (end3 - end4) * direction
+        float wave5 = (end5 - end4) * direction
+        bool holds = direction > 0 ? priceGreater(book, end2, origin) : priceLess(book, end2, origin)
+        bool belowWave1 = direction > 0 ? not priceGreater(book, end4, end1) : not priceLess(book, end4, end1)
+        bool beyondOrigin = direction > 0 ? priceLess(book, end4, origin) : priceGreater(book, end4, origin)
+        bool overlaps = belowWave1 and not beyondOrigin
+        bool exceeds = direction > 0 ? priceGreater(book, end3, end1) : priceLess(book, end3, end1)
+        bool priceShortest = not priceGreater(book, wave3, wave1) and not priceGreater(book, wave3, wave5)
+        bool percentShortest = not priceGreater(book, diagonalPercent(book, wave3, end2), diagonalPercent(book, wave1, origin)) and not priceGreater(book, diagonalPercent(book, wave3, end2), diagonalPercent(book, wave5, end4))
+        if wave1 > 0 and wave2 > 0 and wave3 > 0 and wave4 > 0 and wave5 > 0 and holds and overlaps and exceeds and not priceShortest and not percentShortest
+            float apex = boundaryCross(book, array.get(bars, 1), end1, array.get(bars, 3), end3, array.get(bars, 2), end2, array.get(bars, 4), end4)
+            bool converges = not na(apex) and apex > math.max(array.get(bars, 3), array.get(bars, 4))
+            bool diverges = not na(apex) and apex < math.min(array.get(bars, 1), array.get(bars, 2))
+            if converges and wave3 < wave1 and wave5 < wave3 and wave4 < wave2
+                family := 13
+            else if diverges and wave3 > wave1 and wave5 > wave3 and wave4 > wave2
+                family := 14
+    family
+
+isMotiveFamily(Book book, int family) =>
+    family == 1 or family == 13 or family == 14
+
+isFlatFamily(Book book, int family) =>
+    family >= 5 and family <= 7
+
+isComboFamily(Book book, int family) =>
+    family == 3 or family == 4 or family == 11 or family == 12
+
+pushNest(Book book, int family, int direction, array<int> pivots, array<int> children, int degree, int style, int running) =>
+    int origin = array.get(pivots, 0)
+    int finish = array.get(pivots, array.size(pivots) - 1)
+    array.push(book.nestFamily, family)
+    array.push(book.nestDir, direction)
+    array.push(book.nestOrigin, origin)
+    array.push(book.nestEnd, finish)
+    array.push(book.nestPathStart, array.size(book.nestPath))
+    array.push(book.nestLen, array.size(pivots))
+    for i = 0 to array.size(pivots) - 1
+        array.push(book.nestPath, array.get(pivots, i))
+    array.push(book.nestChildStart, array.size(book.nestChild))
+    array.push(book.nestChildCount, array.size(children))
+    if array.size(children) > 0
+        for i = 0 to array.size(children) - 1
+            array.push(book.nestChild, array.get(children, i))
+    array.push(book.nestDegree, degree)
+    array.push(book.nestStyle, style)
+    array.push(book.nestRunning, running)
+    array.push(book.nestScore, 0.0)
+    array.push(book.nestEarned, 0.0)
+    array.push(book.nestDen, -1.0)
+    array.push(book.nestPen, 0.0)
+    array.push(book.nestRank, 0.0)
+    array.push(book.nestCluster, 0)
+    array.push(book.nestPhase, 0)
+    array.size(book.nestFamily) - 1
+
+nestPivot(Book book, int n, int slot) =>
+    array.get(book.nestPath, array.get(book.nestPathStart, n) + slot)
+
+nestChildAt(Book book, int n, int slot) =>
+    array.get(book.nestChild, array.get(book.nestChildStart, n) + slot)
+
+patternMayPass(Book book, int n) =>
+    int family = array.get(book.nestFamily, n)
+    bool allowed = (family == 6 or family == 7) or (isTriangleFamily(book, family) and array.get(book.nestRunning, n) == 1)
+    allowed
+
+mayPassOrigin(Book book, int n) =>
+    bool allowed = patternMayPass(book, n)
+    array<int> pending = array.new<int>()
+    array.push(pending, n)
+    int guard = 0
+    while array.size(pending) > 0 and guard < 64
+        guard += 1
+        int current = array.pop(pending)
+        if patternMayPass(book, current)
+            allowed := true
+        if isComboFamily(book, array.get(book.nestFamily, current)) and array.get(book.nestChildCount, current) > 0
+            for i = 0 to array.get(book.nestChildCount, current) - 1
+                array.push(pending, nestChildAt(book, current, i))
+    allowed
+
+beyondOriginAllowed(Book book, int n, int pivotIndex) =>
+    int family = array.get(book.nestFamily, n)
+    bool allowed = false
+    int owner = n
+    int local = pivotIndex
+    if isComboFamily(book, family) and array.get(book.nestChildCount, n) > 0
+        int offset = 0
+        for i = 0 to array.get(book.nestChildCount, n) - 1
+            int child = nestChildAt(book, n, i)
+            int childLen = array.get(book.nestLen, child)
+            if local >= childLen
+                local -= childLen
+            else if owner == n
+                owner := child
+            offset += childLen
+    int ownerFamily = array.get(book.nestFamily, owner)
+    if local == 2 and (ownerFamily == 2 or isFlatFamily(book, ownerFamily) or isTriangleFamily(book, ownerFamily)) and mayPassOrigin(book, owner)
+        allowed := true
+    allowed
+
+childContained(Book book, int parentDir, float parentOrigin, int child) =>
+    int start = array.get(book.nestOrigin, child)
+    int finish = array.get(book.nestEnd, child)
+    bool ok = start >= 0 and finish >= start
+    int len = array.get(book.nestLen, child)
+    if ok and len > 0
+        for i = 0 to len - 1
+            int pivot = nestPivot(book, child, i)
+            if pivot < start or pivot > finish
+                ok := false
+            float price = array.get(book.swingPrice, pivot)
+            bool beyond = parentDir > 0 ? priceLess(book, price, parentOrigin) : priceGreater(book, price, parentOrigin)
+            if beyond and not beyondOriginAllowed(book, child, i)
+                ok := false
+    ok
+
+leadingMotive(Book book, int child) =>
+    int family = array.get(book.nestFamily, child)
+    family == 1 or ((family == 13 or family == 14) and array.get(book.nestStyle, child) == 2)
+
+endingMotive(Book book, int child) =>
+    int family = array.get(book.nestFamily, child)
+    family == 1 or ((family == 13 or family == 14) and array.get(book.nestStyle, child) == 1)
+
+structureAllows(Book book, int parent, int slot, int child, int style) =>
+    int family = array.get(book.nestFamily, child)
+    bool allowed = false
+    if parent == 13 or parent == 14
+        int number = slot
+        if style == 1
+            allowed := family == 2
+        else if style == 2
+            if family == 13 or family == 14
+                allowed := array.get(book.nestStyle, child) == 2 ? leadingDiagonalAllowed(book, slot) : array.get(book.nestStyle, child) == 1 and endingDiagonalAllowed(book, slot)
+            else
+                bool actionary = number == 1 or number == 3 or number == 5
+                if not isMotiveFamily(book, family) and (not isTriangleFamily(book, family) or triangleAllowed(book, slot))
+                    allowed := true
+                if actionary and family == 1
+                    allowed := true
+    else if isComboFamily(book, parent)
+        if not isMotiveFamily(book, family)
+            if isTriangleFamily(book, family)
+                allowed := (slot == 11 or slot == 12) and triangleAllowed(book, slot)
+            else
+                allowed := slot == 6 or slot == 11 or slot == 12
+    else if isTriangleFamily(book, parent)
+        if not isMotiveFamily(book, family)
+            if isTriangleFamily(book, family)
+                allowed := slot == 10 and triangleAllowed(book, slot)
+            else
+                allowed := slot >= 6 and slot <= 10
+    else if parent == 1
+        if slot == 1
+            allowed := leadingMotive(book, child)
+        else if slot == 3
+            allowed := family == 1
+        else if slot == 5
+            allowed := endingMotive(book, child)
+        else if slot == 2 or slot == 4
+            allowed := not isMotiveFamily(book, family) and (not isTriangleFamily(book, family) or triangleAllowed(book, slot))
+    else if parent == 2
+        if slot == 6
+            allowed := leadingMotive(book, child)
+        else if slot == 7
+            allowed := not isMotiveFamily(book, family) and (not isTriangleFamily(book, family) or triangleAllowed(book, slot))
+        else if slot == 8
+            allowed := endingMotive(book, child)
+    else if isFlatFamily(book, parent)
+        if slot == 6
+            allowed := not isMotiveFamily(book, family) and not isTriangleFamily(book, family)
+        else if slot == 7
+            allowed := not isMotiveFamily(book, family) and (not isTriangleFamily(book, family) or triangleAllowed(book, slot))
+        else if slot == 8
+            allowed := endingMotive(book, child)
+    allowed
+
+looseDiagonal(Book book, int slot, int child) =>
+    int family = array.get(book.nestFamily, child)
+    bool allowed = false
+    if isTriangleFamily(book, family)
+        allowed := slot == 4
+    else if slot == 2 or slot == 4
+        allowed := family != 1 and family != 13 and family != 14
+    else
+        allowed := family == 1 or family == 2 or isFlatFamily(book, family) or family == 13 or family == 14
+    allowed
+
+labelDiagonal(Book book, array<int> legs) =>
+    int style = 1
+    if array.size(legs) == 5
+        bool allZigzag = true
+        bool fiveThree = true
+        bool allThree = true
+        for i = 0 to 4
+            int family = array.get(book.nestFamily, array.get(legs, i))
+            if family != 2
+                allZigzag := false
+            bool motive = isMotiveFamily(book, family)
+            bool corrective = not motive
+            if i % 2 == 0
+                fiveThree := fiveThree and motive
+            else
+                fiveThree := fiveThree and corrective
+            allThree := allThree and corrective
+        if allZigzag
+            style := 1
+        else if fiveThree or allThree
+            style := 2
+        else
+            style := 0
+    style
+
+pricesClear(Book book, int child, int direction, float bound) =>
+    bool ok = true
+    array<int> pending = array.new<int>()
+    array.push(pending, child)
+    int guard = 0
+    while array.size(pending) > 0 and guard < 64
+        guard += 1
+        int current = array.pop(pending)
+        int len = array.get(book.nestLen, current)
+        if len > 0
+            for i = 0 to len - 1
+                float price = array.get(book.swingPrice, nestPivot(book, current, i))
+                if direction > 0 ? not priceGreater(book, price, bound) : not priceLess(book, price, bound)
+                    ok := false
+        if array.get(book.nestChildCount, current) > 0
+            for i = 0 to array.get(book.nestChildCount, current) - 1
+                array.push(pending, nestChildAt(book, current, i))
+    ok
+
+findPivotMatch(Book book, int family, int direction, array<int> bars) =>
+    int found = -1
+    int count = array.size(book.nestPool)
+    if count > 0
+        for i = 0 to count - 1
+            int n = array.get(book.nestPool, i)
+            if found < 0 and array.get(book.nestFamily, n) == family and array.get(book.nestDir, n) == direction and array.get(book.nestLen, n) == array.size(bars)
+                bool same = true
+                for slot = 0 to array.size(bars) - 1
+                    if array.get(book.swingBar, nestPivot(book, n, slot)) != array.get(bars, slot)
+                        same := false
+                if same
+                    found := n
+    found
+
+connectorFits(Book book, int family, int slot, int pattern, array<int> actionary) =>
+    bool fits = structureAllows(book, family, slot, pattern, 0)
+    if fits and slot == 12
+        int triangles = isTriangleFamily(book, array.get(book.nestFamily, pattern)) ? 1 : 0
+        for a = 0 to array.size(actionary) - 1
+            if isTriangleFamily(book, array.get(book.nestFamily, array.get(actionary, a)))
+                triangles += 1
+        fits := triangles <= 1
+        if fits and triangles == 1
+            bool lastActionary = isTriangleFamily(book, array.get(book.nestFamily, array.get(actionary, array.size(actionary) - 1)))
+            bool xTriangle = isTriangleFamily(book, array.get(book.nestFamily, pattern))
+            fits := (lastActionary or xTriangle) and not (lastActionary and not triangleAllowed(book, 11)) and not (xTriangle and not triangleAllowed(book, 12))
+    fits
+
+scanConnectors(Book book, array<int> starts, array<int> bucket, int origin, int end, int dir, int family, int slot, array<int> actionary, array<int> flags) =>
+    int start = origin >= 0 and origin + 1 < array.size(starts) ? array.get(starts, origin) : 0
+    int stop = origin >= 0 and origin + 1 < array.size(starts) ? array.get(starts, origin + 1) : 0
+    if start < stop
+        for p = start to stop - 1
+            int pattern = array.get(bucket, p)
+            if array.get(book.nestEnd, pattern) == end and array.get(book.nestDir, pattern) != dir
+                array.set(flags, 0, 1)
+                if connectorFits(book, family, slot, pattern, actionary)
+                    array.set(flags, 1, 1)
+    true
+
+connectorAllowed(Book book, int family, array<int> actionary) =>
+    bool ok = true
+    int last = array.size(actionary) - 1
+    if last > 0
+        for i = 0 to last - 1
+            int left = array.get(actionary, i)
+            int right = array.get(actionary, i + 1)
+            array<int> flags = array.from(0, 0)
+            int slot = i == last - 1 ? 12 : 6
+            scanConnectors(book, book.poolBucketStart, book.poolBucket, array.get(book.nestEnd, left), array.get(book.nestOrigin, right), array.get(book.nestDir, left), family, slot, actionary, flags)
+            scanConnectors(book, book.foundBucketStart, book.foundBucket, array.get(book.nestEnd, left), array.get(book.nestOrigin, right), array.get(book.nestDir, left), family, slot, actionary, flags)
+            if array.get(flags, 0) == 1 and array.get(flags, 1) == 0
+                ok := false
+    ok
+
+slotFor(Book book, int mode, int leg) =>
+    mode == 4 ? 6 + leg : mode == 2 or mode == 3 ? 6 + leg : leg + 1
+
+legAllowed(Book book, int mode, int slot, int child) =>
+    mode == 5 ? looseDiagonal(book, slot, child) : mode == 1 ? structureAllows(book, 1, slot, child, 0) : mode == 2 ? structureAllows(book, 2, slot, child, 0) : mode == 3 ? structureAllows(book, 5, slot, child, 0) : structureAllows(book, 8, slot, child, 0)
+
+impulsePrefix(Book book, array<int> legs, int direction) =>
+    bool ok = true
+    int count = array.size(legs)
+    if count >= 2
+        float origin = array.get(book.swingPrice, array.get(book.nestOrigin, array.get(legs, 0)))
+        float wave1 = array.get(book.swingPrice, array.get(book.nestEnd, array.get(legs, 0)))
+        for i = 1 to count - 1
+            float finish = array.get(book.swingPrice, array.get(book.nestEnd, array.get(legs, i)))
+            if i == 1 and (direction > 0 ? not priceGreater(book, finish, origin) : not priceLess(book, finish, origin))
+                ok := false
+            if (i == 2 or i == 3) and (direction > 0 ? not priceGreater(book, finish, wave1) : not priceLess(book, finish, wave1))
+                ok := false
+    ok
+
+rebuildBuckets(Book book, array<int> starts, array<int> bucket, array<int> source) =>
+    array.clear(starts)
+    array.clear(bucket)
+    int swings = array.size(book.swingBar)
+    if swings > 0
+        for i = 0 to swings - 1
+            array.push(starts, array.size(bucket))
+            int count = array.size(source)
+            if count > 0
+                for n = 0 to count - 1
+                    int index = array.get(source, n)
+                    if array.get(book.nestOrigin, index) == i
+                        array.push(bucket, index)
+        array.push(starts, array.size(bucket))
+    true
+
+rebuildPoolBuckets(Book book) =>
+    rebuildBuckets(book, book.poolBucketStart, book.poolBucket, book.nestPool)
+
+// At most 8 nodes per origin and end. A full bucket is replaced only when the
+// new score is strictly higher. Equal scores keep the earlier slot.
+addBeamIndexed(array<int> origins, array<int> ats, array<int> counts, array<int> dirs, array<int> legs, array<float> scores, map<int, int> bucketOf, array<int> bucketCount, array<int> bucketSlot, int origin, int at, int count, int direction, int c0, int c1, int c2, int c3, int c4, float score) =>
+    int key = origin * 128 + at
+    int bucket = -1
+    if map.contains(bucketOf, key)
+        bucket := map.get(bucketOf, key)
+    else
+        bucket := array.size(bucketCount)
+        map.put(bucketOf, key, bucket)
+        array.push(bucketCount, 0)
+        for bit = 0 to 7
+            array.push(bucketSlot, -1)
+    int same = array.get(bucketCount, bucket)
+    int worst = -1
+    float worstScore = 0.0
+    if same > 0
+        for bit = 0 to same - 1
+            int slot = array.get(bucketSlot, bucket * 8 + bit)
+            if worst < 0 or array.get(scores, slot) < worstScore
+                worst := slot
+                worstScore := array.get(scores, slot)
+    if same < 8 or score > worstScore
+        if same < 8
+            int slot = array.size(origins)
+            array.push(origins, origin)
+            array.push(ats, at)
+            array.push(counts, count)
+            array.push(dirs, direction)
+            array.push(scores, score)
+            array.push(legs, c0)
+            array.push(legs, c1)
+            array.push(legs, c2)
+            array.push(legs, c3)
+            array.push(legs, c4)
+            array.set(bucketSlot, bucket * 8 + same, slot)
+            array.set(bucketCount, bucket, same + 1)
+        else
+            array.set(counts, worst, count)
+            array.set(dirs, worst, direction)
+            array.set(scores, worst, score)
+            array.set(legs, worst * 5, c0)
+            array.set(legs, worst * 5 + 1, c1)
+            array.set(legs, worst * 5 + 2, c2)
+            array.set(legs, worst * 5 + 3, c3)
+            array.set(legs, worst * 5 + 4, c4)
+    true
+
+beamLeg(Book book, array<int> legs, int slot, int leg) =>
+    array.get(legs, slot * 5 + leg)
+
+export chainMode(Book book, int mode, int degree, array<int> assembled) =>
+    int legsNeeded = mode == 2 or mode == 3 ? 3 : 5
+    array<int> origins = array.new<int>()
+    array<int> ats = array.new<int>()
+    array<int> counts = array.new<int>()
+    array<int> dirs = array.new<int>()
+    array<int> legs = array.new<int>()
+    array<float> scores = array.new<float>()
+    map<int, int> bucketOf = map.new<int, int>()
+    array<int> bucketCount = array.new<int>()
+    array<int> bucketSlot = array.new<int>()
+    rebuildPoolBuckets(book)
+    int poolCount = array.size(book.nestPool)
+    if poolCount > 0
+        for i = 0 to poolCount - 1
+            int child = array.get(book.nestPool, i)
+            if legAllowed(book, mode, slotFor(book, mode, 0), child) and array.get(book.nestEnd, child) > array.get(book.nestOrigin, child)
+                addBeamIndexed(origins, ats, counts, dirs, legs, scores, bucketOf, bucketCount, bucketSlot, array.get(book.nestOrigin, child), array.get(book.nestEnd, child), 1, array.get(book.nestDir, child), child, -1, -1, -1, -1, array.get(book.nestRank, child))
+    for leg = 1 to legsNeeded - 1
+        array<int> nextOrigin = array.new<int>()
+        array<int> nextAt = array.new<int>()
+        array<int> nextCount = array.new<int>()
+        array<int> nextDir = array.new<int>()
+        array<int> nextLegs = array.new<int>()
+        array<float> nextScores = array.new<float>()
+        map<int, int> nextBucketOf = map.new<int, int>()
+        array<int> nextBucketCount = array.new<int>()
+        array<int> nextBucketSlot = array.new<int>()
+        int stage = array.size(origins)
+        if stage > 0 and poolCount > 0
+            for s = 0 to stage - 1
+                int at = array.get(ats, s)
+                int bucketStart = at >= 0 and at + 1 < array.size(book.poolBucketStart) ? array.get(book.poolBucketStart, at) : 0
+                int bucketStop = at >= 0 and at + 1 < array.size(book.poolBucketStart) ? array.get(book.poolBucketStart, at + 1) : 0
+                if bucketStart < bucketStop
+                    for p = bucketStart to bucketStop - 1
+                        int child = array.get(book.poolBucket, p)
+                        int direction = array.get(dirs, s)
+                        bool same = array.get(book.nestDir, child) == direction
+                        bool directionOk = leg % 2 == 1 ? not same : same
+                        if directionOk and legAllowed(book, mode, slotFor(book, mode, leg), child) and array.get(book.nestEnd, child) > at
+                            array<int> path = array.new<int>()
+                            for c = 0 to leg - 1
+                                array.push(path, beamLeg(book, legs, s, c))
+                            array.push(path, child)
+                            bool contained = true
+                            float parentOrigin = array.get(book.swingPrice, array.get(book.nestOrigin, array.get(path, 0)))
+                            for c = 0 to array.size(path) - 1
+                                if not childContained(book, direction, parentOrigin, array.get(path, c))
+                                    contained := false
+                            if contained and (mode != 1 or impulsePrefix(book, path, direction))
+                                addBeamIndexed(nextOrigin, nextAt, nextCount, nextDir, nextLegs, nextScores, nextBucketOf, nextBucketCount, nextBucketSlot, array.get(origins, s), array.get(book.nestEnd, child), leg + 1, direction, array.get(path, 0), array.size(path) > 1 ? array.get(path, 1) : -1, array.size(path) > 2 ? array.get(path, 2) : -1, array.size(path) > 3 ? array.get(path, 3) : -1, array.size(path) > 4 ? array.get(path, 4) : -1, array.get(scores, s) + array.get(book.nestRank, child))
+        origins := nextOrigin
+        ats := nextAt
+        counts := nextCount
+        dirs := nextDir
+        legs := nextLegs
+        scores := nextScores
+        bucketOf := nextBucketOf
+        bucketCount := nextBucketCount
+        bucketSlot := nextBucketSlot
+        if array.size(origins) == 0
+            break
+    int done = array.size(origins)
+    if done > 0
+        for s = 0 to done - 1
+            if array.get(counts, s) == legsNeeded
+                array<int> path = array.new<int>()
+                array<int> ends = array.new<int>()
+                array.push(ends, array.get(book.nestOrigin, beamLeg(book, legs, s, 0)))
+                for c = 0 to legsNeeded - 1
+                    array.push(path, beamLeg(book, legs, s, c))
+                    array.push(ends, array.get(book.nestEnd, beamLeg(book, legs, s, c)))
+                int direction = array.get(dirs, s)
+                int parent = mode == 1 ? 1 : mode == 2 ? 2 : mode == 3 ? 5 : mode == 4 ? 8 : 13
+                int style = mode == 5 ? labelDiagonal(book, path) : 0
+                bool legsOk = mode != 5 or style != 0
+                for c = 0 to legsNeeded - 1
+                    if not structureAllows(book, parent, slotFor(book, mode, c), array.get(path, c), style)
+                        legsOk := false
+                if legsOk
+                    if mode == 1
+                        array<int> bars = array.new<int>()
+                        array<float> prices = array.new<float>()
+                        array<int> kinds = array.new<int>()
+                        for c = 0 to 5
+                            int pivot = array.get(ends, c)
+                            array.push(bars, array.get(book.swingBar, pivot))
+                            array.push(prices, array.get(book.swingPrice, pivot))
+                            array.push(kinds, array.get(book.swingKind, pivot))
+                        if acceptImpulse(book, book.analysisHigh, book.analysisLow, bars, prices, kinds, direction, array.new<int>()) == 1 and pricesClear(book, array.get(path, 3), direction, array.get(prices, 1))
+                            array.push(assembled, pushNest(book, 1, direction, ends, path, degree, 0, 0))
+                    else if mode == 2 or mode == 3
+                        array<int> families = array.new<int>()
+                        classifyMonowave(book, direction, array.get(book.swingPrice, array.get(ends, 0)), array.get(book.swingPrice, array.get(ends, 1)), array.get(book.swingPrice, array.get(ends, 2)), array.get(book.swingPrice, array.get(ends, 3)), families)
+                        for f = 0 to array.size(families) - 1
+                            int family = array.get(families, f)
+                            bool wanted = mode == 2 ? family == 2 : isFlatFamily(book, family)
+                            bool flatLegs = true
+                            if wanted
+                                for c = 0 to 2
+                                    if not structureAllows(book, family, 6 + c, array.get(path, c), 0)
+                                        flatLegs := false
+                            if wanted and flatLegs
+                                array.push(assembled, pushNest(book, family, direction, ends, path, degree, 0, 0))
+                    else if mode == 4
+                        array<int> runningOut = array.new<int>()
+                        int family = classifyTriangle(book, direction, book.swingBar, book.swingPrice, array.get(ends, 0), array.get(ends, 1), array.get(ends, 2), array.get(ends, 3), array.get(ends, 4), array.get(ends, 5), runningOut)
+                        if family != 0
+                            array.push(assembled, pushNest(book, family, direction, ends, path, degree, 0, array.get(runningOut, 0)))
+                    else if mode == 5
+                        array<int> bars = array.new<int>()
+                        array<float> prices = array.new<float>()
+                        for c = 0 to 5
+                            array.push(bars, array.get(book.swingBar, array.get(ends, c)))
+                            array.push(prices, array.get(book.swingPrice, array.get(ends, c)))
+                        int family = classifyDiagonal(book, direction, bars, prices)
+                        if family != 0 and pricesClear(book, array.get(path, 1), direction, array.get(prices, 0))
+                            array.push(assembled, pushNest(book, family, direction, ends, path, degree, style, 0))
+    true
+
+export promoteCombos(Book book, int degree, array<int> assembled) =>
+    rebuildPoolBuckets(book)
+    int count = array.size(book.nestFound)
+    if count > 0
+        for i = 0 to count - 1
+            int combo = array.get(book.nestFound, i)
+            int family = array.get(book.nestFamily, combo)
+            if isComboFamily(book, family) and array.get(book.nestChildCount, combo) > 0
+                array<int> mapped = array.new<int>()
+                bool matched = true
+                for c = 0 to array.get(book.nestChildCount, combo) - 1
+                    int child = nestChildAt(book, combo, c)
+                    array<int> bars = array.new<int>()
+                    for slot = 0 to array.get(book.nestLen, child) - 1
+                        array.push(bars, array.get(book.swingBar, nestPivot(book, child, slot)))
+                    int foundChild = findPivotMatch(book, array.get(book.nestFamily, child), array.get(book.nestDir, child), bars)
+                    int slot = c == array.get(book.nestChildCount, combo) - 1 ? 11 : 6
+                    if foundChild < 0 or not structureAllows(book, family, slot, foundChild, 0)
+                        matched := false
+                    else
+                        array.push(mapped, foundChild)
+                if matched and connectorAllowed(book, family, mapped)
+                    array<int> pivots = array.new<int>()
+                    for slot = 0 to array.get(book.nestLen, combo) - 1
+                        array.push(pivots, nestPivot(book, combo, slot))
+                    array.push(assembled, pushNest(book, family, array.get(book.nestDir, combo), pivots, mapped, degree, 0, 0))
+    true
+
+strictPriceGreater(float left, float right) =>
+    left > right + math.max(1e-8, math.abs(right) * 1e-9)
+
+strictPriceLess(float left, float right) =>
+    left < right - math.max(1e-8, math.abs(right) * 1e-9)
+
+nestPrice(Book book, int n, int slot) =>
+    array.get(book.swingPrice, nestPivot(book, n, slot))
+
+failsHere(Book book, int n, int s1, int s2, int s3, int s4, int s5) =>
+    int family = array.get(book.nestFamily, n)
+    int direction = array.get(book.nestDir, n)
+    int len = array.get(book.nestLen, n)
+    bool fail = false
+    if family == 1 and len >= 6
+        float wave1 = (nestPrice(book, n, 1) - nestPrice(book, n, 0)) * direction
+        float wave3 = (nestPrice(book, n, 3) - nestPrice(book, n, 2)) * direction
+        float wave2 = (nestPrice(book, n, 1) - nestPrice(book, n, 2)) * direction
+        float wave4 = (nestPrice(book, n, 3) - nestPrice(book, n, 4)) * direction
+        bool truncated = not strictPriceGreater((nestPrice(book, n, 5) - nestPrice(book, n, 3)) * direction, 0)
+        if s1 == 1 and wave3 > 0 and strictPriceGreater(wave4, 0.5 * wave3)
+            fail := true
+        if s2 == 1 and wave1 > 0 and (strictPriceLess(wave2, 0.382 * wave1) or strictPriceGreater(wave2, 0.786 * wave1))
+            fail := true
+        if s4 == 1 and truncated
+            fail := true
+        if s5 == 1 and wave1 > 0 and strictPriceLess(wave3, 1.618 * wave1)
+            fail := true
+    if family == 2 and len >= 4 and s3 == 1
+        if not strictPriceGreater(nestPrice(book, n, 3) * direction, nestPrice(book, n, 1) * direction)
+            fail := true
+    fail
+
+rejects(Book book, int n, int s1, int s2, int s3, int s4, int s5) =>
+    bool fail = failsHere(book, n, s1, s2, s3, s4, s5)
+    array<int> pending = array.new<int>()
+    array.push(pending, n)
+    int guard = 0
+    int nodes = array.size(book.nestFamily)
+    while array.size(pending) > 0 and guard < nodes and not fail
+        guard += 1
+        int current = array.pop(pending)
+        if failsHere(book, current, s1, s2, s3, s4, s5)
+            fail := true
+        int kids = array.get(book.nestChildCount, current)
+        if kids > 0
+            for i = 0 to kids - 1
+                array.push(pending, nestChildAt(book, current, i))
+    fail
+
+export dropStrict(Book book, array<int> pool, int profileStrict, int s1, int s2, int s3, int s4, int s5) =>
+    if profileStrict == 1
+        array<int> kept = array.new<int>()
+        int count = array.size(pool)
+        if count > 0
+            for i = 0 to count - 1
+                int n = array.get(pool, i)
+                if not rejects(book, n, s1, s2, s3, s4, s5)
+                    array.push(kept, n)
+        array.clear(pool)
+        if array.size(kept) > 0
+            for i = 0 to array.size(kept) - 1
+                array.push(pool, array.get(kept, i))
+    array.size(pool)

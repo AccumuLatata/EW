@@ -10,6 +10,7 @@ export type Scene
     float scoreAtr
     float scoreTick
     int scoreVolume
+    int scoreLog
     array<int> corrFamily
     array<int> corrDir
     array<int> corrLen
@@ -67,6 +68,23 @@ export type Scene
 
 export priceEpsilon(float scale) =>
     math.max(1e-8, math.abs(scale) * 1e-9)
+
+measureLength(Scene scene, float fromPrice, float toPrice) =>
+    scene.scoreLog == 1 and fromPrice > 0 and toPrice > 0 ? math.abs(math.log(toPrice) - math.log(fromPrice)) : math.abs(toPrice - fromPrice)
+
+measureRetrace(Scene scene, float startPrice, float endPrice, float reactionPrice) =>
+    float wave = measureLength(scene, startPrice, endPrice)
+    wave > 0 ? measureLength(scene, endPrice, reactionPrice) / wave : na
+
+measureMultiple(Scene scene, float partFrom, float partTo, float baseFrom, float baseTo) =>
+    float basis = measureLength(scene, baseFrom, baseTo)
+    basis > 0 ? measureLength(scene, partFrom, partTo) / basis : na
+
+retraceLevel(Scene scene, float startPrice, float endPrice, float ratio) =>
+    scene.scoreLog == 1 and startPrice > 0 and endPrice > 0 ? endPrice * math.pow(startPrice / endPrice, ratio) : endPrice - (endPrice - startPrice) * ratio
+
+extensionLevel(Scene scene, float fromPrice, float baseFrom, float baseTo, float ratio) =>
+    scene.scoreLog == 1 and fromPrice > 0 and baseFrom > 0 and baseTo > 0 ? fromPrice * math.pow(baseTo / baseFrom, ratio) : fromPrice + (baseTo - baseFrom) * ratio
 
 
 export priceGreater(float left, float right) =>
@@ -503,11 +521,13 @@ export scoreImpulse(Scene scene, int n) =>
     float wave5 = math.abs(p5 - p4)
     float wave2Ret = wave1 > 0 ? math.abs(p1 - p2) / wave1 : na
     float wave4Ret = wave3 > 0 ? math.abs(p3 - p4) / wave3 : na
-    float earned = 30.0 * fit(wave2Ret, 0.382, 0.500, 0.618, 0.786)
-    earned += 25.0 * fit(wave4Ret, 0.236, 0.382, 0.382, na)
-    earned += 20.0 * fit(wave1 > 0 ? wave3 / wave1 : na, 1.618, 2.618, 4.236, na)
-    float netIdeal = wave1 > 0 ? 0.618 * math.abs(p3 - p0) / wave1 : na
-    earned += 15.0 * fit(wave1 > 0 ? wave5 / wave1 : na, 0.618, 1.000, 1.618, netIdeal)
+    float scoredWave2 = scene.scoreLog == 1 ? measureRetrace(scene, p0, p1, p2) : wave2Ret
+    float scoredWave4 = scene.scoreLog == 1 ? measureRetrace(scene, p2, p3, p4) : wave4Ret
+    float earned = 30.0 * fit(scoredWave2, 0.382, 0.500, 0.618, 0.786)
+    earned += 25.0 * fit(scoredWave4, 0.236, 0.382, 0.382, na)
+    earned += 20.0 * fit(scene.scoreLog == 1 ? measureMultiple(scene, p2, p3, p0, p1) : wave1 > 0 ? wave3 / wave1 : na, 1.618, 2.618, 4.236, na)
+    float netIdeal = scene.scoreLog == 1 ? (measureLength(scene, p0, p1) > 0 ? 0.618 * measureLength(scene, p0, p3) / measureLength(scene, p0, p1) : na) : wave1 > 0 ? 0.618 * math.abs(p3 - p0) / wave1 : na
+    earned += 15.0 * fit(scene.scoreLog == 1 ? measureMultiple(scene, p4, p5, p0, p1) : wave1 > 0 ? wave5 / wave1 : na, 0.618, 1.000, 1.618, netIdeal)
     earned += 10.0 * math.max(0.0, math.min(1.0, (math.abs(wave2Ret - wave4Ret) - 0.05) / 0.15))
     float scale = math.abs(p3 - p0)
     earned += 15.0 * chanFit(scene, n, 0, 2, 1, 3, scale)
@@ -544,7 +564,7 @@ export scoreImpulse(Scene scene, int n) =>
         if slopeWave3 == slopeWave3 and slopeWave5 == slopeWave5
             denominator += 5.0
             earned += priceGreater((p5 - p3) * direction, 0) and math.abs(slopeWave5) < math.abs(slopeWave3) ? 5.0 : 0.0
-    float penalty = wave4Ret > 0.50 ? math.min(15.0, (wave4Ret - 0.50) * 40.0) : 0.0
+    float penalty = scoredWave4 > 0.50 ? math.min(15.0, (scoredWave4 - 0.50) * 40.0) : 0.0
     if not priceGreater((p5 - p3) * direction, 0)
         penalty += 8.0
     penalty += rightLook3(wave1, wave3, wave5, math.abs(p1 - p2), math.abs(p3 - p4))
@@ -563,7 +583,7 @@ export scoreCorrective(Scene scene, int n) =>
     float endB = nestPivotPrice(scene, n, 2)
     float endC = nestPivotPrice(scene, n, 3)
     float waveA = (endA - origin) * direction
-    float ratio = waveA > 0 ? ((endC - endB) * direction) / waveA : na
+    float ratio = scene.scoreLog == 1 ? measureMultiple(scene, endB, endC, origin, endA) : waveA > 0 ? ((endC - endB) * direction) / waveA : na
     float earned = 0.0
     float denominator = 0.0
     if family == 2
@@ -575,7 +595,7 @@ export scoreCorrective(Scene scene, int n) =>
         earned += 15.0 * fit(ratio, 1.0, 1.618, 1.618, na)
         if family == 6
             denominator += 10.0
-            earned += 10.0 * fit(waveA > 0 ? ((endA - endB) * direction) / waveA : na, 1.236, 1.382, 1.382, na)
+            earned += 10.0 * fit(scene.scoreLog == 1 ? measureMultiple(scene, endA, endB, origin, endA) : waveA > 0 ? ((endA - endB) * direction) / waveA : na, 1.236, 1.382, 1.382, na)
     float barsA = pivotBar(scene, n, 1) - pivotBar(scene, n, 0)
     denominator += 20.0
     earned += 5.0 * fit(barsA > 0 ? (pivotBar(scene, n, 3) - pivotBar(scene, n, 2)) / barsA : na, 0.618, 1.0, 1.618, na)
@@ -634,7 +654,7 @@ export scoreCombo(Scene scene, int n) =>
         float waveY = childSpan(scene, y)
         if family == 3 or family == 4
             denominator += 10.0
-            earned += 10.0 * fit(waveW > 0 ? waveY / waveW : na, 0.618, 1.0, 1.0, na)
+            earned += 10.0 * fit(scene.scoreLog == 1 ? measureMultiple(scene, nestPivotPrice(scene, y, 0), nestPivotPrice(scene, y, array.get(scene.nestLen, y) - 1), nestPivotPrice(scene, w, 0), nestPivotPrice(scene, w, array.get(scene.nestLen, w) - 1)) : waveW > 0 ? waveY / waveW : na, 0.618, 1.0, 1.0, na)
             penalty += rightLook2(waveW, waveY, math.abs(nestPivotPrice(scene, y, 0) - nestPivotPrice(scene, w, array.get(scene.nestLen, w) - 1)))
             if family == 4 and kids > 2
                 int z = nestChildAt(scene, n, 2)
@@ -766,11 +786,31 @@ export fillOwn(Scene scene, int n, array<float> prices, array<int> froms, array<
         float p4 = nestPivotPrice(scene, n, 4)
         float wave1 = p1 - p0
         float wave3 = p3 - p2
-        pushRatios(prices, froms, ratios, p1, -wave1, pivotBar(scene, n, 1), array.from(0.382, 0.500, 0.618, 0.786))
-        pushRatios(prices, froms, ratios, p3, -wave3, pivotBar(scene, n, 3), array.from(0.236, 0.382))
-        pushRatios(prices, froms, ratios, p2, wave1, pivotBar(scene, n, 2), array.from(1.618, 2.618, 4.236))
-        pushRatios(prices, froms, ratios, p4, wave1, pivotBar(scene, n, 4), array.from(0.618, 1.000, 1.618))
-        pushLevel(prices, froms, ratios, p4 + direction * 0.618 * math.abs(p3 - p0), pivotBar(scene, n, 4), 0.618)
+        if scene.scoreLog == 1
+            array<float> wave2Ideals = array.from(0.382, 0.500, 0.618, 0.786)
+            for i = 0 to array.size(wave2Ideals) - 1
+                float ratio = array.get(wave2Ideals, i)
+                pushLevel(prices, froms, ratios, retraceLevel(scene, p0, p1, ratio), pivotBar(scene, n, 1), ratio)
+            array<float> wave4Ideals = array.from(0.236, 0.382)
+            for i = 0 to array.size(wave4Ideals) - 1
+                float ratio = array.get(wave4Ideals, i)
+                pushLevel(prices, froms, ratios, retraceLevel(scene, p2, p3, ratio), pivotBar(scene, n, 3), ratio)
+            array<float> wave3Ideals = array.from(1.618, 2.618, 4.236)
+            for i = 0 to array.size(wave3Ideals) - 1
+                float ratio = array.get(wave3Ideals, i)
+                pushLevel(prices, froms, ratios, extensionLevel(scene, p2, p0, p1, ratio), pivotBar(scene, n, 2), ratio)
+            array<float> wave5Ideals = array.from(0.618, 1.000, 1.618)
+            for i = 0 to array.size(wave5Ideals) - 1
+                float ratio = array.get(wave5Ideals, i)
+                pushLevel(prices, froms, ratios, extensionLevel(scene, p4, p0, p1, ratio), pivotBar(scene, n, 4), ratio)
+            float netLevel = p4 > 0 and p0 > 0 and p3 > 0 ? p4 * math.pow(p3 / p0, 0.618) : p4 + direction * 0.618 * math.abs(p3 - p0)
+            pushLevel(prices, froms, ratios, netLevel, pivotBar(scene, n, 4), 0.618)
+        else
+            pushRatios(prices, froms, ratios, p1, -wave1, pivotBar(scene, n, 1), array.from(0.382, 0.500, 0.618, 0.786))
+            pushRatios(prices, froms, ratios, p3, -wave3, pivotBar(scene, n, 3), array.from(0.236, 0.382))
+            pushRatios(prices, froms, ratios, p2, wave1, pivotBar(scene, n, 2), array.from(1.618, 2.618, 4.236))
+            pushRatios(prices, froms, ratios, p4, wave1, pivotBar(scene, n, 4), array.from(0.618, 1.000, 1.618))
+            pushLevel(prices, froms, ratios, p4 + direction * 0.618 * math.abs(p3 - p0), pivotBar(scene, n, 4), 0.618)
         float len1 = math.abs(p1 - p0)
         float len3 = math.abs(p3 - p2)
         float len5 = math.abs(nestPivotPrice(scene, n, 5) - p4)
@@ -783,7 +823,17 @@ export fillOwn(Scene scene, int n, array<float> prices, array<int> froms, array<
         float endA = nestPivotPrice(scene, n, 1)
         float endB = nestPivotPrice(scene, n, 2)
         float wave = endA - origin
-        if family == 2
+        if scene.scoreLog == 1
+            array<float> ideals = family == 2 ? array.from(0.618, 1.000, 1.618) : array.from(1.000, 1.618)
+            for i = 0 to array.size(ideals) - 1
+                float ratio = array.get(ideals, i)
+                pushLevel(prices, froms, ratios, extensionLevel(scene, endB, origin, endA, ratio), pivotBar(scene, n, 2), ratio)
+            if family == 6
+                array<float> bIdeals = array.from(1.236, 1.382)
+                for i = 0 to array.size(bIdeals) - 1
+                    float ratio = array.get(bIdeals, i)
+                    pushLevel(prices, froms, ratios, extensionLevel(scene, endA, endA, origin, ratio), pivotBar(scene, n, 1), ratio)
+        else if family == 2
             pushRatios(prices, froms, ratios, endB, wave, pivotBar(scene, n, 2), array.from(0.618, 1.000, 1.618))
         else
             pushRatios(prices, froms, ratios, endB, wave, pivotBar(scene, n, 2), array.from(1.000, 1.618))

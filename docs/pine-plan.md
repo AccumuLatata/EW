@@ -152,6 +152,9 @@ The git file at each path below is the current source. A published `/n` is never
 | ElliottWavePhase | 1 | `9806770867b20e0b19d105fec40703100f083a1b` | `Accumu_Latata/ElliottWavePhase/1` |
 | ElliottWaveRead | 1 | `9806770867b20e0b19d105fec40703100f083a1b` | `Accumu_Latata/ElliottWaveRead/1` |
 | ElliottWaveRead | 2 | `89615d4a89ebb6cdf66caefe98f40a562b198290` | `Accumu_Latata/ElliottWaveRead/2` |
+| ElliottWaveScanStrict | 1 | pending publication | `Accumu_Latata/ElliottWaveScanStrict/1` |
+| ElliottWaveNestStrict | 1 | pending publication | `Accumu_Latata/ElliottWaveNestStrict/1` |
+| ElliottWaveScore | 3 | pending publication | `Accumu_Latata/ElliottWaveScore/3` |
 
 The import path is the expected path after a private publication. The publisher confirms the exact path. Until that confirmation, the pull request records the expected path and does not claim the script compiles on TradingView. After publication, this table records the commit the published source came from.
 
@@ -160,8 +163,8 @@ The import path is the expected path after a private publication. The publisher 
 | ElliottWaveScore | `pine/libraries/ElliottWaveScore.pine` | `Accumu_Latata/ElliottWaveScore/1` | TV-12 | Scoring, guideline fill, nested pool, selection, degree, and the price helpers those functions call | 55,000 to 70,000 |
 | ElliottWavePhase | `pine/libraries/ElliottWavePhase.pine` | `Accumu_Latata/ElliottWavePhase/1` | TV-12 | Phase, invalidation, cap, next wave, targets, visit window, and the helpers those functions call | 30,000 to 45,000 |
 | ElliottWaveRead | `pine/libraries/ElliottWaveRead.pine` | `Accumu_Latata/ElliottWaveRead/1` | TV-12 | Glyphs, labels, wave lines, channels, fibs, context paint, checklist text, wave filter | 50,000 to 60,000 now; 65,000 to 75,000 after TV-15 |
-| ElliottWaveScanStrict | `pine/libraries/ElliottWaveScanStrict.pine` | `Accumu_Latata/ElliottWaveScanStrict/1` | TV-14 | Copy of the Scan source, plus Strict and log-length changes. Scan `/1` stays imported for Orthodox. | Scan size plus 4,000 to 8,000 |
-| ElliottWaveNestStrict | `pine/libraries/ElliottWaveNestStrict.pine` | `Accumu_Latata/ElliottWaveNestStrict/1` | TV-14 | Copy of the Nest source, plus the nested checks Strict and log length need. Nest `/1` stays imported for Orthodox. | Nest size plus 3,000 to 6,000 |
+| ElliottWaveScanStrict | `pine/libraries/ElliottWaveScanStrict.pine` | `Accumu_Latata/ElliottWaveScanStrict/1` | TV-14 | Copy of the Scan source, plus the Strict impulse filter. Scan `/1` stays imported for Orthodox. Log length lives in Score `/3`. | Scan size plus 4,000 to 8,000 |
+| ElliottWaveNestStrict | `pine/libraries/ElliottWaveNestStrict.pine` | `Accumu_Latata/ElliottWaveNestStrict/1` | TV-14 | Copy of the Nest source, plus the nested checks Strict and log length need. Nest `/2` stays imported for Orthodox. | Nest size plus 3,000 to 6,000 |
 | ElliottWaveHold | `pine/libraries/ElliottWaveHold.pine` | `Accumu_Latata/ElliottWaveHold/1` | TV-19 | Hold text, hold update, scenarios, change log, pivot correction, pasted frame | 30,000 to 50,000 |
 | ElliottWaveChecklist | `pine/libraries/ElliottWaveChecklist.pine` | `Accumu_Latata/ElliottWaveChecklist/1` | The pull request that measures Read above 85,000 | Checklist text and fib guideline text moved out of `ElliottWaveRead` | the tokens removed from Read |
 
@@ -637,7 +640,7 @@ In scope:
 - Log scale, default Off. When on, GDE-5, GDE-6, GDE-7, GDE-8, GDE-17, GDE-18, GDE-21, and GDE-22 use log length. Hard rules that are about order and overlap stay price-order rules. IMP-3 stays a percent rule. A non-positive price keeps the linear length.
 - Span start and span end, as chart-click time inputs. Empty means the current window. ATR still warms up from the first loaded bar. The notice names the span.
 - Each of these inputs rebuilds the count.
-- Imports: Orthodox keeps `Accumu_Latata/ElliottWaveScan/1` and pins `Accumu_Latata/ElliottWaveNest/2`. Strict and log length add `ElliottWaveScanStrict` and `ElliottWaveNestStrict`. This pull request replaces no Scan import. Score, Phase, and Read stay on the version TV-13 pinned, unless this pull request changes one of those git files and publishes the next version from the same path.
+- Imports: Orthodox keeps `Accumu_Latata/ElliottWaveScan/1` and pins `Accumu_Latata/ElliottWaveNest/2`. Strict and log length add `ElliottWaveScanStrict` and `ElliottWaveNestStrict`. This pull request replaces no Scan import. `ElliottWaveScanStrict/1`, `ElliottWaveNestStrict/1`, and `ElliottWaveScore/3` are pending publication. Until those paths are confirmed, the indicator keeps Scan `/1`, Nest `/2`, Score `/2`, Phase `/1`, and Read `/2`. The indicator applies the Strict child walk and the span slice itself. Log guideline scores wait for Score `/3`. Phase and Read stay on the version TV-13 pinned.
 
 Out of scope: pins, bias, holds, analyst mode.
 
