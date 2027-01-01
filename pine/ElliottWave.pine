@@ -5,7 +5,7 @@ import Accumu_Latata/ElliottWaveNestStrict/1 as nestStrict
 import Accumu_Latata/ElliottWaveScore/3 as score
 import Accumu_Latata/ElliottWavePhase/1 as phase
 import Accumu_Latata/ElliottWaveRead/3 as read
-indicator("Elliott Wave", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500)
+indicator("Elliott Wave", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500, calc_on_every_tick = true)
 
 const int CHART_CAP = 5000
 const int SWING_CAP = 64
@@ -739,6 +739,8 @@ var array<string> firedAlerts = array.new<string>()
 var array<int> alertDeveloping = array.new<int>()
 var float cachedInvalidation = na
 var int cachedInvalidationDir = 0
+var bool alertCacheReady = false
+var bool realtimeStarted = false
 var string sessionNotice = ""
 var string spanNotice = ""
 var int wave3Rejected = 0
@@ -2188,10 +2190,27 @@ pivotPlot(int slot) =>
             bar := score.nestBar(sceneScore, swing)
     bar
 
-if barstate.islast
+bool formingTick = barstate.islast and barstate.isrealtime and not barstate.isconfirmed and not barstate.isnew and fixtureName == "" and alertCacheReady
+bool restartConfirmed = barstate.islast and barstate.isrealtime and barstate.isconfirmed and not realtimeStarted
+string alertHoldId = ""
+string alertHoldTime = ""
+if barstate.islast and barstate.isrealtime and alertCacheReady and not restartConfirmed and alertInvalidation and cachedInvalidation == cachedInvalidation and cachedInvalidationDir != 0
+    float touchPrice = cachedInvalidationDir > 0 ? low : high
+    float touchPad = score.priceEpsilon(cachedInvalidation)
+    bool touched = cachedInvalidationDir > 0 ? touchPrice <= cachedInvalidation + touchPad : touchPrice >= cachedInvalidation - touchPad
+    if touched
+        string invalidationId = str.tostring(cachedInvalidation)
+        string invalidationKey = syminfo.ticker + "|" + timeframe.period + "|" + alertHoldId + "|" + alertHoldTime + "|InvalidationTouched|" + invalidationId
+        if not array.includes(firedAlerts, invalidationKey)
+            array.push(firedAlerts, invalidationKey)
+            alert(syminfo.ticker + " Invalidation touched at " + invalidationId, alert.freq_all)
+if barstate.isrealtime
+    realtimeStarted := true
+
+if barstate.islast and not formingTick
     table.cell(guideTable, 0, 0, "no reading", text_color = labelText, bgcolor = labelPlate)
 
-bool runZigZag = barstate.islast and (fixtureName != "" or barstate.isconfirmed or not barstate.isrealtime or barstate.isnew)
+bool runZigZag = barstate.islast and not formingTick and (fixtureName != "" or barstate.isconfirmed or not barstate.isrealtime or barstate.isnew)
 int higherFamily = 0
 int higherDir = 0
 bool higherFound = false
@@ -2798,7 +2817,7 @@ if runZigZag
         if measuredDegree >= 0 and measuredDegree != anchorIndex
             string degreeNotice = "Measured degree " + score.degreeName(measuredDegree) + ". Requested anchor " + score.degreeName(anchorIndex) + "."
             depthNotice := depthNotice == "" ? degreeNotice : depthNotice + " " + degreeNotice
-else if barstate.islast and barstate.isrealtime and not barstate.isconfirmed and fixtureName == "" and array.size(swingBar) > 0
+else if barstate.islast and not formingTick and barstate.isrealtime and not barstate.isconfirmed and fixtureName == "" and array.size(swingBar) > 0
     int lastSwing = array.size(swingBar) - 1
     if array.get(swingDeveloping, lastSwing) == 1
         int kind = array.get(swingKind, lastSwing)
@@ -2808,7 +2827,7 @@ else if barstate.islast and barstate.isrealtime and not barstate.isconfirmed and
             array.set(swingTime, lastSwing, time)
             array.set(swingPrice, lastSwing, kind == 1 ? high : low)
 
-if barstate.islast
+if barstate.islast and not formingTick
     sceneScore := score.Scene.new(swingBar, swingPrice, swingDeveloping, analysisClose, analysisVolume, scoreAtr, scoreTick, scoreVolume, logScale ? 1 : 0, corrFamily, corrDir, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3, impulseDir, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, majorBar, endpointBar, recoverBar, recoverPrice, foundBucketStart, foundBucket, poolBucketStart, poolBucket)
     scenePhase := phase.Scene.new(atrLength, atrMultiple, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisHigh, analysisLow, analysisClose, scoreAtr, scoreTick, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, recoverBar, recoverPrice)
     sceneRead := read.Scene.new(fixtureName, showFibs, showChannels, channelDegree, showWaveLines, showContext, fontSize, labelPlate, labelText, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisClose, analysisVolume, scoreAtr, scoreTick, waveLines, waveLabels, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestRunning, nestScore, nestPhase, shownFibLevels, nestFound, recoverBar, recoverPrice, presetMask, priceFormat)
@@ -3185,18 +3204,7 @@ if barstate.islast
     table.cell(guideTable, 0, 0, liveText, text_color = labelText, bgcolor = labelPlate)
     cachedInvalidation := shownInvalidation
     cachedInvalidationDir := shown >= 0 and shown < array.size(nestDir) ? array.get(nestDir, shown) : 0
-    string alertHoldId = ""
-    string alertHoldTime = ""
-    if barstate.isrealtime and alertInvalidation and cachedInvalidation == cachedInvalidation and cachedInvalidationDir != 0
-        float touchPrice = cachedInvalidationDir > 0 ? low : high
-        float touchPad = score.priceEpsilon(cachedInvalidation)
-        bool touched = cachedInvalidationDir > 0 ? touchPrice <= cachedInvalidation + touchPad : touchPrice >= cachedInvalidation - touchPad
-        if touched
-            string invalidationId = str.tostring(cachedInvalidation)
-            string invalidationKey = syminfo.ticker + "|" + timeframe.period + "|" + alertHoldId + "|" + alertHoldTime + "|InvalidationTouched|" + invalidationId
-            if not array.includes(firedAlerts, invalidationKey)
-                array.push(firedAlerts, invalidationKey)
-                alert(syminfo.ticker + " Invalidation touched at " + invalidationId, alert.freq_all)
+    alertCacheReady := true
     array<int> confirmedNow = array.new<int>()
     array<int> developingNow = array.new<int>()
     if array.size(swingTime) > 0
@@ -3205,7 +3213,7 @@ if barstate.islast
                 array.push(developingNow, array.get(swingTime, i))
             else
                 array.push(confirmedNow, array.get(swingTime, i))
-    if barstate.isrealtime and barstate.isconfirmed and alertWaveComplete and array.size(alertDeveloping) > 0
+    if barstate.isrealtime and barstate.isconfirmed and not restartConfirmed and alertWaveComplete and array.size(alertDeveloping) > 0
         for i = 0 to array.size(alertDeveloping) - 1
             int pivotTime = array.get(alertDeveloping, i)
             if array.includes(confirmedNow, pivotTime)
@@ -3214,10 +3222,11 @@ if barstate.islast
                 if not array.includes(firedAlerts, completeKey)
                     array.push(firedAlerts, completeKey)
                     alert(syminfo.ticker + " Wave complete at " + pivotText, alert.freq_all)
-    array.clear(alertDeveloping)
-    if array.size(developingNow) > 0
-        for i = 0 to array.size(developingNow) - 1
-            array.push(alertDeveloping, array.get(developingNow, i))
+    if not barstate.isrealtime or barstate.isconfirmed
+        array.clear(alertDeveloping)
+        if array.size(developingNow) > 0
+            for i = 0 to array.size(developingNow) - 1
+                array.push(alertDeveloping, array.get(developingNow, i))
     plotOriginBar := na
     plotEndBar := na
     if nestedIndex >= 0 and nestedIndex < array.size(nestOrigin) and nestedIndex < array.size(nestEnd)
