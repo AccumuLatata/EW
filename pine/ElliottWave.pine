@@ -238,41 +238,6 @@ keepSession(array<int> times, array<float> opens, array<float> highs, array<floa
                 array.push(volumes, array.get(nextVolume, i))
     array.size(times)
 
-dropEndedBefore(score.Scene scene, array<int> pool, int windowStart) =>
-    array<int> kept = array.new<int>()
-    int count = array.size(pool)
-    if count > 0
-        for i = 0 to count - 1
-            int n = array.get(pool, i)
-            if score.nestBar(scene, array.get(nestEnd, n)) >= windowStart
-                array.push(kept, n)
-    array.clear(pool)
-    if array.size(kept) > 0
-        for i = 0 to array.size(kept) - 1
-            array.push(pool, array.get(kept, i))
-    array.size(pool)
-
-degreeBit(int degree) =>
-    degree == 0 ? 1 : degree == 1 ? 2 : degree == 2 ? 4 : degree == 3 ? 8 : degree == 4 ? 16 : degree == 5 ? 32 : degree == 6 ? 64 : degree == 7 ? 128 : degree == 8 ? 256 : degree == 9 ? 512 : degree == 10 ? 1024 : 0
-
-shownDegreeMask(int root) =>
-    int mask = 0
-    if root >= 0
-        array<int> pending = array.new<int>()
-        array.push(pending, root)
-        int guard = 0
-        while array.size(pending) > 0 and guard < 64
-            guard += 1
-            int n = array.pop(pending)
-            int bit = degreeBit(array.get(nestDegree, n))
-            if bit > 0 and math.floor(mask / bit) % 2 == 0
-                mask += bit
-            int kids = array.get(nestChildCount, n)
-            if kids > 0
-                for c = 0 to kids - 1
-                    array.push(pending, array.get(nestChild, array.get(nestChildStart, n) + c))
-    mask
-
 loadFixture(string name, array<int> times, array<float> opens, array<float> highs, array<float> lows, array<float> closes, array<float> volumes) =>
     array.clear(times)
     array.clear(opens)
@@ -560,6 +525,41 @@ var array<int> poolBucket = array.new<int>()
 score.Scene sceneScore = score.Scene.new(swingBar, swingPrice, swingDeveloping, analysisClose, analysisVolume, scoreAtr, scoreTick, scoreVolume, corrFamily, corrDir, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3, impulseDir, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, majorBar, endpointBar, recoverBar, recoverPrice, foundBucketStart, foundBucket, poolBucketStart, poolBucket)
 phase.Scene scenePhase = phase.Scene.new(atrLength, atrMultiple, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisHigh, analysisLow, analysisClose, scoreAtr, scoreTick, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, recoverBar, recoverPrice)
 read.Scene sceneRead = read.Scene.new(fixtureName, showFibs, showChannels, channelDegree, showWaveLines, showContext, fontSize, labelPlate, labelText, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisClose, analysisVolume, scoreAtr, scoreTick, waveLines, waveLabels, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestRunning, nestScore, nestPhase, shownFibLevels, nestFound, recoverBar, recoverPrice, presetMask, priceFormat)
+
+dropEndedBefore(score.Scene scene, array<int> pool, int windowStart) =>
+    array<int> kept = array.new<int>()
+    int count = array.size(pool)
+    if count > 0
+        for i = 0 to count - 1
+            int n = array.get(pool, i)
+            if score.nestBar(scene, array.get(nestEnd, n)) >= windowStart
+                array.push(kept, n)
+    array.clear(pool)
+    if array.size(kept) > 0
+        for i = 0 to array.size(kept) - 1
+            array.push(pool, array.get(kept, i))
+    array.size(pool)
+
+degreeBit(int degree) =>
+    degree == 0 ? 1 : degree == 1 ? 2 : degree == 2 ? 4 : degree == 3 ? 8 : degree == 4 ? 16 : degree == 5 ? 32 : degree == 6 ? 64 : degree == 7 ? 128 : degree == 8 ? 256 : degree == 9 ? 512 : degree == 10 ? 1024 : 0
+
+shownDegreeMask(int root) =>
+    int mask = 0
+    if root >= 0
+        array<int> pending = array.new<int>()
+        array.push(pending, root)
+        int guard = 0
+        while array.size(pending) > 0 and guard < 64
+            guard += 1
+            int n = array.pop(pending)
+            int bit = degreeBit(array.get(nestDegree, n))
+            if bit > 0 and math.floor(mask / bit) % 2 == 0
+                mask += bit
+            int kids = array.get(nestChildCount, n)
+            if kids > 0
+                for c = 0 to kids - 1
+                    array.push(pending, array.get(nestChild, array.get(nestChildStart, n) + c))
+    mask
 
 nestedComplete(int depth, int anchor) =>
     int clamped = math.max(1, math.min(5, depth))
