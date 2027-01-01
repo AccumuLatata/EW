@@ -70,7 +70,7 @@ The indicator is Pine Script v6. TV-11 is the pull request that first failed the
 | ElliottWaveNest | `pine/libraries/ElliottWaveNest.pine` | `Accumu_Latata/ElliottWaveNest/2` | https://www.tradingview.com/script/qdZc1oZJ-ElliottWaveNest/ |
 | ElliottWaveScore | `pine/libraries/ElliottWaveScore.pine` | `Accumu_Latata/ElliottWaveScore/2` | https://www.tradingview.com/script/fNFzBnKZ-ElliottWaveScore/ |
 | ElliottWavePhase | `pine/libraries/ElliottWavePhase.pine` | `Accumu_Latata/ElliottWavePhase/1` | https://www.tradingview.com/script/rQGsOlyi-ElliottWavePhase/ |
-| ElliottWaveRead | `pine/libraries/ElliottWaveRead.pine` | `Accumu_Latata/ElliottWaveRead/2` | https://www.tradingview.com/script/CYy6AGHz-ElliottWaveRead/ |
+| ElliottWaveRead | `pine/libraries/ElliottWaveRead.pine` | `Accumu_Latata/ElliottWaveRead/3` | https://www.tradingview.com/script/CYy6AGHz-ElliottWaveRead/ |
 
 A published version `/n` is never changed. A later pull request that changes a library updates the git file at the same path and publishes `/n+1`. The indicator keeps the old import until the new publication path is confirmed, then pins that exact version. The commit each published version came from is recorded in the token budget section.
 
@@ -152,6 +152,7 @@ The git file at each path below is the current source. A published `/n` is never
 | ElliottWavePhase | 1 | `9806770867b20e0b19d105fec40703100f083a1b` | `Accumu_Latata/ElliottWavePhase/1` |
 | ElliottWaveRead | 1 | `9806770867b20e0b19d105fec40703100f083a1b` | `Accumu_Latata/ElliottWaveRead/1` |
 | ElliottWaveRead | 2 | `89615d4a89ebb6cdf66caefe98f40a562b198290` | `Accumu_Latata/ElliottWaveRead/2` |
+| ElliottWaveRead | 3 | `56359443631a498c915f4d4fce98628363693427` | `Accumu_Latata/ElliottWaveRead/3` |
 | ElliottWaveScanStrict | 1 | pending publication | `Accumu_Latata/ElliottWaveScanStrict/1` |
 | ElliottWaveNestStrict | 1 | pending publication | `Accumu_Latata/ElliottWaveNestStrict/1` |
 | ElliottWaveScore | 3 | pending publication | `Accumu_Latata/ElliottWaveScore/3` |
@@ -640,7 +641,7 @@ In scope:
 - Log scale, default Off. When on, GDE-5, GDE-6, GDE-7, GDE-8, GDE-17, GDE-18, GDE-21, and GDE-22 use log length. Hard rules that are about order and overlap stay price-order rules. IMP-3 stays a percent rule. A non-positive price keeps the linear length.
 - Span start and span end, as chart-click time inputs. Empty means the current window. A span end matches the bar time exactly, and a missing end uses the last bar. A span start matches the bar time exactly, and a missing start uses the window start. ATR still warms up from the first loaded bar. The notice names the span.
 - Each of these inputs rebuilds the count.
-- Imports: Orthodox keeps `Accumu_Latata/ElliottWaveScan/1` and pins `Accumu_Latata/ElliottWaveNest/2`. The indicator imports `Accumu_Latata/ElliottWaveNestStrict/1` and `Accumu_Latata/ElliottWaveScore/3`, and it keeps Scan `/1`. Strict drops nest nodes with `NestStrict.dropStrict` after assembly and scoring. Scan does not pre-filter. `ElliottWaveScanStrict/1`, `ElliottWaveNestStrict/1`, and `ElliottWaveScore/3` are pending publication. The span slice stays in the indicator. Phase and Read stay on the version TV-13 pinned.
+- Imports: Orthodox keeps `Accumu_Latata/ElliottWaveScan/1` and pins `Accumu_Latata/ElliottWaveNest/2`. The indicator imports `Accumu_Latata/ElliottWaveNestStrict/1`, `Accumu_Latata/ElliottWaveScore/3`, `Accumu_Latata/ElliottWavePhase/1`, and `Accumu_Latata/ElliottWaveRead/3`, and it keeps Scan `/1`. Strict drops nest nodes with `NestStrict.dropStrict` after assembly and scoring. Scan does not pre-filter. `ElliottWaveScanStrict/1`, `ElliottWaveNestStrict/1`, and `ElliottWaveScore/3` are pending publication. The span slice stays in the indicator. `ElliottWaveRead/3` is published from `56359443631a498c915f4d4fce98628363693427`.
 
 Out of scope: pins, bias, holds, analyst mode.
 
