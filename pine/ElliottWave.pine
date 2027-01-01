@@ -5,7 +5,7 @@ import Accumu_Latata/ElliottWaveNestStrict/1 as nestStrict
 import Accumu_Latata/ElliottWaveScore/3 as score
 import Accumu_Latata/ElliottWavePhase/1 as phase
 import Accumu_Latata/ElliottWaveRead/3 as read
-import Accumu_Latata/ElliottWaveExtras/1 as extras
+import Accumu_Latata/ElliottWaveExtras/2 as extras
 indicator("Elliott Wave", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500)
 
 const int CHART_CAP = 5000
@@ -1913,14 +1913,16 @@ if barstate.islast and not formingTick
                         array.push(clusterEnd, window > 0 ? confirmed + window : confirmed)
             int memberCount = array.size(clusterNodes)
             if memberCount > 0
+                array<string> clusterIds = array.new<string>()
                 array<int> priceOrder = array.new<int>()
                 for i = 0 to memberCount - 1
+                    array.push(clusterIds, extras.latticeId(sceneExtras, array.get(clusterNodes, i)))
                     array.push(priceOrder, i)
                 if memberCount > 1
                     for i = 1 to memberCount - 1
                         int value = array.get(priceOrder, i)
                         int place = i
-                        while place > 0 and (array.get(clusterRep, value) < array.get(clusterRep, array.get(priceOrder, place - 1)) or (array.get(clusterRep, value) == array.get(clusterRep, array.get(priceOrder, place - 1)) and extras.textBefore(extras.latticeId(sceneExtras, array.get(clusterNodes, value)), extras.latticeId(sceneExtras, array.get(clusterNodes, array.get(priceOrder, place - 1))))))
+                        while place > 0 and (array.get(clusterRep, value) < array.get(clusterRep, array.get(priceOrder, place - 1)) or (array.get(clusterRep, value) == array.get(clusterRep, array.get(priceOrder, place - 1)) and extras.textBefore(array.get(clusterIds, value), array.get(clusterIds, array.get(priceOrder, place - 1)))))
                             array.set(priceOrder, place, array.get(priceOrder, place - 1))
                             place -= 1
                         array.set(priceOrder, place, value)
@@ -1973,7 +1975,7 @@ if barstate.islast and not formingTick
                     for i = 1 to timedCount - 1
                         int value = array.get(timeOrder, i)
                         int place = i
-                        while place > 0 and (array.get(clusterStart, value) < array.get(clusterStart, array.get(timeOrder, place - 1)) or (array.get(clusterStart, value) == array.get(clusterStart, array.get(timeOrder, place - 1)) and extras.textBefore(extras.latticeId(sceneExtras, array.get(clusterNodes, value)), extras.latticeId(sceneExtras, array.get(clusterNodes, array.get(timeOrder, place - 1))))))
+                        while place > 0 and (array.get(clusterStart, value) < array.get(clusterStart, array.get(timeOrder, place - 1)) or (array.get(clusterStart, value) == array.get(clusterStart, array.get(timeOrder, place - 1)) and extras.textBefore(array.get(clusterIds, value), array.get(clusterIds, array.get(timeOrder, place - 1)))))
                             array.set(timeOrder, place, array.get(timeOrder, place - 1))
                             place -= 1
                         array.set(timeOrder, place, value)
