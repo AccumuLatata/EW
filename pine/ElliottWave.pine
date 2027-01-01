@@ -556,6 +556,7 @@ var array<int> nestCluster = array.new<int>()
 var array<int> nestPhase = array.new<int>()
 var float shownScore = na
 var float shownInvalidation = na
+var float shownCap = na
 var int shownPhase = 0
 var int shownNext = 0
 var float shownTargetLow = na
@@ -1734,6 +1735,29 @@ invalidationOf(int n) =>
             price := roundOut(raw, direction)
     price
 
+capOf(int n) =>
+    float cap = na
+    if n >= 0
+        int family = array.get(nestFamily, n)
+        int len = array.get(nestLen, n)
+        float raw = na
+        if family == 1 and phaseOpen(n) and len >= 5
+            float wave1 = math.abs(nestPivotPrice(n, 1) - nestPivotPrice(n, 0))
+            float wave3 = math.abs(nestPivotPrice(n, 3) - nestPivotPrice(n, 2))
+            if wave1 > wave3 + priceEpsilon(wave1)
+                int sign = nestPivotPrice(n, 1) >= nestPivotPrice(n, 0) ? 1 : -1
+                raw := nestPivotPrice(n, 4) + sign * wave3
+        else if family == 13 and len >= 5
+            float wave3 = math.abs(nestPivotPrice(n, 3) - nestPivotPrice(n, 2))
+            int sign = nestPivotPrice(n, 1) >= nestPivotPrice(n, 0) ? 1 : -1
+            raw := nestPivotPrice(n, 4) + sign * wave3
+        if raw == raw
+            cap := roundOut(raw, array.get(nestDir, n) > 0 ? -1 : 1)
+    cap
+
+capRule(int n) =>
+    n >= 0 and array.get(nestFamily, n) == 13 ? "Contracting wave 5 would exceed wave 3" : "Wave 5 would make wave 3 the shortest"
+
 touchedCount(int n) =>
     float level = invalidationOf(n)
     bool hit = false
@@ -1765,9 +1789,9 @@ nextCode(int n) =>
         else if phase == 6
             code := 7
         else if phase == 7
-            code := family >= 8 and family <= 10 ? 9 : 8
+            code := 8
         else if phase == 8
-            code := isComboFamily(family) ? (array.get(nestLen, n) == 6 or array.get(nestLen, n) == 10 ? 16 : array.get(nestLen, n) == 7 or array.get(nestLen, n) == 11 ? 17 : 18) : 14
+            code := family >= 8 and family <= 10 ? 9 : isComboFamily(family) ? (array.get(nestLen, n) == 6 or array.get(nestLen, n) == 10 ? 16 : array.get(nestLen, n) == 7 or array.get(nestLen, n) == 11 ? 17 : 18) : 14
         else if phase == 9
             code := 10
         else if phase == 10
@@ -2319,6 +2343,7 @@ if barstate.islast
         box.delete(targetBox)
         targetBox := na
     shownInvalidation := invalidationOf(shown)
+    shownCap := capOf(shown)
     shownPhase := shown >= 0 ? array.get(nestPhase, shown) : 0
     shownNext := nextCode(shown)
     array<float> targetPair = array.new<float>()
@@ -2349,6 +2374,10 @@ if barstate.islast
         int rightTime = right <= last ? array.get(analysisTime, right) : array.get(analysisTime, last) + step * (right - last)
         targetBox := box.new(leftTime, shownTargetHigh, rightTime, shownTargetLow, xloc = xloc.bar_time, border_color = color.teal, bgcolor = color.new(color.teal, 85))
     string liveText = nestedIndex < 0 ? "no count" : phaseName(shownPhase) + "\nInvalidation " + (shownInvalidation == shownInvalidation ? str.tostring(shownInvalidation, "#.##") + " " + ruleName(shown) : "none") + "\nNext: " + nextName(shownNext)
+    if shownCap == shownCap
+        liveText := liveText + "\nCap " + str.tostring(shownCap, "#.##") + " " + capRule(shown)
+    if depthNotice != ""
+        liveText := liveText + "\n" + depthNotice
     if showTargets == "Selected" and not (shownTargetLow == shownTargetLow)
         liveText := liveText + "\nno target zone, targets Selected"
     else if showTargets == "Selected"
@@ -2362,6 +2391,8 @@ plot(measuredDegree, "Measured degree", display = display.data_window)
 plot(shownDepth, "Shown depth", display = display.data_window)
 plot(shownPhase, "Primary phase", display = display.data_window)
 plot(shownInvalidation, "Primary invalidation", display = display.data_window)
+plot(shownCap, "Primary cap", display = display.data_window)
+plot(str.contains(depthNotice, "Nested waves were not found.") ? 1 : 0, "Nested not found", display = display.data_window)
 plot(shownNext, "Next wave", display = display.data_window)
 plot(shownTargetLow, "Target low", display = display.data_window)
 plot(shownTargetHigh, "Target high", display = display.data_window)
