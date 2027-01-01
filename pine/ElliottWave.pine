@@ -5,6 +5,7 @@ import Accumu_Latata/ElliottWaveNestStrict/1 as nestStrict
 import Accumu_Latata/ElliottWaveScore/3 as score
 import Accumu_Latata/ElliottWavePhase/1 as phase
 import Accumu_Latata/ElliottWaveRead/3 as read
+import Accumu_Latata/ElliottWaveExtras/1 as extras
 indicator("Elliott Wave", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500)
 
 const int CHART_CAP = 5000
@@ -498,88 +499,6 @@ detectZigZag(array<float> highs, array<float> lows, array<int> barTimes, array<f
             addSwing(bars, times, prices, kinds, developing, highs, lows, barTimes, extremeIndex, -1, 1)
     true
 
-parseUtc(string stamp) =>
-    string trimmed = str.trim(stamp)
-    int parsed = na
-    if str.length(trimmed) >= 19
-        float yearPart = str.tonumber(str.substring(trimmed, 0, 4))
-        float monthPart = str.tonumber(str.substring(trimmed, 5, 7))
-        float dayPart = str.tonumber(str.substring(trimmed, 8, 10))
-        float hourPart = str.tonumber(str.substring(trimmed, 11, 13))
-        float minutePart = str.tonumber(str.substring(trimmed, 14, 16))
-        float secondPart = str.tonumber(str.substring(trimmed, 17, 19))
-        if yearPart == yearPart and monthPart == monthPart and dayPart == dayPart and hourPart == hourPart and minutePart == minutePart and secondPart == secondPart
-            parsed := timestamp("UTC", int(yearPart), int(monthPart), int(dayPart), int(hourPart), int(minutePart), int(secondPart))
-    parsed
-
-forcedKind(array<int> kinds, int previous, int next, array<float> highs, array<float> lows, array<float> closes, int bar) =>
-    int kind = 1
-    if previous >= 0
-        kind := array.get(kinds, previous) == 1 ? -1 : 1
-    else if next >= 0
-        kind := array.get(kinds, next) == 1 ? -1 : 1
-    else
-        float highPrice = array.get(highs, bar)
-        float closePrice = array.get(closes, bar)
-        kind := highPrice - closePrice >= closePrice - array.get(lows, bar) ? 1 : -1
-    kind
-
-applyForced(array<int> bars, array<int> times, array<float> prices, array<int> kinds, array<int> developing, array<float> highs, array<float> lows, array<float> closes, array<int> barTimes, array<int> forcedTimes, array<string> notes) =>
-    array.clear(notes)
-    int forcedCount = array.size(forcedTimes)
-    if forcedCount > 1
-        for i = 1 to forcedCount - 1
-            int value = array.get(forcedTimes, i)
-            int place = i
-            while place > 0 and array.get(forcedTimes, place - 1) > value
-                array.set(forcedTimes, place, array.get(forcedTimes, place - 1))
-                place -= 1
-            array.set(forcedTimes, place, value)
-    if forcedCount > 0
-        for f = 0 to forcedCount - 1
-            int stamp = array.get(forcedTimes, f)
-            if f == 0 or stamp != array.get(forcedTimes, f - 1)
-                int bar = -1
-                if array.size(barTimes) > 0
-                    for i = 0 to array.size(barTimes) - 1
-                        if array.get(barTimes, i) == stamp
-                            bar := i
-                if bar >= 0
-                    int existing = -1
-                    if array.size(bars) > 0
-                        for i = 0 to array.size(bars) - 1
-                            if array.get(bars, i) == bar
-                                existing := i
-                    if existing < 0
-                        int previous = -1
-                        int next = -1
-                        if array.size(bars) > 0
-                            for i = 0 to array.size(bars) - 1
-                                if array.get(bars, i) < bar
-                                    previous := i
-                        next := previous + 1 < array.size(bars) ? previous + 1 : -1
-                        int kind = forcedKind(kinds, previous, next, highs, lows, closes, bar)
-                        if next >= 0 and array.get(kinds, next) == kind
-                            array.push(notes, "Forced pivot at " + str.format_time(stamp, "yyyy-MM-dd'T'HH:mm:ss'Z'", "UTC") + " was rejected because it breaks alternation.")
-                        else
-                            float price = kind == 1 ? array.get(highs, bar) : array.get(lows, bar)
-                            array.insert(bars, previous + 1, bar)
-                            array.insert(times, previous + 1, stamp)
-                            array.insert(prices, previous + 1, price)
-                            array.insert(kinds, previous + 1, kind)
-                            array.insert(developing, previous + 1, 0)
-    array.size(notes)
-
-keepRecent(array<int> bars, array<int> times, array<float> prices, array<int> kinds, array<int> developing) =>
-    bool capped = array.size(bars) > SWING_CAP
-    while array.size(bars) > SWING_CAP
-        array.shift(bars)
-        array.shift(times)
-        array.shift(prices)
-        array.shift(kinds)
-        array.shift(developing)
-    capped
-
 var array<int> swingBar = array.new<int>()
 var array<int> swingTime = array.new<int>()
 var array<float> swingPrice = array.new<float>()
@@ -760,151 +679,10 @@ score.Scene sceneScore = score.Scene.new(swingBar, swingPrice, swingDeveloping, 
 phase.Scene scenePhase = phase.Scene.new(atrLength, atrMultiple, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisHigh, analysisLow, analysisClose, scoreAtr, scoreTick, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, recoverBar, recoverPrice)
 read.Scene sceneRead = read.Scene.new(fixtureName, showFibs, showChannels, channelDegree, showWaveLines, showContext, fontSize, labelPlate, labelText, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisClose, analysisVolume, scoreAtr, scoreTick, waveLines, waveLabels, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestRunning, nestScore, nestPhase, shownFibLevels, nestFound, recoverBar, recoverPrice, presetMask, priceFormat)
 
-pinOutsideCap(int pinBar, bool capped, bool pinOnCoarse, int depth) =>
-    bool outside = false
-    if capped and pinBar >= 0 and array.size(swingBar) > 0 and pinBar < array.get(swingBar, 0)
-        outside := depth <= 1 or not pinOnCoarse
-    outside
+bindExtras() =>
+    extras.Scene.new(sceneScore, scenePhase, swingBar, swingTime, swingPrice, swingKind, swingDeveloping, analysisTime, analysisHigh, analysisLow, analysisClose, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, latticeNodes, snapSwingBar, snapSwingTime, snapSwingPrice, snapSwingKind, snapSwingDeveloping, snapRecoverBar, snapRecoverPrice, snapNestFamily, snapNestDir, snapNestOrigin, snapNestEnd, snapNestPathStart, snapNestLen, snapNestPath, snapNestChildStart, snapNestChildCount, snapNestChild, snapNestDegree, snapNestStyle, snapNestRunning, snapNestScore, snapNestEarned, snapNestDen, snapNestPen, snapNestRank, snapNestCluster, snapNestPhase, snapNestPool, snapNestFound, recFamily, recDir, recDegree, recStyle, recRunning, recPathStart, recLen, recBar, recPrice, recChildStart, recChildCount, recChild, nestPool, nestFound, majorBar, endpointBar, recoverBar, recoverPrice)
 
-dropNotAtPin(array<int> pool, int pinBar) =>
-    if pinBar >= 0 and array.size(pool) > 0
-        array<int> kept = array.new<int>()
-        for i = 0 to array.size(pool) - 1
-            int n = array.get(pool, i)
-            if score.nestBar(sceneScore, array.get(nestOrigin, n)) == pinBar
-                array.push(kept, n)
-        array.clear(pool)
-        if array.size(kept) > 0
-            for i = 0 to array.size(kept) - 1
-                array.push(pool, array.get(kept, i))
-    array.size(pool)
-
-recoveryPrice(array<int> bars, array<float> prices, int bar) =>
-    float price = na
-    if array.size(bars) > 0
-        for i = 0 to array.size(bars) - 1
-            if array.get(bars, i) == bar
-                price := array.get(prices, i)
-    price
-
-recoveryNode(array<int> bars, array<float> prices, int swing) =>
-    int node = -1
-    if swing >= 0 and swing < array.size(bars)
-        node := score.nestIndexOf(sceneScore, array.get(bars, swing), array.get(prices, swing))
-    node
-
-recoveryBarNode(array<int> bars, array<float> prices, int bar) =>
-    float price = recoveryPrice(bars, prices, bar)
-    na(price) ? -1 : score.nestIndexOf(sceneScore, bar, price)
-
-recoveryChild(int family, int direction, int originBar, int endBar, int firstNode) =>
-    int found = -1
-    int nodes = array.size(nestFamily)
-    if nodes > firstNode
-        for n = firstNode to nodes - 1
-            bool familyOk = family == 0 ? not score.isComboFamily(array.get(nestFamily, n)) : array.get(nestFamily, n) == family and array.get(nestDir, n) == direction
-            if found < 0 and familyOk and score.nestBar(sceneScore, array.get(nestOrigin, n)) == originBar and score.nestBar(sceneScore, array.get(nestEnd, n)) == endBar
-                found := n
-    found
-
-keepRecoverySpan(int originBar, int endBar, int oldestMinor, int windowStart) =>
-    endBar >= windowStart and (originBar < oldestMinor or endBar < oldestMinor)
-
-pushRecoveryScan(array<int> bars, array<float> prices, int degree, int oldestMinor, int windowStart) =>
-    int firstNode = array.size(nestFamily)
-    int added = 0
-    if array.size(impulseDir) > 0
-        for n = 0 to array.size(impulseDir) - 1
-            array<int> pivots = array.new<int>()
-            bool mapped = true
-            for slot = 0 to 5
-                int node = recoveryBarNode(bars, prices, score.impulsePivot(sceneScore, n, slot))
-                if node < 0
-                    mapped := false
-                array.push(pivots, node)
-            int originBar = score.impulsePivot(sceneScore, n, 0)
-            int endBar = score.impulsePivot(sceneScore, n, 5)
-            if mapped and keepRecoverySpan(originBar, endBar, oldestMinor, windowStart)
-                score.pushMono(sceneScore, 1, array.get(impulseDir, n), pivots, degree, 0, 0)
-                added += 1
-    if array.size(corrFamily) > 0
-        for n = 0 to array.size(corrFamily) - 1
-            int family = array.get(corrFamily, n)
-            if not score.isComboFamily(family)
-                int len = array.get(corrLen, n)
-                array<int> pivots = array.new<int>()
-                bool mapped = len >= 2
-                if len >= 2
-                    for slot = 0 to len - 1
-                        int node = recoveryNode(bars, prices, score.corrPivot(sceneScore, n, slot))
-                        if node < 0
-                            mapped := false
-                        array.push(pivots, node)
-                int originSwing = mapped ? score.corrPivot(sceneScore, n, 0) : -1
-                int endSwing = mapped ? score.corrPivot(sceneScore, n, len - 1) : -1
-                if mapped and originSwing >= 0 and endSwing >= 0 and originSwing < array.size(bars) and endSwing < array.size(bars) and keepRecoverySpan(array.get(bars, originSwing), array.get(bars, endSwing), oldestMinor, windowStart)
-                    score.pushMono(sceneScore, family, array.get(corrDir, n), pivots, degree, 0, array.get(corrRunning, n))
-                    added += 1
-    if array.size(diagFamily) > 0
-        for n = 0 to array.size(diagFamily) - 1
-            array<int> pivots = array.new<int>()
-            bool mapped = true
-            for slot = 0 to 5
-                int node = recoveryBarNode(bars, prices, score.diagonalPivot(sceneScore, n, slot))
-                if node < 0
-                    mapped := false
-                array.push(pivots, node)
-            int originBar = score.diagonalPivot(sceneScore, n, 0)
-            int endBar = score.diagonalPivot(sceneScore, n, 5)
-            if mapped and keepRecoverySpan(originBar, endBar, oldestMinor, windowStart)
-                score.pushMono(sceneScore, array.get(diagFamily, n), array.get(diagDir, n), pivots, degree, 1, 0)
-                added += 1
-    score.rebuildFoundBuckets(sceneScore)
-    if array.size(corrFamily) > 0
-        for n = 0 to array.size(corrFamily) - 1
-            int family = array.get(corrFamily, n)
-            if score.isComboFamily(family)
-                int len = array.get(corrLen, n)
-                array<int> pivots = array.new<int>()
-                bool mapped = len >= 2
-                if len >= 2
-                    for slot = 0 to len - 1
-                        int node = recoveryNode(bars, prices, score.corrPivot(sceneScore, n, slot))
-                        if node < 0
-                            mapped := false
-                        array.push(pivots, node)
-                int originSwing = mapped ? score.corrPivot(sceneScore, n, 0) : -1
-                int endSwing = mapped ? score.corrPivot(sceneScore, n, len - 1) : -1
-                if mapped and originSwing >= 0 and endSwing >= 0 and originSwing < array.size(bars) and endSwing < array.size(bars) and keepRecoverySpan(array.get(bars, originSwing), array.get(bars, endSwing), oldestMinor, windowStart)
-                    int combo = score.pushMono(sceneScore, family, array.get(corrDir, n), pivots, degree, 0, 0)
-                    array<int> kids = array.new<int>()
-                    if family == 3 and len == 8
-                        array.push(kids, recoveryChild(2, array.get(corrDir, n), array.get(bars, score.corrPivot(sceneScore, n, 0)), array.get(bars, score.corrPivot(sceneScore, n, 3)), firstNode))
-                        array.push(kids, recoveryChild(2, array.get(corrDir, n), array.get(bars, score.corrPivot(sceneScore, n, 4)), array.get(bars, score.corrPivot(sceneScore, n, 7)), firstNode))
-                    else if family == 4 and len == 12
-                        array.push(kids, recoveryChild(2, array.get(corrDir, n), array.get(bars, score.corrPivot(sceneScore, n, 0)), array.get(bars, score.corrPivot(sceneScore, n, 3)), firstNode))
-                        array.push(kids, recoveryChild(2, array.get(corrDir, n), array.get(bars, score.corrPivot(sceneScore, n, 4)), array.get(bars, score.corrPivot(sceneScore, n, 7)), firstNode))
-                        array.push(kids, recoveryChild(2, array.get(corrDir, n), array.get(bars, score.corrPivot(sceneScore, n, 8)), array.get(bars, score.corrPivot(sceneScore, n, 11)), firstNode))
-                    else
-                        int kid1 = array.get(corrKid1, n)
-                        int kid2 = array.get(corrKid2, n)
-                        int kid3 = array.get(corrKid3, n)
-                        if kid1 > 1
-                            array.push(kids, recoveryChild(0, array.get(corrDir, n), array.get(bars, score.corrPivot(sceneScore, n, 0)), array.get(bars, score.corrPivot(sceneScore, n, kid1 - 1)), firstNode))
-                        if kid2 > 1
-                            array.push(kids, recoveryChild(0, array.get(corrDir, n), array.get(bars, score.corrPivot(sceneScore, n, kid1)), array.get(bars, score.corrPivot(sceneScore, n, kid1 + kid2 - 1)), firstNode))
-                        if kid3 > 1
-                            array.push(kids, recoveryChild(0, array.get(corrDir, n), array.get(bars, score.corrPivot(sceneScore, n, kid1 + kid2)), array.get(bars, score.corrPivot(sceneScore, n, kid1 + kid2 + kid3 - 1)), firstNode))
-                    bool kidsOk = array.size(kids) > 0
-                    if kidsOk
-                        for k = 0 to array.size(kids) - 1
-                            if array.get(kids, k) < 0
-                                kidsOk := false
-                    if kidsOk
-                        score.attachComboChildren(sceneScore, combo, kids)
-                    added += 1
-    score.rebuildPoolBuckets(sceneScore)
-    added
+extras.Scene sceneExtras = bindExtras()
 
 dropOutsideSpan(score.Scene scene, array<int> pool, int spanStartBar, int spanEndBar) =>
     array<int> kept = array.new<int>()
@@ -1075,8 +853,8 @@ runNestLevel(int level, int clamped, int anchor, nest.Book book) =>
             score.bestFromStart(sceneScore)
     kept
 
-nestedComplete(int depth, int anchor) =>
-    int clamped = math.max(1, math.min(5, depth))
+nestedComplete(int requestedDepth, int anchor) =>
+    int clamped = math.max(1, math.min(5, requestedDepth))
     int finished = 1
     if clamped == 1
         score.buildMonoPool(sceneScore, anchor)
@@ -1131,299 +909,6 @@ waveIndex(int shown, string choice) =>
                         found := child
     found
 
-copyInts(array<int> source, array<int> dest) =>
-    array.clear(dest)
-    if array.size(source) > 0
-        for i = 0 to array.size(source) - 1
-            array.push(dest, array.get(source, i))
-    array.size(dest)
-
-copyFloats(array<float> source, array<float> dest) =>
-    array.clear(dest)
-    if array.size(source) > 0
-        for i = 0 to array.size(source) - 1
-            array.push(dest, array.get(source, i))
-    array.size(dest)
-
-familyCode(string name) =>
-    name == "Impulse" ? 1 : name == "Zigzag" ? 2 : name == "DoubleZigzag" ? 3 : name == "TripleZigzag" ? 4 : name == "RegularFlat" ? 5 : name == "ExpandedFlat" ? 6 : name == "RunningFlat" ? 7 : name == "ContractingTriangle" ? 8 : name == "BarrierTriangle" ? 9 : name == "ExpandingTriangle" ? 10 : name == "DoubleThree" ? 11 : name == "TripleThree" ? 12 : name == "ContractingDiagonal" ? 13 : name == "ExpandingDiagonal" ? 14 : 1
-
-barAtTime(int stamp) =>
-    int foundBar = -1
-    if stamp == stamp and array.size(analysisTime) > 0
-        for i = 0 to array.size(analysisTime) - 1
-            if foundBar < 0 and array.get(analysisTime, i) == stamp
-                foundBar := i
-    foundBar
-
-subtreeDepth(int root) =>
-    int deepest = 1
-    if root >= 0 and root < array.size(nestFamily)
-        array<int> pending = array.new<int>()
-        array<int> depths = array.new<int>()
-        array.push(pending, root)
-        array.push(depths, 1)
-        int guard = 0
-        while array.size(pending) > 0 and guard < 400
-            guard += 1
-            int n = array.pop(pending)
-            int depth = array.pop(depths)
-            deepest := math.max(deepest, depth)
-            int kids = n >= 0 and n < array.size(nestChildCount) ? array.get(nestChildCount, n) : 0
-            int childStart = n >= 0 and n < array.size(nestChildStart) ? array.get(nestChildStart, n) : -1
-            if kids > 0 and kids <= 16 and childStart >= 0
-                for c = 0 to kids - 1
-                    int slot = childStart + c
-                    if slot < array.size(nestChild)
-                        array.push(pending, array.get(nestChild, slot))
-                        array.push(depths, depth + 1)
-    deepest
-
-samePivotBars(int left, int right) =>
-    bool same = left >= 0 and right >= 0 and left < array.size(nestLen) and right < array.size(nestLen) and array.get(nestLen, left) == array.get(nestLen, right)
-    if same
-        int len = array.get(nestLen, left)
-        if len >= 1 and len <= 16
-            for slot = 0 to len - 1
-                if score.pivotBar(sceneScore, left, slot) != score.pivotBar(sceneScore, right, slot)
-                    same := false
-        else
-            same := false
-    same
-
-saveAnalysis() =>
-    copyInts(swingBar, snapSwingBar)
-    copyInts(swingTime, snapSwingTime)
-    copyFloats(swingPrice, snapSwingPrice)
-    copyInts(swingKind, snapSwingKind)
-    copyInts(swingDeveloping, snapSwingDeveloping)
-    copyInts(recoverBar, snapRecoverBar)
-    copyFloats(recoverPrice, snapRecoverPrice)
-    copyInts(nestFamily, snapNestFamily)
-    copyInts(nestDir, snapNestDir)
-    copyInts(nestOrigin, snapNestOrigin)
-    copyInts(nestEnd, snapNestEnd)
-    copyInts(nestPathStart, snapNestPathStart)
-    copyInts(nestLen, snapNestLen)
-    copyInts(nestPath, snapNestPath)
-    copyInts(nestChildStart, snapNestChildStart)
-    copyInts(nestChildCount, snapNestChildCount)
-    copyInts(nestChild, snapNestChild)
-    copyInts(nestDegree, snapNestDegree)
-    copyInts(nestStyle, snapNestStyle)
-    copyInts(nestRunning, snapNestRunning)
-    copyFloats(nestScore, snapNestScore)
-    copyFloats(nestEarned, snapNestEarned)
-    copyFloats(nestDen, snapNestDen)
-    copyFloats(nestPen, snapNestPen)
-    copyFloats(nestRank, snapNestRank)
-    copyInts(nestCluster, snapNestCluster)
-    copyInts(nestPhase, snapNestPhase)
-    copyInts(nestPool, snapNestPool)
-    copyInts(nestFound, snapNestFound)
-    array.size(snapNestFamily)
-
-restoreAnalysis() =>
-    copyInts(snapSwingBar, swingBar)
-    copyInts(snapSwingTime, swingTime)
-    copyFloats(snapSwingPrice, swingPrice)
-    copyInts(snapSwingKind, swingKind)
-    copyInts(snapSwingDeveloping, swingDeveloping)
-    copyInts(snapRecoverBar, recoverBar)
-    copyFloats(snapRecoverPrice, recoverPrice)
-    copyInts(snapNestFamily, nestFamily)
-    copyInts(snapNestDir, nestDir)
-    copyInts(snapNestOrigin, nestOrigin)
-    copyInts(snapNestEnd, nestEnd)
-    copyInts(snapNestPathStart, nestPathStart)
-    copyInts(snapNestLen, nestLen)
-    copyInts(snapNestPath, nestPath)
-    copyInts(snapNestChildStart, nestChildStart)
-    copyInts(snapNestChildCount, nestChildCount)
-    copyInts(snapNestChild, nestChild)
-    copyInts(snapNestDegree, nestDegree)
-    copyInts(snapNestStyle, nestStyle)
-    copyInts(snapNestRunning, nestRunning)
-    copyFloats(snapNestScore, nestScore)
-    copyFloats(snapNestEarned, nestEarned)
-    copyFloats(snapNestDen, nestDen)
-    copyFloats(snapNestPen, nestPen)
-    copyFloats(snapNestRank, nestRank)
-    copyInts(snapNestCluster, nestCluster)
-    copyInts(snapNestPhase, nestPhase)
-    copyInts(snapNestPool, nestPool)
-    copyInts(snapNestFound, nestFound)
-    array.size(nestFamily)
-
-clearRecorded() =>
-    array.clear(recFamily)
-    array.clear(recDir)
-    array.clear(recDegree)
-    array.clear(recStyle)
-    array.clear(recRunning)
-    array.clear(recPathStart)
-    array.clear(recLen)
-    array.clear(recBar)
-    array.clear(recPrice)
-    array.clear(recChildStart)
-    array.clear(recChildCount)
-    array.clear(recChild)
-    array.size(recFamily)
-
-recordSubtree(int root) =>
-    clearRecorded()
-    array<int> order = array.new<int>()
-    if root >= 0 and root < array.size(nestFamily)
-        array.push(order, root)
-        int cursor = 0
-        int guard = 0
-        while cursor < array.size(order) and guard < 400
-            guard += 1
-            int n = array.get(order, cursor)
-            cursor += 1
-            int kids = n >= 0 and n < array.size(nestChildCount) ? array.get(nestChildCount, n) : 0
-            int childStart = n >= 0 and n < array.size(nestChildStart) ? array.get(nestChildStart, n) : -1
-            if kids > 0 and kids <= 16 and childStart >= 0
-                for c = 0 to kids - 1
-                    int slot = childStart + c
-                    if slot < array.size(nestChild)
-                        array.push(order, array.get(nestChild, slot))
-        if array.size(order) > 0
-            for i = 0 to array.size(order) - 1
-                int n = array.get(order, i)
-                array.push(recFamily, array.get(nestFamily, n))
-                array.push(recDir, array.get(nestDir, n))
-                array.push(recDegree, array.get(nestDegree, n))
-                array.push(recStyle, array.get(nestStyle, n))
-                array.push(recRunning, array.get(nestRunning, n))
-                array.push(recPathStart, array.size(recBar))
-                int len = array.get(nestLen, n)
-                array.push(recLen, len)
-                if len >= 1 and len <= 16
-                    for slot = 0 to len - 1
-                        array.push(recBar, score.pivotBar(sceneScore, n, slot))
-                        array.push(recPrice, score.nestPivotPrice(sceneScore, n, slot))
-                array.push(recChildStart, array.size(recChild))
-                int kids = array.get(nestChildCount, n)
-                array.push(recChildCount, kids)
-                if kids > 0 and kids <= 16
-                    int childStart = array.get(nestChildStart, n)
-                    for c = 0 to kids - 1
-                        int child = array.get(nestChild, childStart + c)
-                        int mapped = -1
-                        for j = 0 to array.size(order) - 1
-                            if mapped < 0 and array.get(order, j) == child
-                                mapped := j
-                        array.push(recChild, mapped)
-    array.size(recFamily)
-
-graftRecorded() =>
-    int graftedRoot = -1
-    int recorded = array.size(recFamily)
-    if recorded > 0
-        array<int> grafted = array.new<int>()
-        for i = 0 to recorded - 1
-            array.push(grafted, -1)
-        for step = 0 to recorded - 1
-            int i = recorded - 1 - step
-            array<int> pivots = array.new<int>()
-            int len = array.get(recLen, i)
-            int pathStart = array.get(recPathStart, i)
-            bool mapped = len >= 1 and len <= 16
-            if mapped
-                for slot = 0 to len - 1
-                    int bar = array.get(recBar, pathStart + slot)
-                    float price = array.get(recPrice, pathStart + slot)
-                    array.push(pivots, score.nestIndexOf(sceneScore, bar, price))
-            array<int> kids = array.new<int>()
-            int kidCount = array.get(recChildCount, i)
-            int kidStart = array.get(recChildStart, i)
-            if kidCount > 0 and kidCount <= 16
-                for c = 0 to kidCount - 1
-                    int recKid = array.get(recChild, kidStart + c)
-                    int liveKid = recKid >= 0 and recKid < recorded ? array.get(grafted, recKid) : -1
-                    if liveKid < 0
-                        mapped := false
-                    array.push(kids, liveKid)
-            if mapped
-                int live = score.pushNest(sceneScore, array.get(recFamily, i), array.get(recDir, i), pivots, kids, array.get(recDegree, i), array.get(recStyle, i), array.get(recRunning, i))
-                array.set(grafted, i, live)
-        graftedRoot := array.get(grafted, 0)
-    graftedRoot
-
-loadSpanSwings(int node) =>
-    int loaded = 0
-    if node >= 0 and node < array.size(nestLen)
-        int originBar = score.pivotBar(sceneScore, node, 0)
-        int endBar = score.pivotBar(sceneScore, node, array.get(nestLen, node) - 1)
-        array<int> spanBar = array.new<int>()
-        array<int> spanTime = array.new<int>()
-        array<float> spanPrice = array.new<float>()
-        array<int> spanKind = array.new<int>()
-        array<int> spanDeveloping = array.new<int>()
-        if array.size(swingBar) > 0
-            for i = 0 to array.size(swingBar) - 1
-                int bar = array.get(swingBar, i)
-                if bar >= originBar and bar <= endBar
-                    array.push(spanBar, bar)
-                    array.push(spanTime, array.get(swingTime, i))
-                    array.push(spanPrice, array.get(swingPrice, i))
-                    array.push(spanKind, array.get(swingKind, i))
-                    array.push(spanDeveloping, array.get(swingDeveloping, i))
-        int len = array.get(nestLen, node)
-        if len >= 1 and len <= 16
-            for slot = 0 to len - 1
-                int bar = score.pivotBar(sceneScore, node, slot)
-                if bar >= 0 and not array.includes(spanBar, bar)
-                    float price = score.nestPivotPrice(sceneScore, node, slot)
-                    int kind = price >= array.get(analysisHigh, bar) - score.priceEpsilon(price) ? 1 : -1
-                    int place = array.size(spanBar)
-                    array.push(spanBar, bar)
-                    array.push(spanTime, bar >= 0 and bar < array.size(analysisTime) ? array.get(analysisTime, bar) : 0)
-                    array.push(spanPrice, price)
-                    array.push(spanKind, kind)
-                    array.push(spanDeveloping, 0)
-                    while place > 0 and array.get(spanBar, place - 1) > bar
-                        array.set(spanBar, place, array.get(spanBar, place - 1))
-                        array.set(spanTime, place, array.get(spanTime, place - 1))
-                        array.set(spanPrice, place, array.get(spanPrice, place - 1))
-                        array.set(spanKind, place, array.get(spanKind, place - 1))
-                        array.set(spanDeveloping, place, array.get(spanDeveloping, place - 1))
-                        place -= 1
-                    array.set(spanBar, place, bar)
-                    array.set(spanTime, place, bar >= 0 and bar < array.size(analysisTime) ? array.get(analysisTime, bar) : 0)
-                    array.set(spanPrice, place, price)
-                    array.set(spanKind, place, kind)
-                    array.set(spanDeveloping, place, 0)
-        copyInts(spanBar, swingBar)
-        copyInts(spanTime, swingTime)
-        copyFloats(spanPrice, swingPrice)
-        copyInts(spanKind, swingKind)
-        copyInts(spanDeveloping, swingDeveloping)
-        loaded := array.size(swingBar)
-    loaded
-
-findDeepMatch(int family, array<int> wantedBars, int beforeDepth) =>
-    int foundMatch = -1
-    float bestRank = -1e100
-    int nodes = array.size(nestFamily)
-    if nodes > 0 and array.size(wantedBars) >= 2
-        for n = 0 to nodes - 1
-            if array.get(nestFamily, n) == family and array.get(nestLen, n) == array.size(wantedBars) and subtreeDepth(n) > beforeDepth
-                bool same = true
-                int len = array.get(nestLen, n)
-                if len >= 1 and len <= 16
-                    for slot = 0 to len - 1
-                        if score.pivotBar(sceneScore, n, slot) != array.get(wantedBars, slot)
-                            same := false
-                else
-                    same := false
-                float rank = array.get(nestRank, n)
-                if same and (foundMatch < 0 or rank > bestRank)
-                    foundMatch := n
-                    bestRank := rank
-    foundMatch
-
 holdInts(array<int> source) =>
     array.copy(source)
 
@@ -1462,7 +947,7 @@ tryDeepen(int node, int step, int anchor) =>
         array<int> heldPhase = holdInts(nestPhase)
         array<int> heldPool = holdInts(nestPool)
         array<int> heldFound = holdInts(nestFound)
-        int beforeDepth = subtreeDepth(node)
+        int beforeDepth = extras.subtreeDepth(sceneExtras, node)
         int deeper = math.min(5, beforeDepth + 1)
         int family = array.get(nestFamily, node)
         array<int> wantedBars = array.new<int>()
@@ -1471,7 +956,7 @@ tryDeepen(int node, int step, int anchor) =>
             for slot = 0 to len - 1
                 array.push(wantedBars, score.pivotBar(sceneScore, node, slot))
         int match = -1
-        if deeper > beforeDepth and loadSpanSwings(node) >= 2
+        if deeper > beforeDepth and extras.loadSpanSwings(sceneExtras, node) >= 2
             int degree = array.get(nestDegree, node)
             int searchAnchor = degree >= 0 ? degree : anchor
             array<int> heldMajor = holdInts(majorBar)
@@ -1484,42 +969,42 @@ tryDeepen(int node, int step, int anchor) =>
             phase.buildPhases(scenePhase, deeper, searchAnchor)
             score.scoreAll(sceneScore)
             score.applyPass(sceneScore)
-            match := findDeepMatch(family, wantedBars, beforeDepth)
+            match := extras.findDeepMatch(sceneExtras, family, wantedBars, beforeDepth)
             if match >= 0
-                recordSubtree(match)
-            copyInts(heldMajor, majorBar)
-            copyInts(heldEndpoint, endpointBar)
-            copyInts(heldSwingBar, swingBar)
-            copyInts(heldSwingTime, swingTime)
-            copyFloats(heldSwingPrice, swingPrice)
-            copyInts(heldSwingKind, swingKind)
-            copyInts(heldSwingDeveloping, swingDeveloping)
-            copyInts(heldRecoverBar, recoverBar)
-            copyFloats(heldRecoverPrice, recoverPrice)
-            copyInts(heldFamily, nestFamily)
-            copyInts(heldDir, nestDir)
-            copyInts(heldOrigin, nestOrigin)
-            copyInts(heldEnd, nestEnd)
-            copyInts(heldPathStart, nestPathStart)
-            copyInts(heldLen, nestLen)
-            copyInts(heldPath, nestPath)
-            copyInts(heldChildStart, nestChildStart)
-            copyInts(heldChildCount, nestChildCount)
-            copyInts(heldChild, nestChild)
-            copyInts(heldDegree, nestDegree)
-            copyInts(heldStyle, nestStyle)
-            copyInts(heldRunning, nestRunning)
-            copyFloats(heldScore, nestScore)
-            copyFloats(heldEarned, nestEarned)
-            copyFloats(heldDen, nestDen)
-            copyFloats(heldPen, nestPen)
-            copyFloats(heldRank, nestRank)
-            copyInts(heldCluster, nestCluster)
-            copyInts(heldPhase, nestPhase)
-            copyInts(heldPool, nestPool)
-            copyInts(heldFound, nestFound)
+                extras.recordSubtree(sceneExtras, match)
+            extras.copyInts(heldMajor, majorBar)
+            extras.copyInts(heldEndpoint, endpointBar)
+            extras.copyInts(heldSwingBar, swingBar)
+            extras.copyInts(heldSwingTime, swingTime)
+            extras.copyFloats(heldSwingPrice, swingPrice)
+            extras.copyInts(heldSwingKind, swingKind)
+            extras.copyInts(heldSwingDeveloping, swingDeveloping)
+            extras.copyInts(heldRecoverBar, recoverBar)
+            extras.copyFloats(heldRecoverPrice, recoverPrice)
+            extras.copyInts(heldFamily, nestFamily)
+            extras.copyInts(heldDir, nestDir)
+            extras.copyInts(heldOrigin, nestOrigin)
+            extras.copyInts(heldEnd, nestEnd)
+            extras.copyInts(heldPathStart, nestPathStart)
+            extras.copyInts(heldLen, nestLen)
+            extras.copyInts(heldPath, nestPath)
+            extras.copyInts(heldChildStart, nestChildStart)
+            extras.copyInts(heldChildCount, nestChildCount)
+            extras.copyInts(heldChild, nestChild)
+            extras.copyInts(heldDegree, nestDegree)
+            extras.copyInts(heldStyle, nestStyle)
+            extras.copyInts(heldRunning, nestRunning)
+            extras.copyFloats(heldScore, nestScore)
+            extras.copyFloats(heldEarned, nestEarned)
+            extras.copyFloats(heldDen, nestDen)
+            extras.copyFloats(heldPen, nestPen)
+            extras.copyFloats(heldRank, nestRank)
+            extras.copyInts(heldCluster, nestCluster)
+            extras.copyInts(heldPhase, nestPhase)
+            extras.copyInts(heldPool, nestPool)
+            extras.copyInts(heldFound, nestFound)
             if match >= 0
-                int grafted = graftRecorded()
+                int grafted = extras.graftRecorded(sceneExtras)
                 if grafted >= 0 and grafted < array.size(nestChildCount)
                     array<int> kids = array.new<int>()
                     int kidCount = array.get(nestChildCount, grafted)
@@ -1530,11 +1015,11 @@ tryDeepen(int node, int step, int anchor) =>
                     score.attachComboChildren(sceneScore, node, kids)
                     changed := 1
         else
-            copyInts(heldSwingBar, swingBar)
-            copyInts(heldSwingTime, swingTime)
-            copyFloats(heldSwingPrice, swingPrice)
-            copyInts(heldSwingKind, swingKind)
-            copyInts(heldSwingDeveloping, swingDeveloping)
+            extras.copyInts(heldSwingBar, swingBar)
+            extras.copyInts(heldSwingTime, swingTime)
+            extras.copyFloats(heldSwingPrice, swingPrice)
+            extras.copyInts(heldSwingKind, swingKind)
+            extras.copyInts(heldSwingDeveloping, swingDeveloping)
     changed
 
 deepenWave(int wave, int step, int anchor) =>
@@ -1562,628 +1047,10 @@ deepenWave(int wave, int step, int anchor) =>
                         changed := 1
         if changed == 1
             score.scoreAll(sceneScore)
-            phase.buildPhases(scenePhase, math.max(1, subtreeDepth(wave)), anchor)
+            phase.buildPhases(scenePhase, math.max(1, extras.subtreeDepth(sceneExtras, wave)), anchor)
             score.scoreAll(sceneScore)
             score.applyPass(sceneScore)
     changed
-
-impulseFailedRule(array<int> bars, array<float> prices, array<int> kinds, int direction) =>
-    string failed = ""
-    if array.size(bars) != 6
-        failed := "Pivot sequence"
-    else
-        bool kindsOk = true
-        bool ordered = true
-        for i = 0 to 5
-            int expect = (i % 2 == 0) ? (direction > 0 ? -1 : 1) : (direction > 0 ? 1 : -1)
-            kindsOk := kindsOk and array.get(kinds, i) == expect
-            if i > 0
-                ordered := ordered and array.get(bars, i) > array.get(bars, i - 1)
-        float p0 = array.get(prices, 0)
-        float p1 = array.get(prices, 1)
-        float p2 = array.get(prices, 2)
-        float p3 = array.get(prices, 3)
-        float p4 = array.get(prices, 4)
-        float p5 = array.get(prices, 5)
-        float wave1 = (p1 - p0) * direction
-        float wave3 = (p3 - p2) * direction
-        float wave5 = (p5 - p4) * direction
-        bool wave2 = direction > 0 ? score.priceGreater(p2, p0) : score.priceLess(p2, p0)
-        bool beyond = direction > 0 ? score.priceGreater(p3, p1) : score.priceLess(p3, p1)
-        bool priceShortest = not score.priceGreater(wave3, wave1) and not score.priceGreater(wave3, wave5)
-        float basis1 = math.abs(p0) < 1e-12 ? wave1 : wave1 / math.abs(p0)
-        float basis3 = math.abs(p2) < 1e-12 ? wave3 : wave3 / math.abs(p2)
-        float basis5 = math.abs(p4) < 1e-12 ? wave5 : wave5 / math.abs(p4)
-        bool percentShortest = not score.priceGreater(basis3, basis1) and not score.priceGreater(basis3, basis5)
-        bool notShortest = wave1 > 0 and wave3 > 0 and wave5 > 0 and not priceShortest and not percentShortest
-        bool overlap = direction > 0 ? score.priceGreater(p4, p1) : score.priceLess(p4, p1)
-        if not kindsOk or not ordered
-            failed := "Pivot sequence"
-        else if not wave2
-            failed := "Wave 2 never passes the start of wave 1"
-        else if not beyond
-            failed := "Wave 3 exceeds the end of wave 1"
-        else if not notShortest
-            failed := "Wave 3 is never the shortest of waves 1, 3, and 5"
-        else if not overlap
-            failed := "Wave 4 does not enter wave 1 price territory"
-        else if wave1 <= 0 or wave3 <= 0 or wave5 <= 0
-            failed := "Pivot sequence"
-        else
-            bool originWick = true
-            bool wave4Wick = true
-            if direction > 0
-                originWick := score.lowestLow(analysisLow, array.get(bars, 1) + 1, array.get(bars, 5)) > p0 + score.priceEpsilon(p0)
-                wave4Wick := score.lowestLow(analysisLow, array.get(bars, 3) + 1, array.get(bars, 4)) > p1 + score.priceEpsilon(p1)
-            else
-                originWick := score.highestHigh(analysisHigh, array.get(bars, 1) + 1, array.get(bars, 5)) < p0 - score.priceEpsilon(p0)
-                wave4Wick := score.highestHigh(analysisHigh, array.get(bars, 3) + 1, array.get(bars, 4)) < p1 - score.priceEpsilon(p1)
-            if not originWick
-                failed := "Wave 2 never passes the start of wave 1"
-            else if not wave4Wick
-                failed := "Wave 4 does not enter wave 1 price territory"
-    failed
-
-familyFailedRule(int family, array<int> bars, array<float> prices, array<int> kinds, int direction) =>
-    string failed = "Pivot sequence"
-    if family == 1
-        failed := impulseFailedRule(bars, prices, kinds, direction)
-    else
-        int step = math.min(11, math.max(maxSwingStep, array.size(bars)))
-        scan.scanAll(analysisHigh, analysisLow, bars, prices, kinds, step, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3)
-        bool matched = false
-        if family == 13 or family == 14
-            if array.size(diagFamily) > 0
-                for n = 0 to array.size(diagFamily) - 1
-                    if not matched and array.get(diagFamily, n) == family and score.diagonalPivot(sceneScore, n, 0) == array.get(bars, 0) and score.diagonalPivot(sceneScore, n, 5) == array.get(bars, array.size(bars) - 1)
-                        matched := true
-        else if array.size(corrFamily) > 0
-            for n = 0 to array.size(corrFamily) - 1
-                int len = array.get(corrLen, n)
-                if not matched and array.get(corrFamily, n) == family and len == array.size(bars) and len >= 2
-                    bool same = true
-                    for slot = 0 to len - 1
-                        int swing = score.corrPivot(sceneScore, n, slot)
-                        if swing < 0 or swing >= array.size(bars) or array.get(bars, swing) != array.get(bars, slot)
-                            same := false
-                    if same
-                        matched := true
-        if matched
-            failed := ""
-        else if (family == 13 or family == 14) and array.size(bars) != 6
-            failed := "Pivot sequence"
-        else if family == 2 or family == 5 or family == 6 or family == 7
-            failed := array.size(bars) != 4 ? "Pivot sequence" : "Wave B does not pass the start of wave A"
-        else if family >= 8 and family <= 10
-            failed := array.size(bars) != 6 ? "Pivot sequence" : "Contracting triangle: boundaries through A–C and B–D converge"
-        else if family == 3 or family == 4 or family == 11 or family == 12
-            int expected = family == 4 or family == 12 ? 12 : 8
-            failed := array.size(bars) != expected ? "Pivot sequence" : family == 3 ? "A double zigzag is two zigzags joined by one corrective X, labeled W-X-Y" : family == 4 ? "A triple zigzag is three zigzags joined by two corrective X waves, labeled W-X-Y-X-Z" : family == 11 ? "A double three is a sideways W-X-Y" : "A triple three is a sideways W-X-Y-X-Z"
-        else if family == 13
-            failed := "A contracting diagonal has converging boundaries through waves 1–3 and 2–4"
-        else if family == 14
-            failed := "An expanding diagonal has diverging boundaries and the mirror length rules"
-        scan.scanAll(analysisHigh, analysisLow, swingBar, swingPrice, swingKind, maxSwingStep, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3)
-    failed
-
-readAnalystPivots(array<int> bars, array<float> prices, array<int> kinds) =>
-    array.clear(bars)
-    array.clear(prices)
-    array.clear(kinds)
-    array<int> stamps = array.new<int>()
-    array<float> marked = array.new<float>()
-    string pivotText = str.trim(analystPivotTimes)
-    if pivotText != ""
-        array<string> parts = str.split(pivotText, ",")
-        if array.size(parts) > 0
-            for i = 0 to array.size(parts) - 1
-                string part = str.trim(array.get(parts, i))
-                string stampText = part
-                float priceMark = na
-                if str.contains(part, "|")
-                    array<string> bits = str.split(part, "|")
-                    stampText := str.trim(array.get(bits, 0))
-                    if array.size(bits) > 1
-                        priceMark := str.tonumber(str.trim(array.get(bits, 1)))
-                int stamp = parseUtc(stampText)
-                if stamp == stamp
-                    array.push(stamps, stamp)
-                    array.push(marked, priceMark)
-    if analystPivotClick > 0
-        array.push(stamps, analystPivotClick)
-        array.push(marked, na)
-    string failed = ""
-    if array.size(stamps) == 0
-        failed := "Pivot sequence"
-    else
-        int previous = -1
-        for i = 0 to array.size(stamps) - 1
-            int bar = barAtTime(array.get(stamps, i))
-            if bar < 0 or bar <= previous
-                failed := "Pivot sequence"
-            else
-                array.push(bars, bar)
-                previous := bar
-        if failed == "" and array.size(bars) >= 2
-            int firstKind = array.get(analysisClose, array.get(bars, 1)) > array.get(analysisClose, array.get(bars, 0)) ? -1 : 1
-            for i = 0 to array.size(bars) - 1
-                int bar = array.get(bars, i)
-                int kind = i % 2 == 0 ? firstKind : -firstKind
-                float price = kind == 1 ? array.get(analysisHigh, bar) : array.get(analysisLow, bar)
-                float priceMark = array.get(marked, i)
-                if priceMark == priceMark
-                    price := priceMark
-                    float highPrice = array.get(analysisHigh, bar)
-                    float lowPrice = array.get(analysisLow, bar)
-                    bool extreme = math.abs(price - highPrice) <= score.priceEpsilon(highPrice) or math.abs(price - lowPrice) <= score.priceEpsilon(lowPrice)
-                    if not extreme
-                        failed := "Pivot is not a bar extreme"
-                    else
-                        kind := math.abs(price - highPrice) <= score.priceEpsilon(highPrice) ? 1 : -1
-                        price := kind == 1 ? highPrice : lowPrice
-                array.push(prices, price)
-                array.push(kinds, kind)
-        else if failed == ""
-            failed := "Pivot sequence"
-    failed
-
-pushManualCount(int family, array<int> bars, array<float> prices, array<int> kinds, int degree) =>
-    array<int> pivots = array.new<int>()
-    if array.size(bars) > 0
-        for i = 0 to array.size(bars) - 1
-            array.push(pivots, score.nestIndexOf(sceneScore, array.get(bars, i), array.get(prices, i)))
-    int direction = array.size(kinds) > 0 and array.get(kinds, 0) == -1 ? 1 : -1
-    int style = family == 13 or family == 14 ? 1 : 0
-    score.pushMono(sceneScore, family, direction, pivots, degree, style, 0)
-
-// C# stores a wave child before GuidelinePass. The checklist uses that pre-pass score.
-childScoreBeforePass(int n) =>
-    float earned = n >= 0 and n < array.size(nestEarned) ? array.get(nestEarned, n) : 0.0
-    float denominator = n >= 0 and n < array.size(nestDen) ? array.get(nestDen, n) : 0.0
-    float penalty = n >= 0 and n < array.size(nestPen) ? array.get(nestPen, n) : 0.0
-    int family = n >= 0 and n < array.size(nestFamily) ? array.get(nestFamily, n) : 0
-    int kids = n >= 0 and n < array.size(nestChildCount) ? array.get(nestChildCount, n) : 0
-    int nodes = array.size(nestFamily)
-    if nodes > 0 and nodes <= 400
-        for other = 0 to nodes - 1
-            if array.get(nestFamily, other) == 1 and array.get(nestLen, other) >= 6
-                float wave1 = math.abs(score.nestPivotPrice(sceneScore, other, 1) - score.nestPivotPrice(sceneScore, other, 0))
-                float wave3 = math.abs(score.nestPivotPrice(sceneScore, other, 3) - score.nestPivotPrice(sceneScore, other, 2))
-                float wave5 = math.abs(score.nestPivotPrice(sceneScore, other, 5) - score.nestPivotPrice(sceneScore, other, 4))
-                if score.extendedLeg(wave5, wave1, wave3) and not score.extendedLeg(wave1, wave3, wave5) and not score.extendedLeg(wave3, wave1, wave5)
-                    float spanLow = math.min(score.nestPivotPrice(sceneScore, other, 1), score.nestPivotPrice(sceneScore, other, 2))
-                    float spanHigh = math.max(score.nestPivotPrice(sceneScore, other, 1), score.nestPivotPrice(sceneScore, other, 2))
-                    if other != n and family != 1 and score.pivotBar(sceneScore, n, 0) == score.pivotBar(sceneScore, other, 5)
-                        float correctiveLow = score.nestPivotPrice(sceneScore, n, 0)
-                        float correctiveHigh = correctiveLow
-                        int len = array.get(nestLen, n)
-                        if len >= 2 and len <= 16
-                            for slot = 1 to len - 1
-                                correctiveLow := math.min(correctiveLow, score.nestPivotPrice(sceneScore, n, slot))
-                                correctiveHigh := math.max(correctiveHigh, score.nestPivotPrice(sceneScore, n, slot))
-                            if correctiveLow <= spanHigh and correctiveHigh >= spanLow
-                                earned -= 5.0
-                                denominator -= 5.0
-    if family == 1 and kids >= 4 and kids <= 16
-        int waveTwo = score.nestChildAt(sceneScore, n, 1)
-        int fourth = score.nestChildAt(sceneScore, n, 3)
-        int wave3 = score.nestChildAt(sceneScore, n, 2)
-        if waveTwo >= 0 and fourth >= 0 and waveTwo < nodes and fourth < nodes
-            int waveTwoMode = score.modeOf(array.get(nestFamily, waveTwo))
-            int fourthMode = score.modeOf(array.get(nestFamily, fourth))
-            if waveTwoMode != 0 and fourthMode != 0
-                earned -= waveTwoMode != fourthMode ? 10.0 : 0.0
-                denominator -= 10.0
-        if wave3 >= 0 and wave3 < nodes and array.get(nestFamily, wave3) == 1 and array.get(nestLen, wave3) >= 5 and array.get(nestLen, n) >= 5
-            float spanLow = math.min(score.nestPivotPrice(sceneScore, wave3, 3), score.nestPivotPrice(sceneScore, wave3, 4))
-            float spanHigh = math.max(score.nestPivotPrice(sceneScore, wave3, 3), score.nestPivotPrice(sceneScore, wave3, 4))
-            float endPrice = score.nestPivotPrice(sceneScore, n, 4)
-            earned -= endPrice >= spanLow - score.priceEpsilon(endPrice) and endPrice <= spanHigh + score.priceEpsilon(endPrice) ? 10.0 : 0.0
-            denominator -= 10.0
-    if score.isFlatFamily(family) and kids >= 2 and kids <= 16
-        int childA = score.nestChildAt(sceneScore, n, 0)
-        int childB = score.nestChildAt(sceneScore, n, 1)
-        if childA >= 0 and childB >= 0 and childA < nodes and childB < nodes and array.get(nestChildCount, childA) > 0 and array.get(nestChildCount, childB) > 0
-            bool zigzagA = score.modeOf(array.get(nestFamily, childA)) == 1
-            bool flatA = score.isFlatFamily(array.get(nestFamily, childA))
-            bool zigzagB = score.modeOf(array.get(nestFamily, childB)) == 1
-            bool flatB = score.isFlatFamily(array.get(nestFamily, childB))
-            if (zigzagA or flatA) and (zigzagB or flatB)
-                earned -= (flatA and zigzagB) or (zigzagA and flatB) ? 10.0 : 0.0
-                denominator -= 10.0
-    if n < array.size(nestCluster) and array.get(nestCluster, n) == 1
-        earned -= 10.0
-        denominator -= 10.0
-    score.normalizedOf(earned, denominator, penalty)
-
-dropPassLines(string rules) =>
-    array<string> lines = str.split(rules, "\n")
-    string kept = ""
-    int lineCount = array.size(lines)
-    if lineCount > 0 and lineCount <= 80
-        for i = 0 to lineCount - 1
-            string row = array.get(lines, i)
-            bool drop = str.startswith(row, "Fib cluster") or str.startswith(row, "Alternation of mode") or str.startswith(row, "Prior fourth") or str.startswith(row, "Corrective alternation") or str.startswith(row, "Extended fifth retrace")
-            if not drop
-                kept := kept == "" ? row : kept + "\n" + row
-    else
-        kept := rules
-    kept
-
-familyIdName(int family) =>
-    read.familyRule(family)
-
-latticePivotBars(int n) =>
-    string bars = ""
-    int len = n >= 0 and n < array.size(nestLen) ? array.get(nestLen, n) : 0
-    if len > 0
-        for slot = 0 to len - 1
-            int bar = score.nestBar(sceneScore, score.nestPivot(sceneScore, n, slot))
-            bars := bars == "" ? str.tostring(bar) : bars + "," + str.tostring(bar)
-    bars
-
-latticeId(int n) =>
-    int originBar = score.nestBar(sceneScore, array.get(nestOrigin, n))
-    int endBar = score.nestBar(sceneScore, array.get(nestEnd, n))
-    familyIdName(array.get(nestFamily, n)) + "|" + score.degreeName(array.get(nestDegree, n)) + "|" + str.tostring(originBar) + "|" + str.tostring(endBar) + "|" + latticePivotBars(n)
-
-sameLattice(int left, int right) =>
-    bool same = array.get(nestFamily, left) == array.get(nestFamily, right) and array.get(nestDir, left) == array.get(nestDir, right) and array.get(nestLen, left) == array.get(nestLen, right)
-    if same
-        same := score.nestBar(sceneScore, array.get(nestOrigin, left)) == score.nestBar(sceneScore, array.get(nestOrigin, right)) and score.nestBar(sceneScore, array.get(nestEnd, left)) == score.nestBar(sceneScore, array.get(nestEnd, right))
-    if same and array.get(nestLen, left) > 0
-        for slot = 0 to array.get(nestLen, left) - 1
-            if score.nestBar(sceneScore, score.nestPivot(sceneScore, left, slot)) != score.nestBar(sceneScore, score.nestPivot(sceneScore, right, slot))
-                same := false
-    same
-
-textBefore(string left, string right) =>
-    string alphabet = " ,-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz|"
-    bool before = false
-    int limit = math.min(str.length(left), str.length(right))
-    bool decided = false
-    if limit > 0
-        for i = 0 to limit - 1
-            if not decided
-                int a = str.pos(alphabet, str.substring(left, i, i + 1))
-                int b = str.pos(alphabet, str.substring(right, i, i + 1))
-                if a != b
-                    before := a < b
-                    decided := true
-    if not decided
-        before := str.length(left) < str.length(right)
-    before
-
-latticeBefore(int left, int right) =>
-    float leftRank = array.get(nestRank, left)
-    float rightRank = array.get(nestRank, right)
-    int leftOrigin = score.nestBar(sceneScore, array.get(nestOrigin, left))
-    int rightOrigin = score.nestBar(sceneScore, array.get(nestOrigin, right))
-    int leftEnd = score.nestBar(sceneScore, array.get(nestEnd, left))
-    int rightEnd = score.nestBar(sceneScore, array.get(nestEnd, right))
-    bool before = false
-    if leftRank != rightRank
-        before := leftRank > rightRank
-    else if leftOrigin != rightOrigin
-        before := leftOrigin < rightOrigin
-    else if score.familyOrder(array.get(nestFamily, left)) != score.familyOrder(array.get(nestFamily, right))
-        before := score.familyOrder(array.get(nestFamily, left)) < score.familyOrder(array.get(nestFamily, right))
-    else if leftEnd != rightEnd
-        before := leftEnd < rightEnd
-    else
-        before := textBefore(latticeId(left), latticeId(right))
-    before
-
-addLattice(int candidate) =>
-    bool known = false
-    int count = array.size(latticeNodes)
-    if count > 0
-        for i = 0 to count - 1
-            if sameLattice(array.get(latticeNodes, i), candidate)
-                known := true
-    if not known and array.size(latticeNodes) < 12
-        array.push(latticeNodes, candidate)
-    array.size(latticeNodes)
-
-measureFoundDegrees() =>
-    int count = array.size(nestFound)
-    if count > 0
-        for i = 0 to count - 1
-            int n = array.get(nestFound, i)
-            array.set(nestDegree, n, score.degreeFromPercent(score.largestPercent(sceneScore, n)))
-    if nestedIndex >= 0
-        score.relabelNest(sceneScore, nestedIndex, score.degreeFromPercent(score.largestPercent(sceneScore, nestedIndex)))
-        if alternateIndex >= 0
-            score.relabelNest(sceneScore, alternateIndex, score.degreeFromPercent(score.largestPercent(sceneScore, alternateIndex)))
-            score.relabelNest(sceneScore, nestedIndex, score.degreeFromPercent(score.largestPercent(sceneScore, nestedIndex)))
-    array.size(nestFound)
-
-buildLattice() =>
-    array.clear(latticeNodes)
-    if nestedIndex >= 0
-        addLattice(nestedIndex)
-        if alternateIndex >= 0
-            addLattice(alternateIndex)
-        int latestBar = array.size(swingBar) > 0 ? array.get(swingBar, array.size(swingBar) - 1) : -1
-        float latestPrice = array.size(swingPrice) > 0 ? array.get(swingPrice, array.size(swingPrice) - 1) : na
-        array<int> alive = array.new<int>()
-        int found = array.size(nestFound)
-        if found > 0
-            for i = 0 to found - 1
-                int n = array.get(nestFound, i)
-                if not score.touchedCount(sceneScore, n)
-                    array.push(alive, n)
-        array<int> ranked = array.copy(alive)
-        int rankedCount = array.size(ranked)
-        if rankedCount > 1
-            for i = 1 to rankedCount - 1
-                int value = array.get(ranked, i)
-                int place = i
-                while place > 0 and latticeBefore(value, array.get(ranked, place - 1))
-                    array.set(ranked, place, array.get(ranked, place - 1))
-                    place -= 1
-                array.set(ranked, place, value)
-        if rankedCount > 0
-            for i = 0 to rankedCount - 1
-                int n = array.get(ranked, i)
-                if score.endsOnLatest(sceneScore, n, latestBar, latestPrice)
-                    addLattice(n)
-        for degree = 0 to 10
-            int best = -1
-            if rankedCount > 0
-                for i = 0 to rankedCount - 1
-                    int n = array.get(ranked, i)
-                    if best < 0 and array.get(nestPhase, n) == 0 and array.get(nestDegree, n) == degree
-                        best := n
-            if best >= 0
-                addLattice(best)
-    array.size(latticeNodes)
-
-trendName(int n) =>
-    int family = array.get(nestFamily, n)
-    int direction = array.get(nestDir, n)
-    string trend = "Neutral"
-    if family >= 8 and family <= 12
-        trend := "Neutral"
-    else if family == 2 or family == 3 or family == 4 or (family >= 5 and family <= 7)
-        trend := direction > 0 ? "Down" : "Up"
-    else if family == 1 or family == 13 or family == 14
-        trend := direction > 0 ? "Up" : "Down"
-    trend
-
-familyTrend(int family, int direction) =>
-    string trend = "Neutral"
-    if family >= 8 and family <= 12
-        trend := "Neutral"
-    else if family == 2 or family == 3 or family == 4 or (family >= 5 and family <= 7)
-        trend := direction > 0 ? "Down" : "Up"
-    else if family == 1 or family == 13 or family == 14
-        trend := direction > 0 ? "Up" : "Down"
-    trend
-
-oppositeTrend(string trend) =>
-    trend == "Up" ? "Down" : trend == "Down" ? "Up" : "Neutral"
-
-aggregateHigher(array<int> srcTime, array<float> srcOpen, array<float> srcHigh, array<float> srcLow, array<float> srcClose, array<float> srcVolume, int multiple, bool lastClosed, array<int> outTime, array<float> outOpen, array<float> outHigh, array<float> outLow, array<float> outClose, array<float> outVolume) =>
-    array.clear(outTime)
-    array.clear(outOpen)
-    array.clear(outHigh)
-    array.clear(outLow)
-    array.clear(outClose)
-    array.clear(outVolume)
-    int count = array.size(srcTime)
-    if count > 0 and multiple > 0
-        for i = 0 to count - 1
-            int bucket = math.floor(i / multiple)
-            if bucket == array.size(outTime)
-                array.push(outTime, array.get(srcTime, i))
-                array.push(outOpen, array.get(srcOpen, i))
-                array.push(outHigh, array.get(srcHigh, i))
-                array.push(outLow, array.get(srcLow, i))
-                array.push(outClose, array.get(srcClose, i))
-                array.push(outVolume, array.get(srcVolume, i))
-            else
-                array.set(outHigh, bucket, math.max(array.get(outHigh, bucket), array.get(srcHigh, i)))
-                array.set(outLow, bucket, math.min(array.get(outLow, bucket), array.get(srcLow, i)))
-                array.set(outClose, bucket, array.get(srcClose, i))
-                array.set(outVolume, bucket, array.get(outVolume, bucket) + array.get(srcVolume, i))
-        bool incomplete = count % multiple != 0
-        if array.size(outTime) > 0 and (incomplete or not lastClosed)
-            array.pop(outTime)
-            array.pop(outOpen)
-            array.pop(outHigh)
-            array.pop(outLow)
-            array.pop(outClose)
-            array.pop(outVolume)
-    array.size(outTime)
-
-biasBetter(int candidate, int best, bool latestEndFirst) =>
-    bool better = best < 0
-    if best >= 0
-        if latestEndFirst
-            int candidateEnd = score.nestBar(sceneScore, array.get(nestEnd, candidate))
-            int bestEnd = score.nestBar(sceneScore, array.get(nestEnd, best))
-            better := candidateEnd > bestEnd or (candidateEnd == bestEnd and score.betterRank(sceneScore, candidate, best))
-        else
-            better := score.betterRank(sceneScore, candidate, best)
-    better
-
-biasBest(string wantTrend, bool requireLatest) =>
-    int best = -1
-    int latestBar = array.size(swingBar) > 0 ? array.get(swingBar, array.size(swingBar) - 1) : -1
-    float latestPrice = array.size(swingPrice) > 0 ? array.get(swingPrice, array.size(swingPrice) - 1) : na
-    int count = array.size(nestFound)
-    if count > 0 and wantTrend != "Neutral"
-        for i = 0 to count - 1
-            int n = array.get(nestFound, i)
-            bool current = score.endsOnLatest(sceneScore, n, latestBar, latestPrice)
-            if trendName(n) == wantTrend and not score.touchedCount(sceneScore, n) and (current or not requireLatest)
-                if biasBetter(n, best, not requireLatest)
-                    best := n
-    best
-
-phaseKey(int phase) =>
-    phase == 1 ? "Wave1" : phase == 2 ? "Wave2" : phase == 3 ? "Wave3" : phase == 4 ? "Wave4" : phase == 5 ? "Wave5" : phase == 6 ? "WaveA" : phase == 7 ? "WaveB" : phase == 8 ? "WaveC" : phase == 9 ? "WaveD" : phase == 10 ? "WaveE" : phase == 11 ? "Connector" : "Complete"
-
-storedTimeAC(int n) =>
-    bool stored = false
-    if n >= 0 and n < array.size(nestFamily)
-        int family = array.get(nestFamily, n)
-        int len = array.get(nestLen, n)
-        if (family == 2 or (family >= 5 and family <= 7)) and len >= 4
-            stored := true
-        int kids = n < array.size(nestChildCount) ? array.get(nestChildCount, n) : 0
-        int childStart = n < array.size(nestChildStart) ? array.get(nestChildStart, n) : -1
-        if not stored and kids > 0 and childStart >= 0
-            for c = 0 to kids - 1
-                int child = childStart + c < array.size(nestChild) ? array.get(nestChild, childStart + c) : -1
-                if child >= 0 and child < array.size(nestFamily)
-                    int childFamily = array.get(nestFamily, child)
-                    int childLen = array.get(nestLen, child)
-                    if (childFamily == 2 or (childFamily >= 5 and childFamily <= 7)) and childLen >= 4
-                        stored := true
-                    int grand = child < array.size(nestChildCount) ? array.get(nestChildCount, child) : 0
-                    int grandStart = child < array.size(nestChildStart) ? array.get(nestChildStart, child) : -1
-                    if not stored and grand > 0 and grandStart >= 0
-                        for g = 0 to grand - 1
-                            int node = grandStart + g < array.size(nestChild) ? array.get(nestChild, grandStart + g) : -1
-                            if node >= 0 and node < array.size(nestFamily)
-                                int nodeFamily = array.get(nestFamily, node)
-                                int nodeLen = array.get(nestLen, node)
-                                if (nodeFamily == 2 or (nodeFamily >= 5 and nodeFamily <= 7)) and nodeLen >= 4
-                                    stored := true
-    stored
-
-comboVisitBars(int n) =>
-    int duration = 0
-    if storedTimeAC(n)
-        int kids = n < array.size(nestChildCount) ? array.get(nestChildCount, n) : 0
-        int childStart = n < array.size(nestChildStart) ? array.get(nestChildStart, n) : -1
-        int chosen = -1
-        if kids > 0 and childStart >= 0
-            for c = 0 to kids - 1
-                int slot = kids - 1 - c
-                int child = childStart + slot < array.size(nestChild) ? array.get(nestChild, childStart + slot) : -1
-                if chosen < 0 and child >= 0 and child < array.size(nestEnd) and phase.swingDevelopingAt(scenePhase, array.get(nestEnd, child)) == 0
-                    chosen := child
-            if chosen < 0
-                int lastChild = childStart + kids - 1 < array.size(nestChild) ? array.get(nestChild, childStart + kids - 1) : -1
-                chosen := lastChild
-        if chosen >= 0 and chosen < array.size(nestOrigin) and chosen < array.size(nestEnd)
-            int measured = score.nestBar(sceneScore, array.get(nestEnd, chosen)) - score.nestBar(sceneScore, array.get(nestOrigin, chosen))
-            if measured > 0
-                duration := math.max(math.round(measured * 0.618), math.max(measured, math.round(measured * 1.618)))
-                if phase.phaseOpen(scenePhase, n)
-                    duration += 1
-    duration
-
-clusterVisitBars(int n) =>
-    int family = n >= 0 and n < array.size(nestFamily) ? array.get(nestFamily, n) : 0
-    family == 3 or family == 4 or family == 11 or family == 12 ? comboVisitBars(n) : phase.visitBars(scenePhase, n)
-
-nearTarget(int n) =>
-    array<float> bounds = array.new<float>()
-    phase.chooseTarget(scenePhase, n, bounds)
-    float boundLow = array.get(bounds, 0)
-    float boundHigh = array.get(bounds, 1)
-    float price = na
-    if boundLow == boundLow and boundHigh == boundHigh
-        float endPrice = score.nestPivotPrice(sceneScore, n, array.get(nestLen, n) - 1)
-        price := math.abs(boundLow - endPrice) <= math.abs(boundHigh - endPrice) ? boundLow : boundHigh
-    price
-
-latticeText() =>
-    string rows = ""
-    int count = array.size(latticeNodes)
-    if count > 0
-        rows := "Lattice " + str.tostring(count)
-        for i = 0 to count - 1
-            int n = array.get(latticeNodes, i)
-            float inv = phase.invalidationOf(scenePhase, n)
-            string invText = inv == inv ? str.tostring(inv, priceFormat) : "none"
-            rows := rows + "\n" + latticeId(n) + " " + read.familyTitle(array.get(nestFamily, n)) + " " + score.degreeName(array.get(nestDegree, n)) + " " + str.tostring(array.get(nestScore, n), "0.##") + " inv " + invText + " next " + phase.nextName(phase.nextCode(scenePhase, n)) + " " + trendName(n)
-        for degree = 0 to 10
-            int members = 0
-            if count > 0
-                for i = 0 to count - 1
-                    if array.get(nestDegree, array.get(latticeNodes, i)) == degree
-                        members += 1
-            if members > 0
-                string prevalent = ""
-                int agree = 0
-                for phaseCode = 0 to 11
-                    int hits = 0
-                    for i = 0 to count - 1
-                        int n = array.get(latticeNodes, i)
-                        if array.get(nestDegree, n) == degree and array.get(nestPhase, n) == phaseCode
-                            hits += 1
-                    if hits > agree
-                        agree := hits
-                        prevalent := phaseKey(phaseCode)
-                int up = 0
-                int down = 0
-                for i = 0 to count - 1
-                    int n = array.get(latticeNodes, i)
-                    if array.get(nestDegree, n) == degree
-                        string trend = trendName(n)
-                        if trend == "Up"
-                            up += 1
-                        else if trend == "Down"
-                            down += 1
-                int directional = up + down
-                string consensus = "Split"
-                if directional > 0 and up > directional / 2.0
-                    consensus := "Up"
-                else if directional > 0 and down > directional / 2.0
-                    consensus := "Down"
-                int preferred = -1
-                if nestedIndex >= 0 and array.get(nestDegree, nestedIndex) == degree
-                    preferred := nestedIndex
-                else
-                    float bestRank = na
-                    string bestId = ""
-                    for i = 0 to count - 1
-                        int n = array.get(latticeNodes, i)
-                        if array.get(nestDegree, n) == degree
-                            float rank = array.get(nestRank, n)
-                            string id = latticeId(n)
-                            if preferred < 0 or rank > bestRank or (rank == bestRank and textBefore(id, bestId))
-                                preferred := n
-                                bestRank := rank
-                                bestId := id
-                float exitPrice = preferred >= 0 ? phase.invalidationOf(scenePhase, preferred) : na
-                float target = na
-                if consensus == "Up" or consensus == "Down"
-                    array<float> prices = array.new<float>()
-                    for i = 0 to count - 1
-                        int n = array.get(latticeNodes, i)
-                        if array.get(nestDegree, n) == degree and trendName(n) == consensus
-                            float price = nearTarget(n)
-                            if price == price
-                                array.push(prices, price)
-                    int priceCount = array.size(prices)
-                    if priceCount > 1
-                        for i = 1 to priceCount - 1
-                            float value = array.get(prices, i)
-                            int place = i
-                            while place > 0 and array.get(prices, place - 1) > value
-                                array.set(prices, place, array.get(prices, place - 1))
-                                place -= 1
-                            array.set(prices, place, value)
-                    if priceCount > 0
-                        int mid = math.floor(priceCount / 2)
-                        target := priceCount % 2 == 1 ? array.get(prices, mid) : (array.get(prices, mid - 1) + array.get(prices, mid)) / 2.0
-                float lastPrice = array.size(analysisClose) > 0 ? array.get(analysisClose, array.size(analysisClose) - 1) : na
-                float reward = na
-                if lastPrice == lastPrice and target == target and exitPrice == exitPrice
-                    float risk = math.abs(lastPrice - exitPrice)
-                    if risk > 0
-                        reward := math.abs(target - lastPrice) / risk
-                string targetText = target == target ? str.tostring(target, priceFormat) : "none"
-                string exitText = exitPrice == exitPrice ? str.tostring(exitPrice, priceFormat) : "none"
-                string rewardText = reward == reward ? str.tostring(reward, "0.##") : "none"
-                rows := rows + "\nProposal " + score.degreeName(degree) + " " + prevalent + " " + str.tostring(agree) + "/" + str.tostring(members) + " " + consensus + " target " + targetText + " exit " + exitText + " R/R " + rewardText
-    rows
 
 pivotPlot(int slot) =>
     float bar = na
@@ -2318,7 +1185,7 @@ if runZigZag
         array<float> higherClose = array.new<float>()
         array<float> higherVolume = array.new<float>()
         bool chartClosed = fixtureMode or barstate.isconfirmed or (array.size(useTime) > 0 and array.get(useTime, array.size(useTime) - 1) != loadedLast)
-        aggregateHigher(useTime, useOpen, useHigh, useLow, useClose, useVolume, higherMultiple, chartClosed, higherTime, higherOpen, higherHigh, higherLow, higherClose, higherVolume)
+        extras.aggregateHigher(useTime, useOpen, useHigh, useLow, useClose, useVolume, higherMultiple, chartClosed, higherTime, higherOpen, higherHigh, higherLow, higherClose, higherVolume)
         if array.size(higherTime) > 0
             array<int> chartTimeSaved = useTime
             array<float> chartOpenSaved = useOpen
@@ -2342,7 +1209,7 @@ if runZigZag
                     if array.get(useVolume, i) > 0
                         scoreVolume := 1
             detectZigZag(useHigh, useLow, useTime, atr, atrMultiple, true, swingBar, swingTime, swingPrice, swingKind, swingDeveloping)
-            keepRecent(swingBar, swingTime, swingPrice, swingKind, swingDeveloping)
+            extras.keepRecent(swingBar, swingTime, swingPrice, swingKind, swingDeveloping)
             array.clear(analysisTime)
             array.clear(analysisHigh)
             array.clear(analysisLow)
@@ -2357,6 +1224,7 @@ if runZigZag
                     array.push(analysisVolume, array.get(useVolume, i))
             sceneScore := score.Scene.new(swingBar, swingPrice, swingDeveloping, analysisClose, analysisVolume, scoreAtr, scoreTick, scoreVolume, logScale ? 1 : 0, corrFamily, corrDir, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3, impulseDir, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, majorBar, endpointBar, recoverBar, recoverPrice, foundBucketStart, foundBucket, poolBucketStart, poolBucket)
             scenePhase := phase.Scene.new(atrLength, atrMultiple, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisHigh, analysisLow, analysisClose, scoreAtr, scoreTick, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, recoverBar, recoverPrice)
+            sceneExtras := bindExtras()
             if array.size(swingBar) > 0
                 scan.scanAll(analysisHigh, analysisLow, swingBar, swingPrice, swingKind, maxSwingStep, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3)
                 int higherAnchor = score.degreeIndex(effectiveAnchor)
@@ -2431,7 +1299,7 @@ if runZigZag
                                     array.push(recoveryKind, array.get(higherCoarseKind, i))
                             if array.size(recoveryBar) >= 2
                                 scan.scanAll(analysisHigh, analysisLow, recoveryBar, recoveryPrice, recoveryKind, maxSwingStep, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3)
-                                if pushRecoveryScan(recoveryBar, recoveryPrice, higherRecoveryDegree, higherOldestMinor, 0) > 0
+                                if extras.pushRecoveryScan(sceneExtras, recoveryBar, recoveryPrice, higherRecoveryDegree, higherOldestMinor, 0) > 0
                                     higherRecovered := true
                     scan.scanAll(analysisHigh, analysisLow, swingBar, swingPrice, swingKind, maxSwingStep, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3)
                 if higherFinished > 1 or higherRecovered
@@ -2471,13 +1339,13 @@ if runZigZag
             array<string> forcedParts = str.split(forcedText, ",")
             if array.size(forcedParts) > 0
                 for i = 0 to array.size(forcedParts) - 1
-                    int stamp = parseUtc(array.get(forcedParts, i))
+                    int stamp = extras.parseUtc(array.get(forcedParts, i))
                     if stamp == stamp
                         array.push(forcedTimes, stamp)
         if forcedPivotClick > 0
             array.push(forcedTimes, forcedPivotClick)
     array<string> forcedNotes = array.new<string>()
-    applyForced(swingBar, swingTime, swingPrice, swingKind, swingDeveloping, useHigh, useLow, useClose, useTime, forcedTimes, forcedNotes)
+    extras.applyForced(swingBar, swingTime, swingPrice, swingKind, swingDeveloping, useHigh, useLow, useClose, useTime, forcedTimes, forcedNotes)
     if array.size(forcedNotes) > 0
         for i = 0 to array.size(forcedNotes) - 1
             pinNotice := pinNotice == "" ? array.get(forcedNotes, i) : pinNotice + " " + array.get(forcedNotes, i)
@@ -2542,7 +1410,7 @@ if runZigZag
         if pinSwing >= 0
             pinBar := array.get(swingBar, pinSwing)
     bool pinOnCoarse = false
-    swingCapHit := keepRecent(swingBar, swingTime, swingPrice, swingKind, swingDeveloping)
+    swingCapHit := extras.keepRecent(swingBar, swingTime, swingPrice, swingKind, swingDeveloping)
     array.clear(analysisTime)
     array.clear(analysisHigh)
     array.clear(analysisLow)
@@ -2557,6 +1425,7 @@ if runZigZag
             array.push(analysisVolume, array.get(useVolume, i))
     sceneScore := score.Scene.new(swingBar, swingPrice, swingDeveloping, analysisClose, analysisVolume, scoreAtr, scoreTick, scoreVolume, logScale ? 1 : 0, corrFamily, corrDir, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3, impulseDir, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, majorBar, endpointBar, recoverBar, recoverPrice, foundBucketStart, foundBucket, poolBucketStart, poolBucket)
     scenePhase := phase.Scene.new(atrLength, atrMultiple, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisHigh, analysisLow, analysisClose, scoreAtr, scoreTick, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, recoverBar, recoverPrice)
+    sceneExtras := bindExtras()
     sceneRead := read.Scene.new(fixtureName, showFibs, showChannels, channelDegree, showWaveLines, showContext, fontSize, labelPlate, labelText, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisClose, analysisVolume, scoreAtr, scoreTick, waveLines, waveLabels, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestRunning, nestScore, nestPhase, shownFibLevels, nestFound, recoverBar, recoverPrice, presetMask, priceFormat)
     if array.size(analysisTime) == 0 or array.size(swingBar) == 0
         nestedIndex := -1
@@ -2681,7 +1550,7 @@ if runZigZag
                                     array.push(recoveryKind, array.get(coarseScaleKind, i))
                         if array.size(recoveryBar) >= 2
                             scan.scanAll(analysisHigh, analysisLow, recoveryBar, recoveryPrice, recoveryKind, maxSwingStep, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3)
-                            if pushRecoveryScan(recoveryBar, recoveryPrice, recoveryDegree, oldestMinor, windowStart) > 0
+                            if extras.pushRecoveryScan(sceneExtras, recoveryBar, recoveryPrice, recoveryDegree, oldestMinor, windowStart) > 0
                                 recovered := true
                 scan.scanAll(analysisHigh, analysisLow, swingBar, swingPrice, swingKind, maxSwingStep, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3)
             if finishedDepth > 1 or recovered
@@ -2709,7 +1578,7 @@ if runZigZag
                 if alternateIndex >= 0
                     score.relabelNest(sceneScore, alternateIndex, score.degreeFromPercent(score.largestPercent(sceneScore, alternateIndex)))
                     score.relabelNest(sceneScore, nestedIndex, measuredDegree)
-                measureFoundDegrees()
+                extras.measureFoundDegrees(sceneExtras, nestedIndex, alternateIndex)
             else
                 depthNotice := depthNotice == "" ? "Nested waves were not found. Showing the depth 1 count." : depthNotice + " Nested waves were not found. Showing the depth 1 count."
                 shownDepth := 1
@@ -2739,18 +1608,18 @@ if runZigZag
                 if alternateIndex >= 0
                     score.relabelNest(sceneScore, alternateIndex, score.degreeFromPercent(score.largestPercent(sceneScore, alternateIndex)))
                     score.relabelNest(sceneScore, nestedIndex, measuredDegree)
-                measureFoundDegrees()
+                extras.measureFoundDegrees(sceneExtras, nestedIndex, alternateIndex)
         if pinActive
             if pinBar < 0
                 nestedIndex := -1
                 alternateIndex := -1
                 pinNotice := pinNotice == "" ? "Pinned origin admits no valid count." : pinNotice + " Pinned origin admits no valid count."
             else
-                dropNotAtPin(nestPool, pinBar)
-                dropNotAtPin(nestFound, pinBar)
+                extras.dropNotAtPin(sceneExtras, nestPool, pinBar)
+                extras.dropNotAtPin(sceneExtras, nestFound, pinBar)
                 nestedIndex := score.selectNested(sceneScore)
                 alternateIndex := nestedIndex >= 0 ? score.selectAlternate(sceneScore, nestedIndex) : -1
-                if nestedIndex < 0 and clampedDepth > 1 and not pinOutsideCap(pinBar, swingCapHit, pinOnCoarse, clampedDepth)
+                if nestedIndex < 0 and clampedDepth > 1 and not extras.pinOutsideCap(sceneExtras, pinBar, swingCapHit, pinOnCoarse, clampedDepth)
                     score.buildMonoPool(sceneScore, anchorIndex)
                     score.takeBest(sceneScore, nestPool)
                     score.scoreAll(sceneScore)
@@ -2760,15 +1629,15 @@ if runZigZag
                     dropEndedBefore(sceneScore, nestPool, windowStart)
                     dropEndedBefore(sceneScore, nestFound, windowStart)
                     dropStrictPools()
-                    dropNotAtPin(nestPool, pinBar)
-                    dropNotAtPin(nestFound, pinBar)
+                    extras.dropNotAtPin(sceneExtras, nestPool, pinBar)
+                    extras.dropNotAtPin(sceneExtras, nestFound, pinBar)
                     nestedIndex := score.selectNested(sceneScore)
                     alternateIndex := nestedIndex >= 0 ? score.selectAlternate(sceneScore, nestedIndex) : -1
                     if nestedIndex >= 0
                         shownDepth := 1
                         pinNotice := pinNotice == "" ? "No nested count starts at the pinned origin. Showing the depth 1 count." : pinNotice + " No nested count starts at the pinned origin. Showing the depth 1 count."
                 if nestedIndex < 0
-                    string pinFail = pinOutsideCap(pinBar, swingCapHit, pinOnCoarse, clampedDepth) ? "Pinned origin is outside the last 64 swings." : "Pinned origin admits no valid count."
+                    string pinFail = extras.pinOutsideCap(sceneExtras, pinBar, swingCapHit, pinOnCoarse, clampedDepth) ? "Pinned origin is outside the last 64 swings." : "Pinned origin admits no valid count."
                     pinNotice := pinNotice == "" ? pinFail : pinNotice + " " + pinFail
                 else
                     primaryFamily := array.get(nestFamily, nestedIndex)
@@ -2778,14 +1647,14 @@ if runZigZag
                         score.relabelNest(sceneScore, alternateIndex, score.degreeFromPercent(score.largestPercent(sceneScore, alternateIndex)))
                     pinNotice := pinNotice == "" ? "Origin pinned at " + str.format_time(array.get(useTime, pinBar), "yyyy-MM-dd'T'HH:mm:ss'Z'", "UTC") + "." : pinNotice + " Origin pinned at " + str.format_time(array.get(useTime, pinBar), "yyyy-MM-dd'T'HH:mm:ss'Z'", "UTC") + "."
         if biasChoice != "Off" and nestedIndex >= 0 and higherFound
-            string higherTrend = familyTrend(higherFamily, higherDir)
-            string preferredTrend = biasChoice == "Against higher timeframe" ? oppositeTrend(higherTrend) : higherTrend
+            string higherTrend = extras.familyTrend(higherFamily, higherDir)
+            string preferredTrend = biasChoice == "Against higher timeframe" ? extras.oppositeTrend(higherTrend) : higherTrend
             if preferredTrend != "Neutral"
-                string otherTrend = oppositeTrend(preferredTrend)
-                int matchingLatest = biasBest(preferredTrend, true)
-                int matchingAny = biasBest(preferredTrend, false)
-                int oppositeLatest = biasBest(otherTrend, true)
-                int oppositeAny = biasBest(otherTrend, false)
+                string otherTrend = extras.oppositeTrend(preferredTrend)
+                int matchingLatest = extras.biasBest(sceneExtras, preferredTrend, true)
+                int matchingAny = extras.biasBest(sceneExtras, preferredTrend, false)
+                int oppositeLatest = extras.biasBest(sceneExtras, otherTrend, true)
+                int oppositeAny = extras.biasBest(sceneExtras, otherTrend, false)
                 if matchingAny < 0 and oppositeAny >= 0
                     nestedIndex := oppositeLatest >= 0 ? oppositeLatest : oppositeAny
                     alternateIndex := -1
@@ -2798,7 +1667,7 @@ if runZigZag
                     if poolCount > 0
                         for i = 0 to poolCount - 1
                             int n = array.get(nestFound, i)
-                            if trendName(n) == poolTrend and (not poolLatest or score.endsOnLatest(sceneScore, n, array.size(swingBar) > 0 ? array.get(swingBar, array.size(swingBar) - 1) : -1, array.size(swingPrice) > 0 ? array.get(swingPrice, array.size(swingPrice) - 1) : na))
+                            if extras.trendName(sceneExtras, n) == poolTrend and (not poolLatest or score.endsOnLatest(sceneScore, n, array.size(swingBar) > 0 ? array.get(swingBar, array.size(swingBar) - 1) : -1, array.size(swingPrice) > 0 ? array.get(swingPrice, array.size(swingPrice) - 1) : na))
                                 array.push(nestPool, n)
                     nestedIndex := score.selectNested(sceneScore)
                     array.clear(nestPool)
@@ -2830,8 +1699,9 @@ else if barstate.islast and not formingTick and barstate.isrealtime and not bars
 if barstate.islast and not formingTick
     sceneScore := score.Scene.new(swingBar, swingPrice, swingDeveloping, analysisClose, analysisVolume, scoreAtr, scoreTick, scoreVolume, logScale ? 1 : 0, corrFamily, corrDir, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3, impulseDir, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, majorBar, endpointBar, recoverBar, recoverPrice, foundBucketStart, foundBucket, poolBucketStart, poolBucket)
     scenePhase := phase.Scene.new(atrLength, atrMultiple, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisHigh, analysisLow, analysisClose, scoreAtr, scoreTick, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, recoverBar, recoverPrice)
+    sceneExtras := bindExtras()
     sceneRead := read.Scene.new(fixtureName, showFibs, showChannels, channelDegree, showWaveLines, showContext, fontSize, labelPlate, labelText, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisClose, analysisVolume, scoreAtr, scoreTick, waveLines, waveLabels, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestRunning, nestScore, nestPhase, shownFibLevels, nestFound, recoverBar, recoverPrice, presetMask, priceFormat)
-    buildLattice()
+    extras.buildLattice(sceneExtras, nestedIndex, alternateIndex)
     latticeNotice := ""
     shownCount := nestedIndex
     if countChoice == "Alternate" and alternateIndex >= 0
@@ -2844,7 +1714,7 @@ if barstate.islast and not formingTick
         if latticeSize > 0
             for i = 0 to latticeSize - 1
                 int member = array.get(latticeNodes, i)
-                if latticeId(member) == wantedLattice
+                if extras.latticeId(sceneExtras, member) == wantedLattice
                     shownCount := member
                     latticeNotice := ""
     if shownCount >= 0 and (shownCount >= array.size(nestFamily) or shownCount >= array.size(nestPhase) or shownCount >= array.size(nestLen) or shownCount >= array.size(nestOrigin) or shownCount >= array.size(nestEnd) or shownCount >= array.size(nestDir) or shownCount >= array.size(nestScore))
@@ -2859,7 +1729,7 @@ if barstate.islast and not formingTick
             if shownLen >= 1 and shownLen <= 16
                 for slot = 0 to shownLen - 1
                     array.push(shownPivotsBefore, score.pivotBar(sceneScore, shownCount, slot))
-        saveAnalysis()
+        extras.saveAnalysis(sceneExtras)
         if deepenWaveIndex >= 0
             deepenWave(deepenWaveIndex, maxSwingStep, score.degreeIndex(effectiveAnchor))
             scan.scanAll(analysisHigh, analysisLow, swingBar, swingPrice, swingKind, maxSwingStep, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3)
@@ -2869,30 +1739,30 @@ if barstate.islast and not formingTick
                     if score.pivotBar(sceneScore, shownCount, slot) != array.get(shownPivotsBefore, slot)
                         pivotsHeld := false
             if not pivotsHeld
-                restoreAnalysis()
-        buildLattice()
+                extras.restoreAnalysis(sceneExtras)
+        extras.buildLattice(sceneExtras, nestedIndex, alternateIndex)
     if analystMode and (str.trim(analystPivotTimes) != "" or analystPivotClick > 0)
         array<int> analystBars = array.new<int>()
         array<float> analystPrices = array.new<float>()
         array<int> analystKinds = array.new<int>()
-        string failedRule = readAnalystPivots(analystBars, analystPrices, analystKinds)
-        int checkedFamily = familyCode(analystFamily)
+        string failedRule = extras.readAnalystPivots(sceneExtras, analystBars, analystPrices, analystKinds, analystPivotTimes, analystPivotClick)
+        int checkedFamily = extras.familyCode(analystFamily)
         if failedRule == ""
             int analystDirection = array.get(analystKinds, 0) == -1 ? 1 : -1
-            failedRule := familyFailedRule(checkedFamily, analystBars, analystPrices, analystKinds, analystDirection)
+            failedRule := extras.familyFailedRule(sceneExtras, checkedFamily, analystBars, analystPrices, analystKinds, analystDirection, maxSwingStep)
         if failedRule != ""
             string namedRule = failedRule == "Wave 4 does not enter wave 1 price territory" ? "IMP-4" : failedRule
             analystNotice := "Manual count check fail " + namedRule + ". Manual count check failed: " + failedRule + "."
         else
             int originBar = array.get(analystBars, 0)
             if (clearPin or pinTime <= 0) and originBar >= 0 and originBar < array.size(analysisTime)
-                dropNotAtPin(nestPool, originBar)
-                dropNotAtPin(nestFound, originBar)
+                extras.dropNotAtPin(sceneExtras, nestPool, originBar)
+                extras.dropNotAtPin(sceneExtras, nestFound, originBar)
                 nestedIndex := score.selectNested(sceneScore)
                 alternateIndex := nestedIndex >= 0 ? score.selectAlternate(sceneScore, nestedIndex) : -1
                 string pinnedAt = "Origin pinned at " + str.format_time(array.get(analysisTime, originBar), "yyyy-MM-dd'T'HH:mm:ss'Z'", "UTC") + "."
                 pinNotice := pinNotice == "" ? pinnedAt : pinNotice + " " + pinnedAt
-            int manualIndex = pushManualCount(checkedFamily, analystBars, analystPrices, analystKinds, score.degreeIndex(effectiveAnchor))
+            int manualIndex = extras.pushManualCount(sceneExtras, checkedFamily, analystBars, analystPrices, analystKinds, score.degreeIndex(effectiveAnchor))
             score.scoreAll(sceneScore)
             phase.buildPhases(scenePhase, math.max(1, shownDepth), score.degreeIndex(effectiveAnchor))
             score.scoreAll(sceneScore)
@@ -3016,7 +1886,7 @@ if barstate.islast and not formingTick
             int latticeSize = array.size(latticeNodes)
             for i = 0 to latticeSize - 1
                 int n = array.get(latticeNodes, i)
-                if trendName(n) == wantedTrend
+                if extras.trendName(sceneExtras, n) == wantedTrend
                     array<float> bounds = array.new<float>()
                     phase.chooseTarget(scenePhase, n, bounds)
                     float boundLow = array.get(bounds, 0)
@@ -3024,7 +1894,7 @@ if barstate.islast and not formingTick
                     if boundLow == boundLow and boundHigh == boundHigh
                         float endPrice = score.nestPivotPrice(sceneScore, n, array.get(nestLen, n) - 1)
                         float rep = math.abs(boundLow - endPrice) <= math.abs(boundHigh - endPrice) ? boundLow : boundHigh
-                        int window = clusterVisitBars(n)
+                        int window = extras.clusterVisitBars(sceneExtras, n)
                         int confirmed = score.nestBar(sceneScore, array.get(nestEnd, n))
                         int slot = array.get(nestLen, n) - 1
                         while slot >= 0
@@ -3050,7 +1920,7 @@ if barstate.islast and not formingTick
                     for i = 1 to memberCount - 1
                         int value = array.get(priceOrder, i)
                         int place = i
-                        while place > 0 and (array.get(clusterRep, value) < array.get(clusterRep, array.get(priceOrder, place - 1)) or (array.get(clusterRep, value) == array.get(clusterRep, array.get(priceOrder, place - 1)) and textBefore(latticeId(array.get(clusterNodes, value)), latticeId(array.get(clusterNodes, array.get(priceOrder, place - 1))))))
+                        while place > 0 and (array.get(clusterRep, value) < array.get(clusterRep, array.get(priceOrder, place - 1)) or (array.get(clusterRep, value) == array.get(clusterRep, array.get(priceOrder, place - 1)) and extras.textBefore(extras.latticeId(sceneExtras, array.get(clusterNodes, value)), extras.latticeId(sceneExtras, array.get(clusterNodes, array.get(priceOrder, place - 1))))))
                             array.set(priceOrder, place, array.get(priceOrder, place - 1))
                             place -= 1
                         array.set(priceOrder, place, value)
@@ -3103,7 +1973,7 @@ if barstate.islast and not formingTick
                     for i = 1 to timedCount - 1
                         int value = array.get(timeOrder, i)
                         int place = i
-                        while place > 0 and (array.get(clusterStart, value) < array.get(clusterStart, array.get(timeOrder, place - 1)) or (array.get(clusterStart, value) == array.get(clusterStart, array.get(timeOrder, place - 1)) and textBefore(latticeId(array.get(clusterNodes, value)), latticeId(array.get(clusterNodes, array.get(timeOrder, place - 1))))))
+                        while place > 0 and (array.get(clusterStart, value) < array.get(clusterStart, array.get(timeOrder, place - 1)) or (array.get(clusterStart, value) == array.get(clusterStart, array.get(timeOrder, place - 1)) and extras.textBefore(extras.latticeId(sceneExtras, array.get(clusterNodes, value)), extras.latticeId(sceneExtras, array.get(clusterNodes, array.get(timeOrder, place - 1))))))
                             array.set(timeOrder, place, array.get(timeOrder, place - 1))
                             place -= 1
                         array.set(timeOrder, place, value)
@@ -3196,11 +2066,11 @@ if barstate.islast and not formingTick
         if checklist >= 0 and checklist < array.size(nestScore) and checklist < array.size(nestLen) and array.get(nestLen, checklist) >= 1 and array.get(nestLen, checklist) <= 16
             float savedScore = array.get(nestScore, checklist)
             if checklist != shown
-                array.set(nestScore, checklist, childScoreBeforePass(checklist))
+                array.set(nestScore, checklist, extras.childScoreBeforePass(sceneExtras, checklist))
             shownChecklistScore := array.get(nestScore, checklist)
             rules := read.ruleText(sceneRead, checklist, shown)
             if checklist != shown
-                rules := dropPassLines(rules)
+                rules := extras.dropPassLines(rules)
             array.set(nestScore, checklist, savedScore)
         else
             shownChecklistScore := na
@@ -3209,7 +2079,7 @@ if barstate.islast and not formingTick
         liveText := liveText + "\nno target zone, targets Selected"
     else if showTargets == "Selected" or showTargets == "Both"
         liveText := liveText + "\ntargets Selected"
-    string latticeRows = latticeText()
+    string latticeRows = extras.latticeText(sceneExtras, nestedIndex, priceFormat)
     if latticeRows != ""
         liveText := liveText == "" ? latticeRows : liveText + "\n" + latticeRows
     if latticeNotice != ""
@@ -3228,7 +2098,7 @@ if barstate.islast and not formingTick
     if biasChoice != "Off"
         string biasName = biasChoice == "Against higher timeframe" ? "AgainstHigherTimeframe" : "WithHigherTimeframe"
         string higherName = higherFound ? read.familyRule(higherFamily) : "missing"
-        string higherTrendText = higherFound ? familyTrend(higherFamily, higherDir) : "Neutral"
+        string higherTrendText = higherFound ? extras.familyTrend(higherFamily, higherDir) : "Neutral"
         string biasLine = "Bias " + biasName + ", higher timeframe " + higherName + ", implied trend " + higherTrendText + "."
         liveText := liveText == "" ? biasLine : liveText + "\n" + biasLine
     if logScale

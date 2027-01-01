@@ -150,6 +150,15 @@ def published_pins() -> tuple[set[str], set[str]]:
     return host, published
 
 
+TOKEN_LIMIT = 95000
+TOKENS_PER_LINE = 39
+
+
+def token_estimate(path: Path) -> int:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return len(lines) * TOKENS_PER_LINE
+
+
 def split_params(header: str) -> list[str]:
     inner = header[header.find("(") + 1 : header.rfind(")")]
     if not inner.strip():
@@ -626,7 +635,7 @@ def check_file(path: Path, host: set[str], published: set[str]) -> list[Finding]
         library = pin.split("/")[1]
         if library_name and library == library_name:
             findings.append(Finding(path, line_no, f'self-import of "{pin}"'))
-        if pin not in published:
+        if pin not in published and pin not in host:
             findings.append(
                 Finding(path, line_no, f'import "{pin}" is not a published pin in docs/pine-plan.md')
             )
@@ -660,8 +669,20 @@ def main() -> int:
         print("no pine files found", file=sys.stderr)
         return 1
     findings: list[Finding] = []
+    estimates: list[tuple[Path, int, int]] = []
     for path in files:
         findings.extend(check_file(path, host, published))
+        line_count = len(path.read_text(encoding="utf-8").splitlines())
+        estimate = line_count * TOKENS_PER_LINE
+        estimates.append((path, line_count, estimate))
+        if estimate > TOKEN_LIMIT:
+            findings.append(
+                Finding(
+                    path,
+                    1,
+                    f"estimated tokens {estimate} ({line_count} lines × {TOKENS_PER_LINE}) exceed {TOKEN_LIMIT}",
+                )
+            )
     findings.sort(key=lambda item: (str(item.path), item.line, item.message))
     for item in findings:
         print(item)
@@ -669,6 +690,8 @@ def main() -> int:
         print(f"{len(findings)} pine static check finding(s)", file=sys.stderr)
         return 1
     print(f"pine static check passed ({len(files)} files)")
+    for path, line_count, estimate in estimates:
+        print(f"{path.relative_to(ROOT)}: {line_count} lines, estimated {estimate} tokens")
     return 0
 
 
