@@ -47,6 +47,8 @@ analystFamily = input.string("Impulse", "Analyst family", options = ["Impulse", 
 analystPivotTimes = input.string("", "Analyst pivot times")
 analystPivotClick = input.time(0, "Next analyst pivot", confirm = true)
 deepenSelected = input.bool(false, "Deepen selected wave")
+alertInvalidation = input.bool(false, "Alert on invalidation")
+alertWaveComplete = input.bool(false, "Alert on wave complete")
 presetChoice = input.string("Intraday", "Preset", options = ["Intraday", "Swing", "All", "Custom"])
 showCounted = input.bool(true, "Show counted degrees")
 deg0 = input.bool(false, "Degree Submicro")
@@ -733,6 +735,10 @@ var int finishedDepth = 1
 var int shownDepth = 1
 var int shownCount = -1
 var string depthNotice = ""
+var array<string> firedAlerts = array.new<string>()
+var array<int> alertDeveloping = array.new<int>()
+var float cachedInvalidation = na
+var int cachedInvalidationDir = 0
 var string sessionNotice = ""
 var string spanNotice = ""
 var int wave3Rejected = 0
@@ -3177,6 +3183,41 @@ if barstate.islast
     if liveText == "" or na(liveText)
         liveText := nestedIndex < 0 ? "no count" : "no reading"
     table.cell(guideTable, 0, 0, liveText, text_color = labelText, bgcolor = labelPlate)
+    cachedInvalidation := shownInvalidation
+    cachedInvalidationDir := shown >= 0 and shown < array.size(nestDir) ? array.get(nestDir, shown) : 0
+    string alertHoldId = ""
+    string alertHoldTime = ""
+    if barstate.isrealtime and alertInvalidation and cachedInvalidation == cachedInvalidation and cachedInvalidationDir != 0
+        float touchPrice = cachedInvalidationDir > 0 ? low : high
+        float touchPad = score.priceEpsilon(cachedInvalidation)
+        bool touched = cachedInvalidationDir > 0 ? touchPrice <= cachedInvalidation + touchPad : touchPrice >= cachedInvalidation - touchPad
+        if touched
+            string invalidationId = str.tostring(cachedInvalidation)
+            string invalidationKey = syminfo.ticker + "|" + timeframe.period + "|" + alertHoldId + "|" + alertHoldTime + "|InvalidationTouched|" + invalidationId
+            if not array.includes(firedAlerts, invalidationKey)
+                array.push(firedAlerts, invalidationKey)
+                alert(syminfo.ticker + " Invalidation touched at " + invalidationId, alert.freq_all)
+    array<int> confirmedNow = array.new<int>()
+    array<int> developingNow = array.new<int>()
+    if array.size(swingTime) > 0
+        for i = 0 to array.size(swingTime) - 1
+            if array.get(swingDeveloping, i) == 1
+                array.push(developingNow, array.get(swingTime, i))
+            else
+                array.push(confirmedNow, array.get(swingTime, i))
+    if barstate.isrealtime and barstate.isconfirmed and alertWaveComplete and array.size(alertDeveloping) > 0
+        for i = 0 to array.size(alertDeveloping) - 1
+            int pivotTime = array.get(alertDeveloping, i)
+            if array.includes(confirmedNow, pivotTime)
+                string pivotText = str.format_time(pivotTime, "yyyy-MM-dd'T'HH:mm:ss'Z'", "UTC")
+                string completeKey = syminfo.ticker + "|" + timeframe.period + "|" + alertHoldId + "|" + alertHoldTime + "|WaveCompleted|" + pivotText
+                if not array.includes(firedAlerts, completeKey)
+                    array.push(firedAlerts, completeKey)
+                    alert(syminfo.ticker + " Wave complete at " + pivotText, alert.freq_all)
+    array.clear(alertDeveloping)
+    if array.size(developingNow) > 0
+        for i = 0 to array.size(developingNow) - 1
+            array.push(alertDeveloping, array.get(developingNow, i))
     plotOriginBar := na
     plotEndBar := na
     if nestedIndex >= 0 and nestedIndex < array.size(nestOrigin) and nestedIndex < array.size(nestEnd)
@@ -3222,6 +3263,7 @@ plot(array.size(shownFibLevels) > 13 ? array.get(shownFibLevels, 13) : na, "Fib 
 plot(shownChecklistScore, "Checklist score", display = display.data_window)
 plot(drawnInvalidation, "Drawn invalidation", display = display.data_window)
 plot(shownInvalidation, "Table invalidation", display = display.data_window)
+plot(array.size(firedAlerts), "Alert count", display = display.data_window)
 plot(pivotPlot(0), "Pivot bar 0", display = display.data_window)
 plot(pivotPlot(1), "Pivot bar 1", display = display.data_window)
 plot(pivotPlot(2), "Pivot bar 2", display = display.data_window)
