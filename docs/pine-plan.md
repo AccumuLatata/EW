@@ -68,6 +68,9 @@ The indicator is Pine Script v6. TV-11 is the pull request that first failed the
 | --- | --- | --- | --- |
 | ElliottWaveScan | `pine/libraries/ElliottWaveScan.pine` | `Accumu_Latata/ElliottWaveScan/1` | https://www.tradingview.com/script/kLwJLBR1-ElliottWaveScan/ |
 | ElliottWaveNest | `pine/libraries/ElliottWaveNest.pine` | `Accumu_Latata/ElliottWaveNest/1` | https://www.tradingview.com/script/qdZc1oZJ-ElliottWaveNest/ |
+| ElliottWaveScore | `pine/libraries/ElliottWaveScore.pine` | `Accumu_Latata/ElliottWaveScore/1` | https://www.tradingview.com/script/fNFzBnKZ-ElliottWaveScore/ |
+| ElliottWavePhase | `pine/libraries/ElliottWavePhase.pine` | `Accumu_Latata/ElliottWavePhase/1` | https://www.tradingview.com/script/rQGsOlyi-ElliottWavePhase/ |
+| ElliottWaveRead | `pine/libraries/ElliottWaveRead.pine` | `Accumu_Latata/ElliottWaveRead/1` | https://www.tradingview.com/script/CYy6AGHz-ElliottWaveRead/ |
 
 A published version `/n` is never changed. A later pull request that changes a library updates the git file at the same path and publishes `/n+1`. The indicator keeps the old import until the new publication path is confirmed, then pins that exact version. The commit each published version came from is recorded in the token budget section.
 
@@ -117,7 +120,7 @@ Each row is the compiled growth if that pull request’s new code landed in the 
 
 | Pull request | Indicator growth if the code stayed in the indicator | Where the tokens go |
 | --- | --- | --- |
-| TV-13 session, presets, degree visibility | 4,000 to 7,000 | Session filter and window slice stay in the indicator, about 2,000. Visibility checks join `ElliottWaveRead`. |
+| TV-13 session, presets, degree visibility | 4,000 to 7,000 | Session filter and the Last N window stay in the indicator, about 2,000. Visibility checks and the price format join `ElliottWaveRead`, published as `/2` from the same path. Read `/1` stays unchanged. |
 | TV-14 strict switches, log length, span | 6,000 to 10,000 | Span slice stays in the indicator, about 1,500. Strict and log measurement go to `ElliottWaveScanStrict` and `ElliottWaveNestStrict`. Orthodox keeps Scan `/1` and Nest `/1`. |
 | TV-15 lattice table and clusters | 6,000 to 10,000 | `ElliottWaveRead`. The indicator adds the inputs and one table append. |
 | TV-16 pins and forced pivots | 3,000 to 5,000 | Zigzag change stays in the indicator unless the indicator measurement passes 85,000. Then the zigzag moves to a new swing library in that pull request. |
@@ -143,9 +146,10 @@ The git file at each path below is the current source. A published `/n` is never
 | --- | --- | --- | --- |
 | ElliottWaveScan | 1 | `7c623d7d544a0e9b96a4987a86e444d35e6732b9` | `Accumu_Latata/ElliottWaveScan/1` |
 | ElliottWaveNest | 1 | `7c623d7d544a0e9b96a4987a86e444d35e6732b9` | `Accumu_Latata/ElliottWaveNest/1` |
-| ElliottWaveScore | 1 | pending publication | `Accumu_Latata/ElliottWaveScore/1` |
-| ElliottWavePhase | 1 | pending publication | `Accumu_Latata/ElliottWavePhase/1` |
-| ElliottWaveRead | 1 | pending publication | `Accumu_Latata/ElliottWaveRead/1` |
+| ElliottWaveScore | 1 | `9806770867b20e0b19d105fec40703100f083a1b` | `Accumu_Latata/ElliottWaveScore/1` |
+| ElliottWavePhase | 1 | `9806770867b20e0b19d105fec40703100f083a1b` | `Accumu_Latata/ElliottWavePhase/1` |
+| ElliottWaveRead | 1 | `9806770867b20e0b19d105fec40703100f083a1b` | `Accumu_Latata/ElliottWaveRead/1` |
+| ElliottWaveRead | 2 | pending publication | `Accumu_Latata/ElliottWaveRead/2` |
 
 The import path is the expected path after a private publication. The publisher confirms the exact path. Until that confirmation, the pull request records the expected path and does not claim the script compiles on TradingView. After publication, this table records the commit the published source came from.
 
@@ -198,6 +202,8 @@ These parts of the finished product still do not fit Pine, and a library split d
 - The Basic plan calculation budget. The supported hosts stay the plans named above.
 
 A forecast in this section is not a compile. TV-12 is not done until the Pine Editor compiles the indicator and each new library, and a pad compile records each count that a successful compile does not print.
+
+TV-13 source estimate, not a compile: `pine/ElliottWave.pine` is 882 lines and 51,791 bytes, up from 735 lines after the TV-12 split. `pine/libraries/ElliottWaveRead.pine` is 1,086 lines and 67,824 bytes, up from 1,069 lines and 68,579 bytes. The indicator estimate stays inside the 4,000 to 7,000 token row. Read stays inside 50,000 to 60,000 until a compile says otherwise. If Read measures above 85,000, the overflow library is `ElliottWaveChecklist`.
 
 ## Oracle and proof
 
@@ -603,6 +609,8 @@ In scope:
 - Drawings outside the loaded window are not created.
 
 Out of scope: Strict switches, pins, bias, holds, alerts.
+
+TV-13 changes `pine/libraries/ElliottWaveRead.pine` and publishes `ElliottWaveRead/2`. The published `/1` stays importable. Score, Phase, Scan, and Nest stay on `/1`. The indicator keeps `ElliottWaveRead/1` until `/2` is published, then pins `/2`.
 
 Done when toggling Show fibs leaves NestedImpulse pivot bars unchanged, Regular session on a fixture that includes an overnight gap changes duration only when the C# session window does, and Intraday hides a degree the shown count does not use only when Show counted degrees is off. The pull request body records pivot bars before and after the fib toggle.
 

@@ -40,6 +40,8 @@ export type Scene
     array<int> nestFound
     array<int> recoverBar
     array<float> recoverPrice
+    int visibleMask
+    string priceFormat
 
 export priceEpsilon(float scale) =>
     math.max(1e-8, math.abs(scale) * 1e-9)
@@ -331,6 +333,17 @@ export patternDegree(Scene scene, int n) =>
     stored >= 0 ? stored : degreeFromPercent(largestPercent(scene, n))
 
 
+export degreeVisible(Scene scene, int degree) =>
+    bool visible = true
+    if degree >= 0 and degree <= 10
+        visible := math.floor(scene.visibleMask / math.pow(2, degree)) % 2 == 1
+    visible
+
+
+export priceText(Scene scene, float price) =>
+    str.tostring(price, scene.priceFormat)
+
+
 export lineWidthOf(int degree, int top) =>
     degree >= top ? 3 : degree == top - 1 ? 2 : 1
 
@@ -502,12 +515,16 @@ export walkPaint(Scene scene, int root, bool context, bool paint, array<int> bar
         int degree = patternDegree(scene, n)
         int len = array.get(scene.nestLen, n)
         color tone = color.new(degreeColor(degree), context ? 57 : 0)
-        if scene.showWaveLines and len >= 2
+        bool visible = degreeVisible(scene, degree)
+        if visible and scene.showWaveLines and len >= 2
             for slot = 1 to len - 1
-                if paint
-                    array.push(scene.waveLines, line.new(array.get(scene.analysisTime, pivotBar(scene, n, slot - 1)), nestPivotPrice(scene, n, slot - 1), array.get(scene.analysisTime, pivotBar(scene, n, slot)), nestPivotPrice(scene, n, slot), xloc = xloc.bar_time, color = tone, width = lineWidthOf(degree, top)))
-        markPattern(scene, n, bars, prices, texts, degrees, contexts, hollows, tips, context ? 1 : 0)
-        if scene.showChannels and not context and (scene.channelDegree != "Top" or n == root)
+                int fromBar = pivotBar(scene, n, slot - 1)
+                int toBar = pivotBar(scene, n, slot)
+                if paint and fromBar >= 0 and toBar >= 0 and fromBar < array.size(scene.analysisTime) and toBar < array.size(scene.analysisTime)
+                    array.push(scene.waveLines, line.new(array.get(scene.analysisTime, fromBar), nestPivotPrice(scene, n, slot - 1), array.get(scene.analysisTime, toBar), nestPivotPrice(scene, n, slot), xloc = xloc.bar_time, color = tone, width = lineWidthOf(degree, top)))
+        if visible
+            markPattern(scene, n, bars, prices, texts, degrees, contexts, hollows, tips, context ? 1 : 0)
+        if visible and scene.showChannels and not context and (scene.channelDegree != "Top" or n == root)
             channels += patternChannels(scene, n, paint, context)
         int kids = array.get(scene.nestChildCount, n)
         if kids > 0
@@ -850,7 +867,7 @@ export drawFibs(Scene scene, int n, bool paint) =>
                                     showFibLabel := false
                     array.push(scene.waveLines, line.new(array.get(scene.analysisTime, fromBar), level, array.get(scene.analysisTime, toBar), level, xloc = xloc.bar_time, color = color.new(color.rgb(218, 165, 32), 33), width = 1))
                     if showFibLabel
-                        array.push(scene.waveLabels, label.new(array.get(scene.analysisTime, toBar), level, array.get(names, i) + " " + str.tostring(array.get(ideals, i), "#.###"), xloc = xloc.bar_time, style = label.style_label_left, color = scene.labelPlate, textcolor = scene.labelText, size = size.small))
+                        array.push(scene.waveLabels, label.new(array.get(scene.analysisTime, toBar), level, array.get(names, i) + " " + str.tostring(array.get(ideals, i), "#.###") + " @ " + priceText(scene, level), xloc = xloc.bar_time, style = label.style_label_left, color = scene.labelPlate, textcolor = scene.labelText, size = size.small))
     [drawn, first]
 
 
@@ -867,8 +884,8 @@ export channelDeviation(Scene scene, int n, int a, int b, int through, int measu
     scale > priceEpsilon(scale) ? miss / scale : 1.0
 
 
-export guidelineText(string name, float actual, float ideal, float level, float fromPrice, float deviation) =>
-    name == "Wave 3 volume" ? "Wave 3 volume wave 1 " + str.tostring(fromPrice, "#.###") + " wave 3 " + str.tostring(level, "#.###") + " wave 5 " + str.tostring(actual, "#.###") + " " + (deviation == 0 ? "pass" : "fail") : name == "Wave 5 momentum" ? "Wave 5 momentum wave 3 slope " + str.tostring(fromPrice, "#.###") + " wave 5 slope " + str.tostring(level, "#.###") + " " + (deviation == 0 ? "pass" : "fail") : name == "Wave 5 net travel" ? "Wave 5 net travel level " + str.tostring(level, "#.###") + " ideal " + str.tostring(ideal, "#.###") + " deviation " + str.tostring(deviation, "#.###") : name == "Fib cluster" ? "Fib cluster " + str.tostring(math.min(fromPrice, ideal), "#.###") + " to " + str.tostring(math.max(fromPrice, ideal), "#.###") : name == "Alternation of mode" or name == "Prior fourth" or name == "Corrective alternation" or name == "Throw-over" or name == "Triangle E" ? name + " " + (deviation == 0 ? "pass" : "fail") : name + " measured " + str.tostring(actual, "#.###") + " ideal " + str.tostring(ideal, "#.###")
+export guidelineText(Scene scene, string name, float actual, float ideal, float level, float fromPrice, float deviation) =>
+    name == "Wave 3 volume" ? "Wave 3 volume wave 1 " + priceText(scene, fromPrice) + " wave 3 " + priceText(scene, level) + " wave 5 " + priceText(scene, actual) + " " + (deviation == 0 ? "pass" : "fail") : name == "Wave 5 momentum" ? "Wave 5 momentum wave 3 slope " + str.tostring(fromPrice, "#.###") + " wave 5 slope " + str.tostring(level, "#.###") + " " + (deviation == 0 ? "pass" : "fail") : name == "Wave 5 net travel" ? "Wave 5 net travel level " + priceText(scene, level) + " ideal " + priceText(scene, ideal) + " deviation " + str.tostring(deviation, "#.###") : name == "Fib cluster" ? "Fib cluster " + priceText(scene, math.min(fromPrice, ideal)) + " to " + priceText(scene, math.max(fromPrice, ideal)) : name == "Alternation of mode" or name == "Prior fourth" or name == "Corrective alternation" or name == "Throw-over" or name == "Triangle E" ? name + " " + (deviation == 0 ? "pass" : "fail") : name + " measured " + str.tostring(actual, "#.###") + " ideal " + str.tostring(ideal, "#.###")
 
 
 export hardRules(Scene scene, int n) =>
@@ -939,13 +956,13 @@ export ruleText(Scene scene, int n, int shown) =>
                             if array.get(names, j) == "Triangle thrust"
                                 thrustLow := math.min(thrustLow, array.get(levels, j))
                                 thrustHigh := math.max(thrustHigh, array.get(levels, j))
-                        rows := rows + "\nTriangle thrust " + str.tostring(thrustLow, "#.###") + " to " + str.tostring(thrustHigh, "#.###") + " center " + str.tostring(array.get(actuals, i), "#.###")
+                        rows := rows + "\nTriangle thrust " + priceText(scene, thrustLow) + " to " + priceText(scene, thrustHigh) + " center " + priceText(scene, array.get(actuals, i))
                     else
                         int nearest = i
                         for j = i to count - 1
                             if array.get(names, j) == array.get(names, i) and array.get(devs, j) < array.get(devs, nearest)
                                 nearest := j
-                        rows := rows + "\n" + guidelineText(array.get(names, i), array.get(actuals, nearest), array.get(ideals, nearest), array.get(levels, nearest), array.get(fromPrices, nearest), array.get(devs, nearest))
+                        rows := rows + "\n" + guidelineText(scene, array.get(names, i), array.get(actuals, nearest), array.get(ideals, nearest), array.get(levels, nearest), array.get(fromPrices, nearest), array.get(devs, nearest))
         if family == 1 and len >= 6 and array.get(scene.nestPhase, n) == 0
             rows := rows + "\nBase channel deviation " + str.tostring(channelDeviation(scene, n, 0, 2, 1, 3), "#.###")
             rows := rows + "\nWave 4 channel deviation " + str.tostring(channelDeviation(scene, n, 1, 3, 2, 4), "#.###")
@@ -970,7 +987,7 @@ export ruleText(Scene scene, int n, int shown) =>
         float invalidation = invalidationOf(scene, n)
         if invalidation == invalidation
             string rule = n == shown ? ruleName(scene, n) : family == 1 and array.get(scene.nestPhase, n) == 0 ? "A print through the start of wave 1 removes this impulse." : ruleName(scene, n)
-            rows := rows + "\n" + rule + " " + str.tostring(invalidation, "#.##")
+            rows := rows + "\n" + rule + " " + priceText(scene, invalidation)
     rows
 
 
@@ -1043,7 +1060,7 @@ export drawNested(Scene scene, int n) =>
                 for i = array.size(chain) - 1 to 0
                     walkPaint(scene, array.get(chain, i), true, paint, bars, prices, texts, degrees, contexts, hollows, tips, top)
         channels := walkPaint(scene, n, false, paint, bars, prices, texts, degrees, contexts, hollows, tips, top)
-        if scene.showFibs
+        if scene.showFibs and degreeVisible(scene, patternDegree(scene, n))
             [drawnFibs, drawnLevel] = drawFibs(scene, n, paint)
             fibs := drawnFibs
             fibLevel := drawnLevel
@@ -1058,7 +1075,7 @@ export drawNested(Scene scene, int n) =>
                     capped := true
                 else
                     labels += 1
-                    if paint
+                    if paint and array.get(bars, i) >= 0 and array.get(bars, i) < array.size(scene.analysisTime)
                         int swing = swingIndexOf(scene, array.get(bars, i))
                         bool swingHigh = swing >= 0 ? array.get(scene.swingKind, swing) == 1 : true
                         int painted = fontOf(scene, array.get(degrees, i), top)
