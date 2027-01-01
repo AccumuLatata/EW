@@ -5,7 +5,7 @@ import Accumu_Latata/ElliottWaveNestStrict/1 as nestStrict
 import Accumu_Latata/ElliottWaveScore/3 as score
 import Accumu_Latata/ElliottWavePhase/1 as phase
 import Accumu_Latata/ElliottWaveRead/3 as read
-indicator("Elliott Wave", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500, calc_on_every_tick = true)
+indicator("Elliott Wave", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500)
 
 const int CHART_CAP = 5000
 const int SWING_CAP = 64
@@ -502,12 +502,12 @@ parseUtc(string stamp) =>
     string trimmed = str.trim(stamp)
     int parsed = na
     if str.length(trimmed) >= 19
-        int yearPart = str.tonumber(str.substring(trimmed, 0, 4))
-        int monthPart = str.tonumber(str.substring(trimmed, 5, 7))
-        int dayPart = str.tonumber(str.substring(trimmed, 8, 10))
-        int hourPart = str.tonumber(str.substring(trimmed, 11, 13))
-        int minutePart = str.tonumber(str.substring(trimmed, 14, 16))
-        int secondPart = str.tonumber(str.substring(trimmed, 17, 19))
+        float yearPart = str.tonumber(str.substring(trimmed, 0, 4))
+        float monthPart = str.tonumber(str.substring(trimmed, 5, 7))
+        float dayPart = str.tonumber(str.substring(trimmed, 8, 10))
+        float hourPart = str.tonumber(str.substring(trimmed, 11, 13))
+        float minutePart = str.tonumber(str.substring(trimmed, 14, 16))
+        float secondPart = str.tonumber(str.substring(trimmed, 17, 19))
         if yearPart == yearPart and monthPart == monthPart and dayPart == dayPart and hourPart == hourPart and minutePart == minutePart and secondPart == secondPart
             parsed := timestamp("UTC", int(yearPart), int(monthPart), int(dayPart), int(hourPart), int(minutePart), int(secondPart))
     parsed
