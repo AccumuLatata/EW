@@ -868,6 +868,8 @@ Out of scope: broker orders, webhook formatting beyond the alert message.
 
 Done when a realtime touch of the CleanImpulse invalidation produces one alert call, a second tick at the same price produces none, and a display toggle produces none. The pull request body records the alert message. If the chart check cannot receive a live tick, the body says so and records the once-per-key guard from a replayed realtime bar.
 
+Fixture note: CleanImpulse at the corpus settings invalidates at 145. The tick check compares that cached price, from the previous confirmed or new-bar calculation, with the realtime high or low. It does not rescan. A new-bar run stores the developing pivot times. Wave complete fires on the confirming execution when that pivot time is confirmed, then stores the developing times again. Alerts stay disarmed until the end of the first confirmed realtime last-bar run, so a settings restart does not call `alert()` on that run or on the forming ticks before it. C# `AnalysisCache.OnTick` checks the cached invalidation without another analyze, and `CollectProposalWaveComplete` fires when a developing pivot time becomes confirmed.
+
 Drift lock: do not rescan in order to decide an invalidation alert.
 
 ---

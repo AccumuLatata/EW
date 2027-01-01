@@ -226,6 +226,28 @@ public class LiveHypothesisTests
     }
 
     [Fact]
+    public void Forming_bar_keeps_the_developing_pivot_until_confirm()
+    {
+        // Pine wave-complete alerts keep developing pivot times on an unconfirmed tick
+        // and fire on the confirming execution. LastBarForming is that forming bar.
+        Bar[] forming = Points(0, 10, 4);
+        var request = new AnalysisRequest(3, 0.4, 50, 5, 1, LastBarForming: true);
+        var cache = new AnalysisCache();
+        cache.OnBarClose(forming, request, "TEST", "1m");
+        Assert.Empty(cache.Pending);
+        Assert.Contains(cache.RunSwings, swing => swing.IsDeveloping);
+
+        int calls = cache.AnalyzeCalls;
+        cache.OnTick(forming[^1].Close, "TEST", "1m");
+        Assert.Equal(calls, cache.AnalyzeCalls);
+        Assert.DoesNotContain(cache.Pending, alert => alert.EventType == "WaveCompleted");
+
+        Bar[] confirmed = Points(0, 10, 4, 6);
+        cache.OnBarClose(confirmed, request with { LastBarForming = true }, "TEST", "1m");
+        Assert.Contains(cache.Pending, alert => alert.EventType == "WaveCompleted");
+    }
+
+    [Fact]
     public void Primary_is_the_best_current_hypothesis()
     {
         Pattern phase = Bare(
