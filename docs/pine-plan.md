@@ -72,7 +72,7 @@ The indicator is Pine Script v6. TV-11 is the pull request that first failed the
 | ElliottWaveScore | `pine/libraries/ElliottWaveScore.pine` | `Accumu_Latata/ElliottWaveScore/3` | https://www.tradingview.com/script/fNFzBnKZ-ElliottWaveScore/ |
 | ElliottWavePhase | `pine/libraries/ElliottWavePhase.pine` | `Accumu_Latata/ElliottWavePhase/1` | https://www.tradingview.com/script/rQGsOlyi-ElliottWavePhase/ |
 | ElliottWaveRead | `pine/libraries/ElliottWaveRead.pine` | `Accumu_Latata/ElliottWaveRead/3` | https://www.tradingview.com/script/CYy6AGHz-ElliottWaveRead/ |
-| ElliottWaveExtras | `pine/libraries/ElliottWaveExtras.pine` | `Accumu_Latata/ElliottWaveExtras/2` | pending publication |
+| ElliottWaveExtras | `pine/libraries/ElliottWaveExtras.pine` | `Accumu_Latata/ElliottWaveExtras/3` | pending publication |
 
 A published version `/n` is never changed. A later pull request that changes a library updates the git file at the same path and publishes `/n+1`. The indicator keeps the old import until the new publication path is confirmed, then pins that exact version. The commit each published version came from is recorded in the token budget section.
 
@@ -161,7 +161,8 @@ The git file at each path below is the current source. A published `/n` is never
 | ElliottWaveNest | 3 | `0822e1bac35390498d74a4a851930996c9d216a7` | `Accumu_Latata/ElliottWaveNest/3` |
 | ElliottWaveScan | 2 | pending publication | `Accumu_Latata/ElliottWaveScan/2` |
 | ElliottWaveExtras | 1 | pending publication | `Accumu_Latata/ElliottWaveExtras/1` |
-| ElliottWaveExtras | 2 | pending publication | `Accumu_Latata/ElliottWaveExtras/2` |
+| ElliottWaveExtras | 2 | `deebfceb9cb88f77b4b2128b4414e74710877e81` | `Accumu_Latata/ElliottWaveExtras/2` |
+| ElliottWaveExtras | 3 | pending publication | `Accumu_Latata/ElliottWaveExtras/3` |
 
 The import path is the expected path after a private publication. The publisher confirms the exact path. Until that confirmation, the pull request records the expected path and does not claim the script compiles on TradingView. After publication, this table records the commit the published source came from.
 
@@ -174,7 +175,7 @@ The import path is the expected path after a private publication. The publisher 
 | ElliottWaveNestStrict | `pine/libraries/ElliottWaveNestStrict.pine` | `Accumu_Latata/ElliottWaveNestStrict/1` | TV-14 | Copy of the Nest source, plus the nested checks Strict needs. Nest `/3` stays imported for the chain. | Nest size plus 3,000 to 6,000 |
 | ElliottWaveHold | `pine/libraries/ElliottWaveHold.pine` | `Accumu_Latata/ElliottWaveHold/1` | TV-19 | Hold text, hold update, scenarios, change log, pivot correction, pasted frame | 30,000 to 50,000 |
 | ElliottWaveChecklist | `pine/libraries/ElliottWaveChecklist.pine` | `Accumu_Latata/ElliottWaveChecklist/1` | The pull request that measures Read above 85,000 | Checklist text and fib guideline text moved out of `ElliottWaveRead` | the tokens removed from Read |
-| ElliottWaveExtras | `pine/libraries/ElliottWaveExtras.pine` | `Accumu_Latata/ElliottWaveExtras/2` | The token-limit split after TV-25 | Lattice and cluster computation, pin and forced-pivot resolution, coarse recovery, higher-timeframe aggregation and reselect helpers, and analyst check and deepen helpers | under 95,000. `/2` is pending publication. |
+| ElliottWaveExtras | `pine/libraries/ElliottWaveExtras.pine` | `Accumu_Latata/ElliottWaveExtras/3` | The token-limit split after TV-25 | Lattice and cluster computation, pin and forced-pivot resolution, coarse recovery, higher-timeframe aggregation and reselect helpers, analyst check and deepen helpers, and nested drawing that skips an empty context chain | under 95,000. `/3` is pending publication. |
 
 The Score forecast follows the TV-12 split at `3a7704f`: 1,513 lines, 74,035 bytes, and 107 `export` lines, including helper copies. Exported functions always count toward the library. A helper stays unexported unless the indicator calls it. The Read forecast is source-based on the same split: 1,069 lines and 68,579 bytes. If a Read measurement is above 85,000, the overflow library is `pine/libraries/ElliottWaveChecklist.pine`.
 

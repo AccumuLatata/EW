@@ -550,9 +550,10 @@ export recordSubtree(Scene scene, int root) =>
                     for c = 0 to kids - 1
                         int child = array.get(scene.nestChild, childStart + c)
                         int mapped = -1
-                        for j = 0 to array.size(order) - 1
-                            if mapped < 0 and array.get(order, j) == child
-                                mapped := j
+                        if array.size(order) > 0
+                            for j = 0 to array.size(order) - 1
+                                if mapped < 0 and array.get(order, j) == child
+                                    mapped := j
                         array.push(scene.recChild, mapped)
     array.size(scene.recFamily)
 
@@ -800,32 +801,34 @@ export readAnalystPivots(Scene scene, array<int> bars, array<float> prices, arra
         failed := "Pivot sequence"
     else
         int previous = -1
-        for i = 0 to array.size(stamps) - 1
-            int bar = barAtTime(scene, array.get(stamps, i))
-            if bar < 0 or bar <= previous
-                failed := "Pivot sequence"
-            else
-                array.push(bars, bar)
-                previous := bar
+        if array.size(stamps) > 0
+            for i = 0 to array.size(stamps) - 1
+                int bar = barAtTime(scene, array.get(stamps, i))
+                if bar < 0 or bar <= previous
+                    failed := "Pivot sequence"
+                else
+                    array.push(bars, bar)
+                    previous := bar
         if failed == "" and array.size(bars) >= 2
             int firstKind = array.get(scene.analysisClose, array.get(bars, 1)) > array.get(scene.analysisClose, array.get(bars, 0)) ? -1 : 1
-            for i = 0 to array.size(bars) - 1
-                int bar = array.get(bars, i)
-                int kind = i % 2 == 0 ? firstKind : -firstKind
-                float price = kind == 1 ? array.get(scene.analysisHigh, bar) : array.get(scene.analysisLow, bar)
-                float priceMark = array.get(marked, i)
-                if priceMark == priceMark
-                    price := priceMark
-                    float highPrice = array.get(scene.analysisHigh, bar)
-                    float lowPrice = array.get(scene.analysisLow, bar)
-                    bool extreme = math.abs(price - highPrice) <= score.priceEpsilon(highPrice) or math.abs(price - lowPrice) <= score.priceEpsilon(lowPrice)
-                    if not extreme
-                        failed := "Pivot is not a bar extreme"
-                    else
-                        kind := math.abs(price - highPrice) <= score.priceEpsilon(highPrice) ? 1 : -1
-                        price := kind == 1 ? highPrice : lowPrice
-                array.push(prices, price)
-                array.push(kinds, kind)
+            if array.size(bars) > 0
+                for i = 0 to array.size(bars) - 1
+                    int bar = array.get(bars, i)
+                    int kind = i % 2 == 0 ? firstKind : -firstKind
+                    float price = kind == 1 ? array.get(scene.analysisHigh, bar) : array.get(scene.analysisLow, bar)
+                    float priceMark = array.get(marked, i)
+                    if priceMark == priceMark
+                        price := priceMark
+                        float highPrice = array.get(scene.analysisHigh, bar)
+                        float lowPrice = array.get(scene.analysisLow, bar)
+                        bool extreme = math.abs(price - highPrice) <= score.priceEpsilon(highPrice) or math.abs(price - lowPrice) <= score.priceEpsilon(lowPrice)
+                        if not extreme
+                            failed := "Pivot is not a bar extreme"
+                        else
+                            kind := math.abs(price - highPrice) <= score.priceEpsilon(highPrice) ? 1 : -1
+                            price := kind == 1 ? highPrice : lowPrice
+                    array.push(prices, price)
+                    array.push(kinds, kind)
         else if failed == ""
             failed := "Pivot sequence"
     failed
@@ -1332,3 +1335,71 @@ export latticeText(Scene scene, int nestedIndex, string priceFormat) =>
                 string rewardText = reward == reward ? str.tostring(reward, "0.##") : "none"
                 rows := rows + "\nProposal " + score.degreeName(degree) + " " + prevalent + " " + str.tostring(agree) + "/" + str.tostring(members) + " " + consensus + " target " + targetText + " exit " + exitText + " R/R " + rewardText
     rows
+
+
+export drawNested(read.Scene scene, int n) =>
+    read.clearWaveDrawings(scene)
+    int labels = 0
+    int channels = 0
+    int fibs = 0
+    int contextCount = 0
+    float fibLevel = na
+    array.clear(scene.shownFibLevels)
+    bool capped = false
+    if n >= 0
+        bool paint = scene.fixtureName == ""
+        int top = read.patternDegree(scene, n)
+        array<int> bars = array.new<int>()
+        array<float> prices = array.new<float>()
+        array<string> texts = array.new<string>()
+        array<int> degrees = array.new<int>()
+        array<int> contexts = array.new<int>()
+        array<int> hollows = array.new<int>()
+        array<string> tips = array.new<string>()
+        if scene.showContext
+            int next = n
+            array<int> chain = array.new<int>()
+            int foundCount = array.size(scene.nestFound)
+            if foundCount > 0
+                for step = 0 to foundCount - 1
+                    int prior = read.contextBefore(scene, next, top)
+                    if prior < 0 or read.nestBar(scene, array.get(scene.nestOrigin, prior)) >= read.nestBar(scene, array.get(scene.nestOrigin, next))
+                        break
+                    bool seen = false
+                    if array.size(chain) > 0
+                        for c = 0 to array.size(chain) - 1
+                            int priorSeen = array.get(chain, c)
+                            if read.nestBar(scene, array.get(scene.nestOrigin, priorSeen)) == read.nestBar(scene, array.get(scene.nestOrigin, prior)) and read.nestBar(scene, array.get(scene.nestEnd, priorSeen)) == read.nestBar(scene, array.get(scene.nestEnd, prior)) and array.get(scene.nestFamily, priorSeen) == array.get(scene.nestFamily, prior)
+                                seen := true
+                    if seen
+                        break
+                    array.push(chain, prior)
+                    next := prior
+            contextCount := array.size(chain)
+            if array.size(chain) > 0
+                for i = array.size(chain) - 1 to 0
+                    read.walkPaint(scene, array.get(chain, i), true, paint, bars, prices, texts, degrees, contexts, hollows, tips, top)
+        channels := read.walkPaint(scene, n, false, paint, bars, prices, texts, degrees, contexts, hollows, tips, top)
+        if scene.showFibs and read.degreeVisible(scene, read.patternDegree(scene, n))
+            [drawnFibs, drawnLevel] = read.drawFibs(scene, n, paint)
+            fibs := drawnFibs
+            fibLevel := drawnLevel
+        int labelCount = array.size(bars)
+        if labelCount > 0
+            for i = 0 to labelCount - 1
+                int stack = 0
+                for j = 0 to labelCount - 1
+                    if array.get(bars, j) == array.get(bars, i) and array.get(prices, j) == array.get(prices, i) and (array.get(degrees, j) > array.get(degrees, i) or (array.get(degrees, j) == array.get(degrees, i) and j < i))
+                        stack += 1
+                if stack >= 3
+                    capped := true
+                else
+                    labels += 1
+                    if paint and array.get(bars, i) >= 0 and array.get(bars, i) < array.size(scene.analysisTime)
+                        int swing = read.swingIndexOf(scene, array.get(bars, i))
+                        bool swingHigh = swing >= 0 ? array.get(scene.swingKind, swing) == 1 : true
+                        int painted = read.fontOf(scene, array.get(degrees, i), top)
+                        bool hollow = array.get(hollows, i) == 1
+                        array.push(scene.waveLabels, label.new(array.get(scene.analysisTime, array.get(bars, i)), array.get(prices, i), array.get(texts, i), xloc = xloc.bar_time, yloc = yloc.price, style = hollow ? label.style_circle : swingHigh ? label.style_label_down : label.style_label_up, color = hollow ? color.new(scene.labelPlate, 100) : scene.labelPlate, textcolor = scene.labelText, size = painted >= 16 ? size.large : painted >= 12 ? size.normal : size.small, tooltip = array.get(tips, i)))
+    [labels, channels, fibs, contextCount, fibLevel, capped]
+
