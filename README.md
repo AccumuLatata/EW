@@ -1,17 +1,29 @@
 # EW
 
-Elliott Wave indicator for Quantower (.NET 10, Quantower 1.146.1 or later). The finished build contract is [docs/implementation-plan.md](docs/implementation-plan.md). Count quality is [docs/quality-plan.md](docs/quality-plan.md). Chart drawing is [docs/drawing-plan.md](docs/drawing-plan.md). Learner use is [docs/learner-plan.md](docs/learner-plan.md). Label and panel readability is [docs/readability-plan.md](docs/readability-plan.md). Chart reading toward ELWAVE Pro is [docs/elwave-plan.md](docs/elwave-plan.md). The standing held count contract is [docs/held-count-plan.md](docs/held-count-plan.md). The next contract, which keeps a hold’s stored pivots when chart settings change, is [docs/hold-freeze-plan.md](docs/hold-freeze-plan.md). The TradingView contract is [docs/pine-plan.md](docs/pine-plan.md). The rule catalog is [docs/rules.md](docs/rules.md).
+Elliott Wave indicator for Quantower (.NET 10, Quantower 1.146.1 or later). The finished build contract is [docs/implementation-plan.md](docs/implementation-plan.md). Count quality is [docs/quality-plan.md](docs/quality-plan.md). Chart drawing is [docs/drawing-plan.md](docs/drawing-plan.md). Learner use is [docs/learner-plan.md](docs/learner-plan.md). Label and panel readability is [docs/readability-plan.md](docs/readability-plan.md). Chart reading toward ELWAVE Pro is [docs/elwave-plan.md](docs/elwave-plan.md). The standing held count contract is [docs/held-count-plan.md](docs/held-count-plan.md). The next contract, which keeps a hold’s stored pivots when chart settings change, is [docs/hold-freeze-plan.md](docs/hold-freeze-plan.md). The TradingView contract is [docs/pine-plan.md](docs/pine-plan.md). The TradingView live check is [docs/pine-live-check.md](docs/pine-live-check.md). The rule catalog is [docs/rules.md](docs/rules.md).
 
-## TradingView libraries
+## TradingView
 
-The Pine indicator in `pine/ElliottWave.pine` imports two private libraries. Paste the indicator only after these publications are available to the TradingView account that compiles it. The published version stays pinned until a later publication replaces it.
+The Pine indicator is `pine/ElliottWave.pine`. The live-check checklist is [docs/pine-live-check.md](docs/pine-live-check.md). The chart check itself stays unmarked until that checklist is run on a chart.
+
+Supported plans are Essential, Plus, Premium, and Ultimate. The Basic plan is unsupported. The status names the Pine limits: no hover, no pixel cull, hold text must be pasted, and the Basic plan is unsupported.
+
+Paste the indicator only after these private publications are available to the TradingView account that compiles it. Open the Pine Editor, paste `pine/ElliottWave.pine`, save it, and add Elliott Wave to the chart. A library source change needs a new private publication. The indicator keeps the import version in this table until that publication exists.
 
 | Library | Source | Import |
 | --- | --- | --- |
 | ElliottWaveScan | `pine/libraries/ElliottWaveScan.pine` | `Accumu_Latata/ElliottWaveScan/1` |
-| ElliottWaveNest | `pine/libraries/ElliottWaveNest.pine` | `Accumu_Latata/ElliottWaveNest/1` |
+| ElliottWaveNest | `pine/libraries/ElliottWaveNest.pine` | `Accumu_Latata/ElliottWaveNest/3` |
+| ElliottWaveNestStrict | `pine/libraries/ElliottWaveNestStrict.pine` | `Accumu_Latata/ElliottWaveNestStrict/1` |
+| ElliottWaveScore | `pine/libraries/ElliottWaveScore.pine` | `Accumu_Latata/ElliottWaveScore/3` |
+| ElliottWavePhase | `pine/libraries/ElliottWavePhase.pine` | `Accumu_Latata/ElliottWavePhase/1` |
+| ElliottWaveRead | `pine/libraries/ElliottWaveRead.pine` | `Accumu_Latata/ElliottWaveRead/3` |
 
-A library source change needs a new private publication. The indicator keeps the import version in this table until that publication exists.
+Default inputs: Count Preferred, Lattice count empty, Wave empty, ATR length 14, ATR multiple 1.5, Window bars 400, Window mode Last N bars, Session start 09:30, Session end 16:00, Session time zone America/New_York, Max swing step 5, Anchor degree Minute, Depth 3, Preset Intraday, Show counted degrees On, Degree Subminuette On, Degree Minuette On, Degree Minute On, the other degree boxes Off, Profile Orthodox, Strict S-1 through Strict S-5 Off, Log scale Off, Span start empty, Span end empty, Pin time empty, Forced pivot times empty, Next forced pivot empty, Clear pin Off, Clear forced pivots Off, Higher-timeframe multiple 15, Bias Off, Analyst mode Off, Analyst family Impulse, Analyst pivot times empty, Next analyst pivot empty, Deepen selected wave Off, Show fibs Off, Show channels On, Channel degree Top, Show wave lines On, Show context On, Show chart reading On, Show reasoning Off, Show invalidation On, Show targets Off, Font size 14, Label plate charcoal at alpha 230, Label text (245, 245, 245), Alert on invalidation Off, Alert on wave complete Off, Fixture empty. Fixture replay uses the corpus inputs: ATR length 3, ATR multiple 0.05, Window bars 400, Max swing step 5, Anchor degree Minute, Depth 3.
+
+Hold text is pasted into the Hold text input. That input is not on the indicator while the hold pull requests stay on hold. The status still says hold text must be pasted.
+
+To create an alert, turn on Alert on invalidation or Alert on wave complete, then create a TradingView alert on this indicator. The script cannot create that alert by itself. The invalidation message is the symbol, then `Invalidation touched at`, then the price. The wave-complete message is the symbol, then `Wave complete at`, then the pivot time.
 
 The counting engine is in `src/ElliottWave.Core`. It has no Quantower reference, so the rules can be tested on their own. `src/ElliottWave.Quantower` is the chart indicator. `src/ElliottWave.Quantower.Panel` is the reasoning panel. Both read the same cached count. The panel reads the chart whose symbol and period match its settings. One published chart needs no typing. The Elliott Wave screener lists published symbols and periods from the stored DAY-28 summary. It does not call Analyze. A symbol with no published count stays empty.
 
