@@ -673,7 +673,10 @@ var array<float> shownFibLevels = array.new<float>()
 var float shownChecklistScore = na
 var float drawnInvalidation = na
 var bool labelsCapped = false
+var bool linesCapped = false
+var bool boxesCapped = false
 var line invalidationLine = na
+var label invalidationLabel = na
 var box targetBox = na
 var array<box> clusterBoxes = array.new<box>()
 var array<int> latticeNodes = array.new<int>()
@@ -2555,12 +2558,12 @@ if runZigZag
     sceneScore := score.Scene.new(swingBar, swingPrice, swingDeveloping, analysisClose, analysisVolume, scoreAtr, scoreTick, scoreVolume, logScale ? 1 : 0, corrFamily, corrDir, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3, impulseDir, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, majorBar, endpointBar, recoverBar, recoverPrice, foundBucketStart, foundBucket, poolBucketStart, poolBucket)
     scenePhase := phase.Scene.new(atrLength, atrMultiple, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisHigh, analysisLow, analysisClose, scoreAtr, scoreTick, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, recoverBar, recoverPrice)
     sceneRead := read.Scene.new(fixtureName, showFibs, showChannels, channelDegree, showWaveLines, showContext, fontSize, labelPlate, labelText, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisClose, analysisVolume, scoreAtr, scoreTick, waveLines, waveLabels, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestRunning, nestScore, nestPhase, shownFibLevels, nestFound, recoverBar, recoverPrice, presetMask, priceFormat)
-    if array.size(analysisTime) == 0
+    if array.size(analysisTime) == 0 or array.size(swingBar) == 0
         nestedIndex := -1
         alternateIndex := -1
         shownScore := na
         measuredDegree := -1
-        depthNotice := ""
+        depthNotice := array.size(analysisTime) == 0 ? "No bars in the window." : "No valid count in this window."
     else
         scan.scanAll(analysisHigh, analysisLow, swingBar, swingPrice, swingKind, maxSwingStep, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3)
         primaryIndex := -1
@@ -2910,6 +2913,8 @@ if barstate.islast and not formingTick
             if math.floor(presetMask / bit) % 2 == 1 or math.floor(counted / bit) % 2 == 1
                 visibleMask += bit
     sceneRead := read.Scene.new(fixtureName, showFibs, showChannels, channelDegree, showWaveLines, showContext, fontSize, labelPlate, labelText, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisClose, analysisVolume, scoreAtr, scoreTick, waveLines, waveLabels, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestRunning, nestScore, nestPhase, shownFibLevels, nestFound, recoverBar, recoverPrice, visibleMask, priceFormat)
+    linesCapped := false
+    boxesCapped := false
     if nestedIndex >= 0 and shown >= 0 and shown < array.size(nestFamily)
         [labelCount, channelCount, fibCount, contextCount, fibLevel, capped] = read.drawNested(sceneRead, shown)
         shownLabels := labelCount
@@ -2918,9 +2923,28 @@ if barstate.islast and not formingTick
         shownContext := contextCount
         shownFibLevel := fibLevel
         labelsCapped := capped
+    else
+        read.clearWaveDrawings(sceneRead)
+        shownLabels := 0
+        shownChannels := 0
+        shownFibs := 0
+        shownContext := 0
+        labelsCapped := false
+    if array.size(waveLines) > 500
+        while array.size(waveLines) > 500
+            line.delete(array.pop(waveLines))
+        linesCapped := true
+    if array.size(waveLabels) > 500
+        while array.size(waveLabels) > 500
+            label.delete(array.pop(waveLabels))
+        labelsCapped := true
+        shownLabels := array.size(waveLabels)
     if not na(invalidationLine)
         line.delete(invalidationLine)
         invalidationLine := na
+    if not na(invalidationLabel)
+        label.delete(invalidationLabel)
+        invalidationLabel := na
     if not na(targetBox)
         box.delete(targetBox)
         targetBox := na
@@ -2947,7 +2971,14 @@ if barstate.islast and not formingTick
         int originTime = originBar >= 0 and originBar < array.size(analysisTime) ? array.get(analysisTime, originBar) : na
         int lastTime = array.get(analysisTime, last)
         if originBar >= 0 and originBar < array.size(analysisTime) and not na(originTime) and not na(lastTime)
-            invalidationLine := line.new(originTime, shownInvalidation, lastTime, shownInvalidation, xloc = xloc.bar_time, color = color.new(color.rgb(255, 69, 0), 37), width = 1, style = line.style_dotted)
+            if array.size(waveLines) < 500
+                invalidationLine := line.new(originTime, shownInvalidation, lastTime, shownInvalidation, xloc = xloc.bar_time, color = color.new(color.rgb(255, 69, 0), 37), width = 1, style = line.style_dotted)
+            else
+                linesCapped := true
+            if array.size(waveLabels) < 500
+                invalidationLabel := label.new(lastTime, shownInvalidation, str.tostring(shownInvalidation, priceFormat), xloc = xloc.bar_time, yloc = yloc.price, style = label.style_label_left, color = labelPlate, textcolor = labelText, size = size.small)
+            else
+                labelsCapped := true
     drawnInvalidation := invalidationLine == invalidationLine ? shownInvalidation : na
     if shown >= 0 and (showTargets == "Selected" or showTargets == "Both") and shownTargetLow == shownTargetLow and array.size(analysisTime) > 0
         int last = array.size(analysisTime) - 1
@@ -3138,7 +3169,10 @@ if barstate.islast and not formingTick
                                 int leftTime = array.get(analysisTime, left)
                                 int step = lastBar > 0 ? array.get(analysisTime, lastBar) - array.get(analysisTime, lastBar - 1) : 60000
                                 int rightTime = right <= lastBar ? array.get(analysisTime, right) : array.get(analysisTime, lastBar) + step * (right - lastBar)
-                                array.push(clusterBoxes, box.new(leftTime, bandHigh, rightTime, bandLow, xloc = xloc.bar_time, border_color = color.new(color.teal, 40), bgcolor = color.new(color.teal, 92)))
+                                if array.size(clusterBoxes) + (na(targetBox) ? 0 : 1) < 500
+                                    array.push(clusterBoxes, box.new(leftTime, bandHigh, rightTime, bandLow, xloc = xloc.bar_time, border_color = color.new(color.teal, 40), bgcolor = color.new(color.teal, 92)))
+                                else
+                                    boxesCapped := true
     string liveText = ""
     if showChartReading
         liveText := nestedIndex < 0 ? "no count" : phase.phaseName(shownPhase) + "\nInvalidation " + (shownInvalidation == shownInvalidation ? str.tostring(shownInvalidation, priceFormat) + " " + phase.ruleName(scenePhase, shown) : "none") + "\nNext: " + phase.nextName(shownNext)
@@ -3148,9 +3182,12 @@ if barstate.islast and not formingTick
             liveText := liveText + "\nAlternate reading: " + score.degreeName(read.patternDegree(sceneRead, alternateIndex)) + " " + read.familyTitle(array.get(nestFamily, alternateIndex)) + ", " + (array.get(nestDir, alternateIndex) > 0 ? "bullish" : "bearish") + ", phase " + phase.phaseName(array.get(nestPhase, alternateIndex)) + "."
         if depthNotice != ""
             liveText := liveText + "\n" + depthNotice
-        liveText := liveText + "\npixel culling is unavailable"
         if labelsCapped
             liveText := liveText + "\nlabels capped"
+        if linesCapped
+            liveText := liveText + "\nlines capped"
+        if boxesCapped
+            liveText := liveText + "\nboxes capped"
     if shown >= 0
         int checklist = shown
         if waveChoice != ""
@@ -3198,6 +3235,9 @@ if barstate.islast and not formingTick
         liveText := liveText == "" ? "Log" : liveText + "\nLog"
     if liveText == "" or na(liveText)
         liveText := nestedIndex < 0 ? "no count" : "no reading"
+    if depthNotice != "" and not str.contains(liveText, depthNotice)
+        liveText := liveText + "\n" + depthNotice
+    liveText := liveText + "\nNo hover. No pixel cull. Hold text must be pasted. Basic plan is unsupported."
     table.cell(guideTable, 0, 0, liveText, text_color = labelText, bgcolor = labelPlate)
     cachedInvalidation := shownInvalidation
     cachedInvalidationDir := shown >= 0 and shown < array.size(nestDir) ? array.get(nestDir, shown) : 0
@@ -3278,3 +3318,6 @@ plot(pivotPlot(3), "Pivot bar 3", display = display.data_window)
 plot(pivotPlot(4), "Pivot bar 4", display = display.data_window)
 plot(pivotPlot(5), "Pivot bar 5", display = display.data_window)
 plot(array.size(analysisTime), "Analysis bars", display = display.data_window)
+plot(array.size(waveLines) + (na(invalidationLine) ? 0 : 1), "Line count", display = display.data_window)
+plot(array.size(waveLabels) + (na(invalidationLabel) ? 0 : 1), "Drawing labels", display = display.data_window)
+plot(array.size(clusterBoxes) + (na(targetBox) ? 0 : 1), "Box count", display = display.data_window)

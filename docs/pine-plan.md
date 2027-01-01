@@ -893,6 +893,8 @@ Out of scope: new rules, new families, weight changes.
 
 Done when NestedImpulse still matches the corpus primary, the empty-chart path draws the status, the drawing counts are recorded, and the script compiles. The pull request body records the plan name used for the chart check.
 
+Fixture note: NestedImpulse at the corpus settings and depth 3 stays Impulse, origin 0, end 21. An empty window says `No bars in the window.` A window with no swings says `No valid count in this window.` A pin that admits no count says `Pinned origin admits no valid count.` The status names no hover, no pixel cull, pasted hold text, and that the Basic plan is unsupported. The invalidation label uses the tick-size price format. TradingView line, label, and box counts, the last-bar loop time, and the Pine Editor save stay on the bulk chart check.
+
 Drift lock: do not hide a limit failure by dropping a hard rule.
 
 ---
