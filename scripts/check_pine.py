@@ -33,6 +33,17 @@ BUILTINS = {
     "dayofweek", "hour", "minute", "second", "timenow", "bid", "ask",
 }
 
+# Built-in calls. A bare name that is neither declared nor one of these is undeclared.
+BUILTIN_FUNCS = {
+    "alert", "alertcondition", "array", "barcolor", "bgcolor", "bool", "box",
+    "color", "dayofmonth", "dayofweek", "fill", "fixnan", "float", "hline",
+    "hour", "indicator", "input", "int", "label", "library", "line", "linefill",
+    "log", "map", "matrix", "max_bars_back", "minute", "month", "na", "nz",
+    "plot", "plotarrow", "plotbar", "plotcandle", "plotchar", "plotshape",
+    "polyline", "request", "runtime", "second", "strategy", "string", "table",
+    "ticker", "time", "time_close", "timestamp", "timenow", "weekofyear", "year",
+}
+
 NAMESPACES = {
     "ta", "math", "str", "array", "matrix", "map", "input", "color", "line",
     "label", "box", "table", "linefill", "polyline", "request", "ticker",
@@ -65,6 +76,7 @@ TYPED = re.compile(
 )
 INFERRED = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)")
 FOR = re.compile(r"^for\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:=|in\b)")
+TUPLE = re.compile(r"^\[([^\]]+)\]\s*=(?!=)")
 ASSIGN = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*:=")
 PARAM_NAME = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\s*(?:=.*)?$")
 
@@ -155,17 +167,25 @@ def split_params(header: str) -> list[str]:
 
 
 def declared_name(statement: str) -> str | None:
+    names = declared_names(statement)
+    return names[0] if names else None
+
+
+def declared_names(statement: str) -> list[str]:
     text = statement.strip()
+    match = TUPLE.match(text)
+    if match:
+        return [part.strip() for part in match.group(1).split(",") if IDENT.fullmatch(part.strip())]
     match = FOR.match(text)
     if match:
-        return match.group(1)
+        return [match.group(1)]
     match = TYPED.match(text)
     if match:
-        return match.group(1)
+        return [match.group(1)]
     match = INFERRED.match(text)
     if match and not text.startswith(("if ", "else ", "for ", "while ", "switch ")):
-        return match.group(1)
-    return None
+        return [match.group(1)]
+    return []
 
 
 def reads(statement: str) -> list[str]:
@@ -174,6 +194,8 @@ def reads(statement: str) -> list[str]:
         name = match.group(0)
         before = statement[: match.start()].rstrip()
         after = statement[match.end() :].lstrip()
+        if before and before[-1].isdigit():
+            continue
         if before.endswith("."):
             continue
         if after.startswith("=") and not after.startswith("=="):
@@ -294,6 +316,10 @@ def check_file(path: Path, host: set[str], published: set[str]) -> list[Finding]
                 findings.append(
                     Finding(path, line_no, f'reserved keyword "{name}" used as a variable name')
                 )
+        else:
+            for name in declared_names(stripped):
+                if name not in RESERVED:
+                    note_decl(name, line_no)
         i += 1
 
     builtin_used_at: dict[str, int] = {}
@@ -445,28 +471,57 @@ def check_file(path: Path, host: set[str], published: set[str]) -> list[Finding]
                 )
             )
 
-    # Use before declare: a name must already be declared in this function,
-    # as a parameter, or earlier in the file.
+    # Use before declare, including indented script blocks such as
+    # `if runZigZag` and `if barstate.islast`. A name used with no declaration
+    # anywhere in the file is reported too.
     known_globals: set[str] = set()
     active = None
-    locals_seen: set[str] = set()
+    scope_stack: list[set[str]] = [set()]
+    indent_stack: list[int] = [-1]
     function_starts = {fn["start"]: fn for fn in functions}
+    function_names = {fn["name"] for fn in functions}
+
+    def visible_names() -> set[str]:
+        names = set(known_globals)
+        for scope in scope_stack:
+            names |= scope
+        return names
+
+    def note_use(statement: str, line_no: int) -> None:
+        declared_here = set(declared_names(statement))
+        visible = visible_names()
+        for used in reads(statement):
+            if used in declared_here:
+                continue
+            if used in RESERVED or used in NAMESPACES or used in BUILTINS or used in BUILTIN_FUNCS or used in {"na"}:
+                continue
+            if used in visible or used in function_names:
+                continue
+            later = [n for n in decl_lines.get(used, []) if n > line_no]
+            if later:
+                findings.append(
+                    Finding(path, line_no, f'"{used}" used before it is declared on line {later[0]}')
+                )
+            else:
+                findings.append(Finding(path, line_no, f'"{used}" is used but never declared'))
+
     for index, raw in enumerate(lines):
         stripped = raw.strip()
         line_no = index + 1
         if index in function_starts:
             active = function_starts[index]
-            locals_seen = set(active["params"])
+            scope_stack = [set(active["params"])]
+            indent_stack = [-1]
         if active and index >= active["end"]:
             active = None
-            locals_seen = set()
+            scope_stack = [set()]
+            indent_stack = [-1]
         if not stripped or stripped.startswith("import ") or stripped.startswith("//@"):
             imported = IMPORT.match(stripped) if stripped else None
             if imported:
                 known_globals.add(imported.group(4))
             elif indent_of(raw) == 0 and stripped:
-                name = declared_name(stripped)
-                if name:
+                for name in declared_names(stripped):
                     known_globals.add(name)
             continue
         if FUNC.match(stripped) or TYPE.match(stripped) or LIBRARY.match(stripped) or stripped.startswith("indicator("):
@@ -476,41 +531,24 @@ def check_file(path: Path, host: set[str], published: set[str]) -> list[Finding]
             if FUNC.match(stripped):
                 known_globals.add(FUNC.match(stripped).group(3))
             continue
-        if active and index >= active["start"]:
-            name = declared_name(stripped)
-            statement = active["same_line"] if active["same_line"] and index == active["start"] else stripped
-            declared_here = declared_name(statement)
-            for used in reads(statement):
-                if used == declared_here:
-                    continue
-                if used in RESERVED or used in NAMESPACES or used in BUILTINS or used in {"na"}:
-                    continue
-                if used in locals_seen or used in known_globals:
-                    continue
-                later = [n for n in decl_lines.get(used, []) if n > line_no]
-                if later:
-                    findings.append(
-                        Finding(path, line_no, f'"{used}" used before it is declared on line {later[0]}')
-                    )
-            if declared_here:
-                locals_seen.add(declared_here)
+        if active and active["same_line"] and index == active["start"]:
+            note_use(active["same_line"], line_no)
             continue
-        if indent_of(raw) == 0:
-            declared_here = declared_name(stripped)
-            for used in reads(stripped):
-                if used == declared_here:
-                    continue
-                if used in RESERVED or used in NAMESPACES or used in BUILTINS or used in {"na"}:
-                    continue
-                if used in known_globals:
-                    continue
-                later = [n for n in decl_lines.get(used, []) if n > line_no]
-                if later:
-                    findings.append(
-                        Finding(path, line_no, f'"{used}" used before it is declared on line {later[0]}')
-                    )
-            if declared_here:
-                known_globals.add(declared_here)
+        indent = indent_of(raw)
+        while len(indent_stack) > 1 and indent < indent_stack[-1]:
+            scope_stack.pop()
+            indent_stack.pop()
+        if indent > indent_stack[-1]:
+            scope_stack.append(set())
+            indent_stack.append(indent)
+        statement = stripped
+        note_use(statement, line_no)
+        target = scope_stack[-1] if indent > 0 or active else None
+        for name in declared_names(statement):
+            if target is None:
+                known_globals.add(name)
+            else:
+                target.add(name)
 
     for line_no, pin, _alias in imports:
         library = pin.split("/")[1]
