@@ -695,12 +695,13 @@ export scorePartial(Scene scene, int n) =>
     if len >= 3
         float wave = (nestPivotPrice(scene, n, 1) - nestPivotPrice(scene, n, 0)) * direction
         if wave > 0
-            float retrace = ((nestPivotPrice(scene, n, 1) - nestPivotPrice(scene, n, 2)) * direction) / wave
+            bool useLog = scene.scoreLog == 1
+            float retrace = motive and useLog ? measureRetrace(scene, nestPivotPrice(scene, n, 0), nestPivotPrice(scene, n, 1), nestPivotPrice(scene, n, 2)) : ((nestPivotPrice(scene, n, 1) - nestPivotPrice(scene, n, 2)) * direction) / wave
             float weight = motive ? 30.0 : 15.0
             earned += weight * fit(retrace, 0.382, 0.500, 0.618, 0.786)
             denominator += weight
             if len >= 4
-                float ext = ((nestPivotPrice(scene, n, 3) - nestPivotPrice(scene, n, 2)) * direction) / wave
+                float ext = useLog ? measureMultiple(scene, nestPivotPrice(scene, n, 2), nestPivotPrice(scene, n, 3), nestPivotPrice(scene, n, 0), nestPivotPrice(scene, n, 1)) : ((nestPivotPrice(scene, n, 3) - nestPivotPrice(scene, n, 2)) * direction) / wave
                 if motive
                     earned += 20.0 * fit(ext, 0.618, 1.000, 1.618, 2.618)
                     denominator += 20.0
@@ -710,7 +711,8 @@ export scorePartial(Scene scene, int n) =>
             if motive and len >= 5
                 float wave3 = (nestPivotPrice(scene, n, 3) - nestPivotPrice(scene, n, 2)) * direction
                 if wave3 > 0
-                    earned += 25.0 * fit(((nestPivotPrice(scene, n, 3) - nestPivotPrice(scene, n, 4)) * direction) / wave3, 0.236, 0.382, 0.500, na)
+                    float wave4 = useLog ? measureRetrace(scene, nestPivotPrice(scene, n, 2), nestPivotPrice(scene, n, 3), nestPivotPrice(scene, n, 4)) : ((nestPivotPrice(scene, n, 3) - nestPivotPrice(scene, n, 4)) * direction) / wave3
+                    earned += 25.0 * fit(wave4, 0.236, 0.382, 0.500, na)
                     denominator += 25.0
     array.set(scene.nestEarned, n, earned)
     array.set(scene.nestDen, n, denominator)
@@ -839,6 +841,19 @@ export fillOwn(Scene scene, int n, array<float> prices, array<int> froms, array<
             pushRatios(prices, froms, ratios, endB, wave, pivotBar(scene, n, 2), array.from(1.000, 1.618))
             if family == 6
                 pushRatios(prices, froms, ratios, endA, -wave, pivotBar(scene, n, 1), array.from(1.236, 1.382))
+    else if (family == 3 or family == 4) and array.get(scene.nestChildCount, n) > 0
+        int previous = -1
+        for i = 0 to array.get(scene.nestChildCount, n) - 1
+            int child = nestChildAt(scene, n, i)
+            if previous >= 0 and array.get(scene.nestDir, previous) == array.get(scene.nestDir, child)
+                float w0 = nestPivotPrice(scene, previous, 0)
+                float w1 = nestPivotPrice(scene, previous, array.get(scene.nestLen, previous) - 1)
+                float y0 = nestPivotPrice(scene, child, 0)
+                pushLevel(prices, froms, ratios, extensionLevel(scene, y0, w0, w1, 0.618), pivotBar(scene, child, 0), 0.618)
+                pushLevel(prices, froms, ratios, extensionLevel(scene, y0, w0, w1, 1.000), pivotBar(scene, child, 0), 1.000)
+                previous := -2
+            else if previous < 0 or array.get(scene.nestDir, previous) == array.get(scene.nestDir, child)
+                previous := child
     true
 
 
@@ -852,18 +867,8 @@ export fillLevels(Scene scene, int n, array<float> prices, array<int> froms, arr
         fillOwn(scene, current, prices, froms, ratios)
         int family = array.get(scene.nestFamily, current)
         if isComboFamily(family) and array.get(scene.nestChildCount, current) > 0
-            int previous = -1
             for i = 0 to array.get(scene.nestChildCount, current) - 1
-                int child = nestChildAt(scene, current, i)
-                array.push(pending, child)
-                if (family == 3 or family == 4) and previous >= 0 and array.get(scene.nestDir, previous) == array.get(scene.nestDir, child)
-                    float waveW = nestPivotPrice(scene, previous, array.get(scene.nestLen, previous) - 1) - nestPivotPrice(scene, previous, 0)
-                    float y0 = nestPivotPrice(scene, child, 0)
-                    pushLevel(prices, froms, ratios, y0 + waveW * 0.618, pivotBar(scene, child, 0), 0.618)
-                    pushLevel(prices, froms, ratios, y0 + waveW * 1.000, pivotBar(scene, child, 0), 1.000)
-                    previous := -2
-                else if previous < 0 or array.get(scene.nestDir, previous) == array.get(scene.nestDir, child)
-                    previous := child
+                array.push(pending, nestChildAt(scene, current, i))
     true
 
 

@@ -33,6 +33,7 @@ export type Book
     array<int> swingBar
     array<int> swingKind
     array<float> swingPrice
+    array<int> nestTrunc
 
 priceEpsilon(Book book, float scale) =>
     math.max(1e-8, math.abs(scale) * 1e-9)
@@ -743,19 +744,23 @@ failsHere(Book book, int n, int s1, int s2, int s3, int s4, int s5) =>
     int direction = array.get(book.nestDir, n)
     int len = array.get(book.nestLen, n)
     bool fail = false
-    if family == 1 and len >= 6
-        float wave1 = (nestPrice(book, n, 1) - nestPrice(book, n, 0)) * direction
-        float wave3 = (nestPrice(book, n, 3) - nestPrice(book, n, 2)) * direction
-        float wave2 = (nestPrice(book, n, 1) - nestPrice(book, n, 2)) * direction
-        float wave4 = (nestPrice(book, n, 3) - nestPrice(book, n, 4)) * direction
-        bool truncated = not strictPriceGreater((nestPrice(book, n, 5) - nestPrice(book, n, 3)) * direction, 0)
-        if s1 == 1 and wave3 > 0 and strictPriceGreater(wave4, 0.5 * wave3)
-            fail := true
-        if s2 == 1 and wave1 > 0 and (strictPriceLess(wave2, 0.382 * wave1) or strictPriceGreater(wave2, 0.786 * wave1))
-            fail := true
-        if s4 == 1 and truncated
-            fail := true
-        if s5 == 1 and wave1 > 0 and strictPriceLess(wave3, 1.618 * wave1)
+    if family == 1
+        if s2 == 1 and len >= 3
+            float wave1S2 = (nestPrice(book, n, 1) - nestPrice(book, n, 0)) * direction
+            float wave2S2 = (nestPrice(book, n, 1) - nestPrice(book, n, 2)) * direction
+            if wave1S2 > 0 and (strictPriceLess(wave2S2, 0.382 * wave1S2) or strictPriceGreater(wave2S2, 0.786 * wave1S2))
+                fail := true
+        if s5 == 1 and len >= 4
+            float wave1S5 = (nestPrice(book, n, 1) - nestPrice(book, n, 0)) * direction
+            float wave3S5 = (nestPrice(book, n, 3) - nestPrice(book, n, 2)) * direction
+            if wave1S5 > 0 and strictPriceLess(wave3S5, 1.618 * wave1S5)
+                fail := true
+        if s1 == 1 and len >= 5
+            float wave3S1 = (nestPrice(book, n, 3) - nestPrice(book, n, 2)) * direction
+            float wave4S1 = (nestPrice(book, n, 3) - nestPrice(book, n, 4)) * direction
+            if wave3S1 > 0 and strictPriceGreater(wave4S1, 0.5 * wave3S1)
+                fail := true
+        if s4 == 1 and n < array.size(book.nestTrunc) and array.get(book.nestTrunc, n) == 1
             fail := true
     if family == 2 and len >= 4 and s3 == 1
         if not strictPriceGreater(nestPrice(book, n, 3) * direction, nestPrice(book, n, 1) * direction)

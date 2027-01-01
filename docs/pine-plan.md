@@ -74,7 +74,7 @@ The indicator is Pine Script v6. TV-11 is the pull request that first failed the
 
 A published version `/n` is never changed. A later pull request that changes a library updates the git file at the same path and publishes `/n+1`. The indicator keeps the old import until the new publication path is confirmed, then pins that exact version. The commit each published version came from is recorded in the token budget section.
 
-TV-14 does not publish `ElliottWaveScan/2`. `ElliottWaveNest/2` is published from `2d5e9b69dab3e99fe87cf29aa4f754a3ff4b7120`. Orthodox keeps `Accumu_Latata/ElliottWaveScan/1` and pins `Accumu_Latata/ElliottWaveNest/2`. Strict and log length use the copy libraries `ElliottWaveScanStrict` and `ElliottWaveNestStrict`, copied from the Nest source TV-13 leaves. TV-14 replaces no Scan import. It adds the Strict imports.
+TV-14 does not publish `ElliottWaveScan/2`. `ElliottWaveNest/2` is published from `2d5e9b69dab3e99fe87cf29aa4f754a3ff4b7120`. Orthodox keeps `Accumu_Latata/ElliottWaveScan/1` and pins `Accumu_Latata/ElliottWaveNest/2`. Strict drops assembled nest nodes with `ElliottWaveNestStrict`. Scan stays `/1` and does not pre-filter. Log length lives in `ElliottWaveScore/3`.
 
 ## Token budget and library layout
 
@@ -638,9 +638,9 @@ In scope:
 - S-4 drops a truncated fifth that IMP-12 allows.
 - S-5 drops an impulse whose wave 3 is under 1.618 times wave 1.
 - Log scale, default Off. When on, GDE-5, GDE-6, GDE-7, GDE-8, GDE-17, GDE-18, GDE-21, and GDE-22 use log length. Hard rules that are about order and overlap stay price-order rules. IMP-3 stays a percent rule. A non-positive price keeps the linear length.
-- Span start and span end, as chart-click time inputs. Empty means the current window. ATR still warms up from the first loaded bar. The notice names the span.
+- Span start and span end, as chart-click time inputs. Empty means the current window. A span end matches the bar time exactly, and a missing end uses the last bar. A span start matches the bar time exactly, and a missing start uses the window start. ATR still warms up from the first loaded bar. The notice names the span.
 - Each of these inputs rebuilds the count.
-- Imports: Orthodox keeps `Accumu_Latata/ElliottWaveScan/1` and pins `Accumu_Latata/ElliottWaveNest/2`. Strict and log length add `ElliottWaveScanStrict` and `ElliottWaveNestStrict`. This pull request replaces no Scan import. `ElliottWaveScanStrict/1`, `ElliottWaveNestStrict/1`, and `ElliottWaveScore/3` are pending publication. Until those paths are confirmed, the indicator keeps Scan `/1`, Nest `/2`, Score `/2`, Phase `/1`, and Read `/2`. The indicator applies the Strict child walk and the span slice itself. Log guideline scores wait for Score `/3`. Phase and Read stay on the version TV-13 pinned.
+- Imports: Orthodox keeps `Accumu_Latata/ElliottWaveScan/1` and pins `Accumu_Latata/ElliottWaveNest/2`. The indicator imports `Accumu_Latata/ElliottWaveNestStrict/1` and `Accumu_Latata/ElliottWaveScore/3`, and it keeps Scan `/1`. Strict drops nest nodes with `NestStrict.dropStrict` after assembly and scoring. Scan does not pre-filter. `ElliottWaveScanStrict/1`, `ElliottWaveNestStrict/1`, and `ElliottWaveScore/3` are pending publication. The span slice stays in the indicator. Phase and Read stay on the version TV-13 pinned.
 
 Out of scope: pins, bias, holds, analyst mode.
 
