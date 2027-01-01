@@ -1,6 +1,6 @@
 //@version=6
-import accumulatata/ElliottWaveScan/1 as scan
-import accumulatata/ElliottWaveNest/1 as nest
+import Accumu_Latata/ElliottWaveScan/1 as scan
+import Accumu_Latata/ElliottWaveNest/1 as nest
 indicator("Elliott Wave", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500)
 
 const int CHART_CAP = 5000
@@ -2086,7 +2086,7 @@ chooseTarget(int n, array<float> bounds) =>
             if aheadLevel(center, endPrice, sign)
                 targetLow := center - half
                 targetHigh := center + half
-        if not (targetLow == targetLow)
+        if not (targetLow == targetLow) and array.size(prices) > 0
             float bestDist = 1e100
             for i = 0 to array.size(prices) - 1
                 float level = array.get(prices, i)
