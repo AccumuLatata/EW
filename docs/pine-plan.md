@@ -666,7 +666,7 @@ In scope:
 - Switching the shown count reads the stored lattice. The pivot bars of the primary do not change.
 - The table lists each lattice member: id, family, degree, normalized score, invalidation, next wave, implied trend.
 - DAY-28 summary rows, one per assembled degree: prevalent wave, agreement share, consensus trend, near target, exit, and reward divided by risk. Split means neither Up nor Down has a majority. The table formats stored values. It does not rescore.
-- Consensus clusters, DAY-29, drawn only when Show targets is Clusters or Both. Show targets modes are Off, Selected, Clusters, and Both. Default stays Off.
+- Consensus clusters, DAY-29, drawn only when Show targets is Clusters or Both. Show targets modes are Off, Selected, Clusters, and Both. Default stays Off. Cluster windows for a combination use the last confirmed child span. `ElliottWavePhase/1` stays frozen, so that combination window is computed in the indicator.
 - NestedImpulse at depth 3 keeps the nested impulse as primary. The lattice has more than two members when the C# lattice does.
 
 Out of scope: drawing every lattice count at once, screener, bias reorder.

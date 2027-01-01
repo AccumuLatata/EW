@@ -1064,6 +1064,62 @@ trendName(int n) =>
 phaseKey(int phase) =>
     phase == 1 ? "Wave1" : phase == 2 ? "Wave2" : phase == 3 ? "Wave3" : phase == 4 ? "Wave4" : phase == 5 ? "Wave5" : phase == 6 ? "WaveA" : phase == 7 ? "WaveB" : phase == 8 ? "WaveC" : phase == 9 ? "WaveD" : phase == 10 ? "WaveE" : phase == 11 ? "Connector" : "Complete"
 
+storedTimeAC(int n) =>
+    bool stored = false
+    if n >= 0 and n < array.size(nestFamily)
+        int family = array.get(nestFamily, n)
+        int len = array.get(nestLen, n)
+        if (family == 2 or (family >= 5 and family <= 7)) and len >= 4
+            stored := true
+        int kids = n < array.size(nestChildCount) ? array.get(nestChildCount, n) : 0
+        int childStart = n < array.size(nestChildStart) ? array.get(nestChildStart, n) : -1
+        if not stored and kids > 0 and childStart >= 0
+            for c = 0 to kids - 1
+                int child = childStart + c < array.size(nestChild) ? array.get(nestChild, childStart + c) : -1
+                if child >= 0 and child < array.size(nestFamily)
+                    int childFamily = array.get(nestFamily, child)
+                    int childLen = array.get(nestLen, child)
+                    if (childFamily == 2 or (childFamily >= 5 and childFamily <= 7)) and childLen >= 4
+                        stored := true
+                    int grand = child < array.size(nestChildCount) ? array.get(nestChildCount, child) : 0
+                    int grandStart = child < array.size(nestChildStart) ? array.get(nestChildStart, child) : -1
+                    if not stored and grand > 0 and grandStart >= 0
+                        for g = 0 to grand - 1
+                            int node = grandStart + g < array.size(nestChild) ? array.get(nestChild, grandStart + g) : -1
+                            if node >= 0 and node < array.size(nestFamily)
+                                int nodeFamily = array.get(nestFamily, node)
+                                int nodeLen = array.get(nestLen, node)
+                                if (nodeFamily == 2 or (nodeFamily >= 5 and nodeFamily <= 7)) and nodeLen >= 4
+                                    stored := true
+    stored
+
+comboVisitBars(int n) =>
+    int duration = 0
+    if storedTimeAC(n)
+        int kids = n < array.size(nestChildCount) ? array.get(nestChildCount, n) : 0
+        int childStart = n < array.size(nestChildStart) ? array.get(nestChildStart, n) : -1
+        int chosen = -1
+        if kids > 0 and childStart >= 0
+            for c = 0 to kids - 1
+                int slot = kids - 1 - c
+                int child = childStart + slot < array.size(nestChild) ? array.get(nestChild, childStart + slot) : -1
+                if chosen < 0 and child >= 0 and child < array.size(nestEnd) and phase.swingDevelopingAt(scenePhase, array.get(nestEnd, child)) == 0
+                    chosen := child
+            if chosen < 0
+                int lastChild = childStart + kids - 1 < array.size(nestChild) ? array.get(nestChild, childStart + kids - 1) : -1
+                chosen := lastChild
+        if chosen >= 0 and chosen < array.size(nestOrigin) and chosen < array.size(nestEnd)
+            int measured = score.nestBar(sceneScore, array.get(nestEnd, chosen)) - score.nestBar(sceneScore, array.get(nestOrigin, chosen))
+            if measured > 0
+                duration := math.max(math.round(measured * 0.618), math.max(measured, math.round(measured * 1.618)))
+                if phase.phaseOpen(scenePhase, n)
+                    duration += 1
+    duration
+
+clusterVisitBars(int n) =>
+    int family = n >= 0 and n < array.size(nestFamily) ? array.get(nestFamily, n) : 0
+    family == 3 or family == 4 or family == 11 or family == 12 ? comboVisitBars(n) : phase.visitBars(scenePhase, n)
+
 nearTarget(int n) =>
     array<float> bounds = array.new<float>()
     phase.chooseTarget(scenePhase, n, bounds)
@@ -1594,7 +1650,7 @@ if barstate.islast
                     if low == low and high == high
                         float endPrice = score.nestPivotPrice(sceneScore, n, array.get(nestLen, n) - 1)
                         float rep = math.abs(low - endPrice) <= math.abs(high - endPrice) ? low : high
-                        int window = phase.visitBars(scenePhase, n)
+                        int window = clusterVisitBars(n)
                         int confirmed = score.nestBar(sceneScore, array.get(nestEnd, n))
                         int slot = array.get(nestLen, n) - 1
                         while slot >= 0
