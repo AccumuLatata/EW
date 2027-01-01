@@ -466,6 +466,32 @@ pushCombination(array<int> outFamily, array<int> outDir, array<int> outP0, array
         appendPath(corrLen, corrPathStart, corrPath, z)
     true
 
+sortIndexes(array<int> indexes) =>
+    int count = array.size(indexes)
+    if count > 1
+        for i = 1 to count - 1
+            int value = array.get(indexes, i)
+            int place = i
+            while place > 0 and array.get(indexes, place - 1) > value
+                array.set(indexes, place, array.get(indexes, place - 1))
+                place -= 1
+            array.set(indexes, place, value)
+    true
+
+collectAfter(array<int> startAt, array<int> startBucket, int finish, int clamped, array<int> found) =>
+    array.clear(found)
+    for gap = 1 to clamped
+        if gap % 2 == 1
+            int start = finish + gap
+            if start >= 0 and start + 1 < array.size(startAt)
+                int from = array.get(startAt, start)
+                int stop = array.get(startAt, start + 1)
+                if from < stop
+                    for p = from to stop - 1
+                        array.push(found, array.get(startBucket, p))
+    sortIndexes(found)
+    true
+
 linkCombinations(array<float> swingPrices, int step, array<int> outFamily, array<int> outDir, array<int> outP0, array<int> outP1, array<int> outP2, array<int> outP3, array<int> outEnd, array<int> corrLen, array<int> corrPathStart, array<int> corrPath, array<int> corrRunning, array<int> corrKid1, array<int> corrKid2, array<int> corrKid3) =>
     int partCount = array.size(outFamily)
     int clamped = math.max(1, math.min(11, step))
@@ -476,27 +502,72 @@ linkCombinations(array<float> swingPrices, int step, array<int> outFamily, array
             if isComponentFamily(array.get(outFamily, n))
                 components += 1
     if components > 80 and partCount > 0
+        map<int, int> longest = map.new<int, int>()
         for n = 0 to partCount - 1
-            array.push(kept, isComponentFamily(array.get(outFamily, n)) ? 1 : 0)
+            int flag = isComponentFamily(array.get(outFamily, n)) ? 1 : 0
+            array.push(kept, flag)
+            if flag == 1
+                int key = array.get(outP0, n) * 32 + array.get(outFamily, n)
+                int finish = array.get(outEnd, n)
+                if not map.contains(longest, key)
+                    map.put(longest, key, finish)
+                else if finish > map.get(longest, key)
+                    map.put(longest, key, finish)
         for n = 0 to partCount - 1
             if array.get(kept, n) == 1
-                for m = 0 to partCount - 1
-                    if m != n and array.get(kept, m) == 1 and array.get(outP0, m) == array.get(outP0, n) and array.get(outFamily, m) == array.get(outFamily, n) and array.get(outEnd, m) > array.get(outEnd, n)
-                        array.set(kept, n, 0)
+                int key = array.get(outP0, n) * 32 + array.get(outFamily, n)
+                if array.get(outEnd, n) < map.get(longest, key)
+                    array.set(kept, n, 0)
+    array<int> startCount = array.new<int>()
+    array<int> startAt = array.new<int>()
+    array<int> startBucket = array.new<int>()
+    int span = 0
     if partCount > 0
+        for n = 0 to partCount - 1
+            span := math.max(span, array.get(outP0, n))
+            span := math.max(span, partEndIndex(corrPath, corrPathStart, corrLen, n))
+        for s = 0 to span
+            array.push(startCount, 0)
+        for n = 0 to partCount - 1
+            if isComponentFamily(array.get(outFamily, n)) and partKept(kept, n)
+                int start = array.get(outP0, n)
+                if start >= 0 and start <= span
+                    array.set(startCount, start, array.get(startCount, start) + 1)
+        int running = 0
+        for s = 0 to span
+            array.push(startAt, running)
+            running += array.get(startCount, s)
+        array.push(startAt, running)
+        array<int> cursor = array.copy(startAt)
+        if running > 0
+            for n = 0 to running - 1
+                array.push(startBucket, -1)
+        for n = 0 to partCount - 1
+            if isComponentFamily(array.get(outFamily, n)) and partKept(kept, n)
+                int start = array.get(outP0, n)
+                if start >= 0 and start <= span
+                    int slot = array.get(cursor, start)
+                    array.set(startBucket, slot, n)
+                    array.set(cursor, start, slot + 1)
+    if partCount > 0
+        array<int> ys = array.new<int>()
+        array<int> zs = array.new<int>()
         for w = 0 to partCount - 1
             if isComponentFamily(array.get(outFamily, w)) and partKept(kept, w)
-                for y = 0 to partCount - 1
-                    if isComponentFamily(array.get(outFamily, y)) and partKept(kept, y)
-                        int gap = array.get(outP0, y) - partEndIndex(corrPath, corrPathStart, corrLen, w)
-                        if gap >= 1 and gap <= clamped and gap % 2 == 1
-                            if sidewaysJoin(swingPrices, outP0, corrPath, corrPathStart, corrLen, w, y) and not directionalZigzags(swingPrices, outFamily, outDir, corrPath, corrPathStart, corrLen, w, y) and combinationAllows(array.get(outFamily, w), array.get(outFamily, y), 0, 0)
-                                pushCombination(outFamily, outDir, outP0, outP1, outP2, outP3, outEnd, outDir, outP0, outEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3, 11, w, y, -1)
-                            for z = 0 to partCount - 1
-                                if isComponentFamily(array.get(outFamily, z)) and partKept(kept, z)
-                                    int gapZ = array.get(outP0, z) - partEndIndex(corrPath, corrPathStart, corrLen, y)
-                                    if gapZ >= 1 and gapZ <= clamped and gapZ % 2 == 1 and sidewaysJoin(swingPrices, outP0, corrPath, corrPathStart, corrLen, w, z) and combinationAllows(array.get(outFamily, w), array.get(outFamily, y), array.get(outFamily, z), 0)
-                                        pushCombination(outFamily, outDir, outP0, outP1, outP2, outP3, outEnd, outDir, outP0, outEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3, 12, w, y, z)
+                collectAfter(startAt, startBucket, partEndIndex(corrPath, corrPathStart, corrLen, w), clamped, ys)
+                int yCount = array.size(ys)
+                if yCount > 0
+                    for yi = 0 to yCount - 1
+                        int y = array.get(ys, yi)
+                        if sidewaysJoin(swingPrices, outP0, corrPath, corrPathStart, corrLen, w, y) and not directionalZigzags(swingPrices, outFamily, outDir, corrPath, corrPathStart, corrLen, w, y) and combinationAllows(array.get(outFamily, w), array.get(outFamily, y), 0, 0)
+                            pushCombination(outFamily, outDir, outP0, outP1, outP2, outP3, outEnd, outDir, outP0, outEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3, 11, w, y, -1)
+                        collectAfter(startAt, startBucket, partEndIndex(corrPath, corrPathStart, corrLen, y), clamped, zs)
+                        int zCount = array.size(zs)
+                        if zCount > 0
+                            for zi = 0 to zCount - 1
+                                int z = array.get(zs, zi)
+                                if sidewaysJoin(swingPrices, outP0, corrPath, corrPathStart, corrLen, w, z) and combinationAllows(array.get(outFamily, w), array.get(outFamily, y), array.get(outFamily, z), 0)
+                                    pushCombination(outFamily, outDir, outP0, outP1, outP2, outP3, outEnd, outDir, outP0, outEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3, 12, w, y, z)
     true
 
 diagonalPercent(float length, float start) =>
