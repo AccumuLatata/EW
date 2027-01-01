@@ -79,6 +79,16 @@ FOR = re.compile(r"^for\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:=|in\b)")
 TUPLE = re.compile(r"^\[([^\]]+)\]\s*=(?!=)")
 ASSIGN = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*:=")
 PARAM_NAME = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\s*(?:=.*)?$")
+INT_TONUMBER = re.compile(
+    r"^(?:(?:var|varip|const)\s+)?int\s+[A-Za-z_][A-Za-z0-9_]*\s*=\s*str\.tonumber\s*\("
+)
+# Pine v6 indicator() parameters. Strategy-only names such as calc_on_every_tick are rejected.
+INDICATOR_ARGS = {
+    "title", "shorttitle", "overlay", "format", "precision", "scale",
+    "max_bars_back", "timeframe", "timeframe_gaps", "explicit_plot_zorder",
+    "max_lines_count", "max_labels_count", "max_boxes_count", "calc_bars_count",
+    "max_polylines_count", "dynamic_requests", "behind_chart",
+}
 
 
 class Finding:
@@ -205,6 +215,53 @@ def reads(statement: str) -> list[str]:
     return names
 
 
+def indicator_call(raw_lines: list[str], start: int) -> tuple[str, int] | None:
+    text = raw_lines[start]
+    if not text.lstrip().startswith("indicator("):
+        return None
+    end = start
+    depth = 0
+    started = False
+    chunks: list[str] = []
+    while end < len(raw_lines):
+        chunks.append(raw_lines[end])
+        for ch in strip_line(raw_lines[end]):
+            if ch == "(":
+                depth += 1
+                started = True
+            elif ch == ")":
+                depth -= 1
+        if started and depth <= 0:
+            break
+        end += 1
+    return "\n".join(chunks), end
+
+
+def named_args(call: str) -> list[str]:
+    inner = call[call.find("(") + 1 : call.rfind(")")]
+    names: list[str] = []
+    depth = 0
+    current: list[str] = []
+    parts: list[str] = []
+    for ch in inner:
+        if ch in "([{<":
+            depth += 1
+        elif ch in ")]}>":
+            depth = max(0, depth - 1)
+        if ch == "," and depth == 0:
+            parts.append("".join(current).strip())
+            current = []
+            continue
+        current.append(ch)
+    if current:
+        parts.append("".join(current).strip())
+    for part in parts:
+        match = re.match(r"([A-Za-z_][A-Za-z0-9_]*)\s*=", part)
+        if match:
+            names.append(match.group(1))
+    return names
+
+
 def check_file(path: Path, host: set[str], published: set[str]) -> list[Finding]:
     findings: list[Finding] = []
     raw_lines = path.read_text(encoding="utf-8").splitlines()
@@ -215,6 +272,21 @@ def check_file(path: Path, host: set[str], published: set[str]) -> list[Finding]
     functions: list[dict] = []
     globals_: dict[str, int] = {}
     decl_lines: dict[str, list[int]] = {}
+
+    for index, raw in enumerate(raw_lines):
+        if INT_TONUMBER.match(lines[index].strip()):
+            findings.append(
+                Finding(path, index + 1, "int variable assigned from str.tonumber(); str.tonumber returns float")
+            )
+        call = indicator_call(raw_lines, index)
+        if call is None:
+            continue
+        text, _end = call
+        for name in named_args(text):
+            if name not in INDICATOR_ARGS:
+                findings.append(
+                    Finding(path, index + 1, f'indicator() does not accept argument "{name}"')
+                )
 
     def note_decl(name: str, line_no: int) -> None:
         decl_lines.setdefault(name, []).append(line_no)
