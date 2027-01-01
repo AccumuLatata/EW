@@ -577,6 +577,8 @@ var int shownChannels = 0
 var int shownFibs = 0
 var int shownContext = 0
 var float shownFibLevel = na
+var array<float> shownFibLevels = array.new<float>()
+var float shownChecklistScore = na
 var float drawnInvalidation = na
 var bool labelsCapped = false
 var line invalidationLine = na
@@ -2200,11 +2202,26 @@ degreeColor(int degree) =>
 romanOf(int wave) =>
     wave == 1 ? "I" : wave == 2 ? "II" : wave == 3 ? "III" : wave == 4 ? "IV" : "V"
 
+letterOfWave(int wave) =>
+    wave == 1 ? "a" : wave == 2 ? "b" : wave == 3 ? "c" : wave == 4 ? "d" : "e"
+
 glyphOf(int degree, int wave, bool motive) =>
-    string letter = wave == 1 ? "A" : wave == 2 ? "B" : wave == 3 ? "C" : wave == 4 ? "D" : "E"
-    string core = motive ? (degree >= 7 ? romanOf(wave) : degree >= 4 ? str.tostring(wave) : str.lower(romanOf(wave))) : (degree >= 6 ? letter : str.lower(letter))
-    string text = degree >= 8 or degree == 4 ? "((" + core + "))" : degree == 7 or degree == 6 or degree == 3 ? "(" + core + ")" : core
-    degree <= 1 ? text + " " + degreeName(degree) : text
+    int slot = math.max(1, math.min(5, wave))
+    string roman = romanOf(slot)
+    string letter = letterOfWave(slot)
+    string text = motive ? (degree >= 8 ? "((" + roman + "))" : degree == 7 ? "(" + roman + ")" : degree == 6 ? "(" + str.tostring(slot) + ")" : degree == 5 ? str.tostring(slot) : degree == 4 ? "((" + str.lower(roman) + "))" : degree == 3 ? "(" + str.lower(roman) + ")" : degree == 2 ? str.lower(roman) : str.lower(roman) + " " + degreeName(degree)) : (degree >= 8 ? "((" + letter + "))" : degree == 7 ? "(" + letter + ")" : degree == 6 ? "(" + str.upper(letter) + ")" : degree == 5 ? str.upper(letter) : degree == 4 ? "((" + letter + "))" : degree == 3 ? "(" + letter + ")" : degree == 2 ? letter : letter + " " + degreeName(degree))
+    text
+
+letterGlyph(int degree, string letter) =>
+    string sample = glyphOf(degree, 1, false)
+    bool upper = str.contains(sample, "A")
+    str.replace(sample, upper ? "A" : "a", upper ? str.upper(letter) : str.lower(letter))
+
+familyTitle(int family) =>
+    family == 1 ? "impulse" : family == 2 ? "zigzag" : family == 3 ? "double zigzag" : family == 4 ? "triple zigzag" : family == 5 ? "regular flat" : family == 6 ? "expanded flat" : family == 7 ? "running flat" : family == 8 ? "contracting triangle" : family == 9 ? "barrier triangle" : family == 10 ? "expanding triangle" : family == 11 ? "double three" : family == 12 ? "triple three" : family == 13 ? "contracting diagonal" : family == 14 ? "expanding diagonal" : "pattern"
+
+familyRule(int family) =>
+    family == 1 ? "Impulse" : family == 2 ? "Zigzag" : family == 3 ? "DoubleZigzag" : family == 4 ? "TripleZigzag" : family == 5 ? "RegularFlat" : family == 6 ? "ExpandedFlat" : family == 7 ? "RunningFlat" : family == 8 ? "ContractingTriangle" : family == 9 ? "BarrierTriangle" : family == 10 ? "ExpandingTriangle" : family == 11 ? "DoubleThree" : family == 12 ? "TripleThree" : family == 13 ? "ContractingDiagonal" : family == 14 ? "ExpandingDiagonal" : "Pattern"
 
 patternDegree(int n) =>
     int stored = array.get(nestDegree, n)
@@ -2217,31 +2234,69 @@ fontOf(int degree, int top) =>
     int floorSize = fontSize < 10 ? fontSize : 10
     math.max(floorSize, fontSize - 2 * math.max(0, top - degree))
 
-pushPaintLabel(array<int> bars, array<float> prices, array<string> texts, array<int> degrees, array<int> contexts, int bar, float price, string text, int degree, int context) =>
-    array.push(bars, bar)
-    array.push(prices, price)
+pushPaintLabel(array<int> bars, array<float> prices, array<string> texts, array<int> degrees, array<int> contexts, array<int> hollows, array<string> tips, int n, int slot, string text, string tip, int degree, int context) =>
+    int swing = nestPivot(n, slot)
+    array.push(bars, nestBar(swing))
+    array.push(prices, nestSwingPrice(swing))
     array.push(texts, text)
     array.push(degrees, degree)
     array.push(contexts, context)
+    array.push(hollows, swingDevelopingAt(swing))
+    array.push(tips, tip)
     true
 
-markPattern(int n, array<int> bars, array<float> prices, array<string> texts, array<int> degrees, array<int> contexts, int context) =>
+markPattern(int n, array<int> bars, array<float> prices, array<string> texts, array<int> degrees, array<int> contexts, array<int> hollows, array<string> tips, int context) =>
     int family = array.get(nestFamily, n)
     int len = array.get(nestLen, n)
     int degree = patternDegree(n)
     bool motive = family == 1 or family == 13 or family == 14
-    if family == 3 or family == 4 or family == 11 or family == 12
-        int slot = 0
-        for c = 0 to array.get(nestChildCount, n) - 1
-            slot += array.get(nestLen, nestChildAt(n, c)) - 1
-            if slot < len
-                string letter = c == 0 ? "W" : c == 1 and array.get(nestChildCount, n) == 2 ? "Y" : c == 1 ? "X" : c == 2 and array.get(nestChildCount, n) == 3 ? "Y" : c == 2 ? "X" : "Z"
-                pushPaintLabel(bars, prices, texts, degrees, contexts, pivotBar(n, slot), nestPivotPrice(n, slot), glyphOf(degree, letter == "W" ? 1 : letter == "X" ? 2 : letter == "Y" ? 3 : 4, false), degree, context)
+    if family == 3 and len > 7
+        pushPaintLabel(bars, prices, texts, degrees, contexts, hollows, tips, n, 3, letterGlyph(degree, "w"), "Wave W", degree, context)
+        pushPaintLabel(bars, prices, texts, degrees, contexts, hollows, tips, n, 4, letterGlyph(degree, "x"), "Wave X", degree, context)
+        pushPaintLabel(bars, prices, texts, degrees, contexts, hollows, tips, n, 7, letterGlyph(degree, "y"), "Wave Y", degree, context)
+    else if family == 4 and len > 11
+        pushPaintLabel(bars, prices, texts, degrees, contexts, hollows, tips, n, 3, letterGlyph(degree, "w"), "Wave W", degree, context)
+        pushPaintLabel(bars, prices, texts, degrees, contexts, hollows, tips, n, 4, letterGlyph(degree, "x"), "Wave X", degree, context)
+        pushPaintLabel(bars, prices, texts, degrees, contexts, hollows, tips, n, 7, letterGlyph(degree, "y"), "Wave Y", degree, context)
+        pushPaintLabel(bars, prices, texts, degrees, contexts, hollows, tips, n, 8, letterGlyph(degree, "x"), "Wave X", degree, context)
+        pushPaintLabel(bars, prices, texts, degrees, contexts, hollows, tips, n, 11, letterGlyph(degree, "z"), "Wave Z", degree, context)
+    else if family == 11 and array.get(nestChildCount, n) == 2
+        int w = array.get(nestLen, nestChildAt(n, 0))
+        int y = array.get(nestLen, nestChildAt(n, 1))
+        if w - 1 < len
+            pushPaintLabel(bars, prices, texts, degrees, contexts, hollows, tips, n, w - 1, letterGlyph(degree, "w"), "Wave W", degree, context)
+        if w < len
+            pushPaintLabel(bars, prices, texts, degrees, contexts, hollows, tips, n, w, letterGlyph(degree, "x"), "Wave X", degree, context)
+        if w + y - 1 < len
+            pushPaintLabel(bars, prices, texts, degrees, contexts, hollows, tips, n, w + y - 1, letterGlyph(degree, "y"), "Wave Y", degree, context)
+    else if family == 12 and array.get(nestChildCount, n) == 3
+        int w = array.get(nestLen, nestChildAt(n, 0))
+        int y = array.get(nestLen, nestChildAt(n, 1))
+        int z = array.get(nestLen, nestChildAt(n, 2))
+        if w - 1 < len
+            pushPaintLabel(bars, prices, texts, degrees, contexts, hollows, tips, n, w - 1, letterGlyph(degree, "w"), "Wave W", degree, context)
+        if w < len
+            pushPaintLabel(bars, prices, texts, degrees, contexts, hollows, tips, n, w, letterGlyph(degree, "x"), "Wave X", degree, context)
+        if w + y - 1 < len
+            pushPaintLabel(bars, prices, texts, degrees, contexts, hollows, tips, n, w + y - 1, letterGlyph(degree, "y"), "Wave Y", degree, context)
+        if w + y < len
+            pushPaintLabel(bars, prices, texts, degrees, contexts, hollows, tips, n, w + y, letterGlyph(degree, "x"), "Wave X", degree, context)
+        if w + y + z - 1 < len
+            pushPaintLabel(bars, prices, texts, degrees, contexts, hollows, tips, n, w + y + z - 1, letterGlyph(degree, "z"), "Wave Z", degree, context)
     else
         int last = math.min(5, len - 1)
         if last >= 1
             for wave = 1 to last
-                pushPaintLabel(bars, prices, texts, degrees, contexts, pivotBar(n, wave), nestPivotPrice(n, wave), glyphOf(degree, wave, motive), degree, context)
+                string tip = motive ? "Wave " + str.tostring(wave) : "Wave " + str.upper(letterOfWave(wave))
+                pushPaintLabel(bars, prices, texts, degrees, contexts, hollows, tips, n, wave, glyphOf(degree, wave, motive), tip, degree, context)
+    if len >= 1 and swingDevelopingAt(nestPivot(n, len - 1)) == 1
+        bool marked = false
+        for i = 0 to array.size(bars) - 1
+            if array.get(degrees, i) == degree and array.get(hollows, i) == 1 and array.get(bars, i) == pivotBar(n, len - 1)
+                marked := true
+        if not marked
+            string text = family == 3 or family == 11 ? letterGlyph(degree, "y") : family == 4 or family == 12 ? letterGlyph(degree, len > 8 ? "z" : "y") : glyphOf(degree, math.max(1, math.min(5, len - 1)), motive)
+            pushPaintLabel(bars, prices, texts, degrees, contexts, hollows, tips, n, len - 1, text, "Wave " + str.tostring(math.max(1, len - 1)), degree, context)
     true
 
 channelOwns(int child, string name, int b1, int b2, int p1, int p2) =>
@@ -2258,7 +2313,7 @@ channelOwns(int child, string name, int b1, int b2, int p1, int p2) =>
 
 drawChannelLine(int bar1, float price1, int bar2, float price2, color tone, bool paint) =>
     if paint and bar1 >= 0 and bar2 >= 0 and bar1 < array.size(analysisTime) and bar2 < array.size(analysisTime)
-        array.push(waveLines, line.new(bar1, price1, bar2, price2, xloc = xloc.bar_index, color = tone, width = 1, style = line.style_dashed))
+        array.push(waveLines, line.new(array.get(analysisTime, bar1), price1, array.get(analysisTime, bar2), price2, xloc = xloc.bar_time, color = tone, width = 1, style = line.style_dashed))
     1
 
 emitChannel(int n, string name, int a, int b, int through, int drawTo, bool paint, color tone) =>
@@ -2311,7 +2366,7 @@ patternChannels(int n, bool paint, bool context) =>
             drawn += drawChannelLine(barB, nestPivotPrice(n, 2), barE, lineAt(barB, nestPivotPrice(n, 2), barD, nestPivotPrice(n, 4), barE), tone, paint)
     drawn
 
-walkPaint(int root, bool context, bool paint, array<int> bars, array<float> prices, array<string> texts, array<int> degrees, array<int> contexts, int top) =>
+walkPaint(int root, bool context, bool paint, array<int> bars, array<float> prices, array<string> texts, array<int> degrees, array<int> contexts, array<int> hollows, array<string> tips, int top) =>
     array<int> pending = array.new<int>()
     array.push(pending, root)
     int guard = 0
@@ -2326,101 +2381,452 @@ walkPaint(int root, bool context, bool paint, array<int> bars, array<float> pric
             for slot = 1 to len - 1
                 if paint
                     array.push(waveLines, line.new(array.get(analysisTime, pivotBar(n, slot - 1)), nestPivotPrice(n, slot - 1), array.get(analysisTime, pivotBar(n, slot)), nestPivotPrice(n, slot), xloc = xloc.bar_time, color = tone, width = lineWidthOf(degree, top)))
-        markPattern(n, bars, prices, texts, degrees, contexts, context ? 1 : 0)
+        markPattern(n, bars, prices, texts, degrees, contexts, hollows, tips, context ? 1 : 0)
         if showChannels and not context and (channelDegree != "Top" or n == root)
             channels += patternChannels(n, paint, context)
-        for c = 0 to array.get(nestChildCount, n) - 1
-            array.push(pending, nestChildAt(n, c))
+        int kids = array.get(nestChildCount, n)
+        if kids > 0
+            for c = kids - 1 to 0
+                array.push(pending, nestChildAt(n, c))
     channels
 
-contextBefore(int next) =>
+rulesPass(int n) =>
+    bool ok = n >= 0 and array.get(nestPhase, n) == 0
+    if ok and array.get(nestFamily, n) == 1 and array.get(nestLen, n) >= 6
+        int direction = array.get(nestDir, n)
+        float p0 = nestPivotPrice(n, 0)
+        float p1 = nestPivotPrice(n, 1)
+        float p2 = nestPivotPrice(n, 2)
+        float p3 = nestPivotPrice(n, 3)
+        float p4 = nestPivotPrice(n, 4)
+        float p5 = nestPivotPrice(n, 5)
+        bool ordered = true
+        for slot = 1 to 5
+            if pivotBar(n, slot) <= pivotBar(n, slot - 1)
+                ordered := false
+        bool wave2 = direction > 0 ? priceGreater(p2, p0) : priceLess(p2, p0)
+        bool wave3 = direction > 0 ? priceGreater(p3, p1) : priceLess(p3, p1)
+        float wave1 = math.abs(p1 - p0)
+        float len3 = math.abs(p3 - p2)
+        float wave5 = math.abs(p5 - p4)
+        float pct1 = math.abs(p0) < 1e-12 ? wave1 : wave1 / math.abs(p0)
+        float pct3 = math.abs(p2) < 1e-12 ? len3 : len3 / math.abs(p2)
+        float pct5 = math.abs(p4) < 1e-12 ? wave5 : wave5 / math.abs(p4)
+        bool shortest = wave1 > 0 and len3 > 0 and wave5 > 0 and (priceGreater(len3, wave1) or priceGreater(len3, wave5)) and (priceGreater(pct3, pct1) or priceGreater(pct3, pct5))
+        bool overlap = direction > 0 ? priceGreater(p4, p1) : priceLess(p4, p1)
+        ok := ordered and wave2 and wave3 and shortest and overlap
+    ok
+
+contextBefore(int next, int measured) =>
     int best = -1
     int originBar = nestBar(array.get(nestOrigin, next))
-    int measured = patternDegree(next)
     int found = array.size(nestFound)
     if found > 0
         for i = 0 to found - 1
             int n = array.get(nestFound, i)
-            if nestBar(array.get(nestEnd, n)) == originBar and array.get(nestPhase, n) == 0 and nestDifferent(n, next)
+            if nestBar(array.get(nestEnd, n)) == originBar and rulesPass(n) and nestDifferent(n, next)
                 int degree = patternDegree(n)
                 if degree == measured or degree == measured + 1
-                    if best < 0 or array.get(nestScore, n) > array.get(nestScore, best) or (array.get(nestScore, n) == array.get(nestScore, best) and nestBar(array.get(nestOrigin, n)) < nestBar(array.get(nestOrigin, best)))
+                    bool better = best < 0 or array.get(nestScore, n) > array.get(nestScore, best)
+                    bool tied = best >= 0 and array.get(nestScore, n) == array.get(nestScore, best)
+                    if better or (tied and nestBar(array.get(nestOrigin, n)) < nestBar(array.get(nestOrigin, best))) or (tied and nestBar(array.get(nestOrigin, n)) == nestBar(array.get(nestOrigin, best)) and familyOrder(array.get(nestFamily, n)) < familyOrder(array.get(nestFamily, best)))
                         best := n
     best
 
 fibDeviation(float actual, float ideal) =>
     actual == actual and ideal == ideal ? math.abs(actual - ideal) : 1e100
 
-drawFibs(int n, bool paint) =>
-    array<float> prices = array.new<float>()
-    array<int> froms = array.new<int>()
-    array<float> ratios = array.new<float>()
-    fillOwn(n, prices, froms, ratios)
+priceLevelName(string name) =>
+    name == "Wave 2 of wave 1" or name == "Wave 4 of wave 3" or name == "Wave 3 extension of wave 1" or name == "Wave 5 versus wave 1" or name == "Wave 5 net travel" or name == "Equality of wave 1 and wave 5" or name == "Equality of wave 3 and wave 5" or name == "C of A" or name == "B of A" or name == "Y of W"
+
+pushFib(array<string> names, array<float> ideals, array<float> actuals, array<float> levels, array<int> froms, array<int> tos, array<float> fromPrices, array<float> devs, string name, float ideal, float actual, float level, int fromBar, int toBar, float fromPrice) =>
+    array.push(names, name)
+    array.push(ideals, ideal)
+    array.push(actuals, actual)
+    array.push(levels, level)
+    array.push(froms, fromBar)
+    array.push(tos, toBar)
+    array.push(fromPrices, fromPrice)
+    array.push(devs, fibDeviation(actual, ideal))
+    true
+
+pushIdeals(array<string> names, array<float> ideals, array<float> actuals, array<float> levels, array<int> froms, array<int> tos, array<float> fromPrices, array<float> devs, string name, float actual, int fromBar, int toBar, float fromPrice, float base, float wave, array<float> ratios) =>
+    for i = 0 to array.size(ratios) - 1
+        float ideal = array.get(ratios, i)
+        pushFib(names, ideals, actuals, levels, froms, tos, fromPrices, devs, name, ideal, actual, base + wave * ideal, fromBar, toBar, fromPrice)
+    true
+
+nearestOf(float actual, array<float> ratios) =>
+    float best = array.get(ratios, 0)
+    float gap = fibDeviation(actual, best)
+    for i = 1 to array.size(ratios) - 1
+        float ideal = array.get(ratios, i)
+        float dev = fibDeviation(actual, ideal)
+        if dev < gap
+            gap := dev
+            best := ideal
+    best
+
+collectOwn(int n, array<string> names, array<float> ideals, array<float> actuals, array<float> levels, array<int> froms, array<int> tos, array<float> fromPrices, array<float> devs) =>
     int family = array.get(nestFamily, n)
-    if family == 1 and array.get(nestLen, n) >= 6
+    int direction = array.get(nestDir, n)
+    int len = array.get(nestLen, n)
+    if family == 1 and len >= 6 and array.get(nestPhase, n) == 0
+        float p0 = nestPivotPrice(n, 0)
+        float p1 = nestPivotPrice(n, 1)
+        float p2 = nestPivotPrice(n, 2)
+        float p3 = nestPivotPrice(n, 3)
+        float p4 = nestPivotPrice(n, 4)
+        float p5 = nestPivotPrice(n, 5)
+        float wave1 = p1 - p0
+        float wave3 = p3 - p2
+        float retrace2 = math.abs(wave1) > 0 ? ((p1 - p2) * direction) / math.abs(wave1) : na
+        float retrace4 = math.abs(wave3) > 0 ? ((p3 - p4) * direction) / math.abs(wave3) : na
+        float ext3 = math.abs(wave1) > 0 ? ((p3 - p2) * direction) / math.abs(wave1) : na
+        pushIdeals(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "Wave 2 of wave 1", retrace2, pivotBar(n, 1), pivotBar(n, 2), p1, p1, -wave1, array.from(0.382, 0.5, 0.618, 0.786))
+        pushIdeals(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "Wave 4 of wave 3", retrace4, pivotBar(n, 3), pivotBar(n, 4), p3, p3, -wave3, array.from(0.236, 0.382))
+        pushIdeals(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "Wave 3 extension of wave 1", ext3, pivotBar(n, 2), pivotBar(n, 3), p2, p2, wave1, array.from(1.618, 2.618, 4.236))
+        float len1 = math.abs(wave1)
+        float len5 = math.abs(p5 - p4)
+        float ratio5 = len1 > 0 ? len5 / len1 : na
+        float net = math.abs(p3 - p0)
+        float netIdeal = len1 > 0 ? (0.618 * net) / len1 : na
+        pushIdeals(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "Wave 5 versus wave 1", ratio5, pivotBar(n, 4), pivotBar(n, 5), p4, p4, wave1, array.from(0.618, 1.0, 1.618))
+        pushFib(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "Wave 5 net travel", 0.618, netIdeal, p4 + direction * 0.618 * net, pivotBar(n, 0), pivotBar(n, 5), p4)
+        array.set(devs, array.size(devs) - 1, fibDeviation(ratio5, netIdeal))
+        bool wave3Ext = extendedLeg(math.abs(wave3), len1, len5)
+        bool wave1Ext = extendedLeg(len1, math.abs(wave3), len5)
+        if wave3Ext or wave1Ext
+            float reference = wave3Ext ? len1 : math.abs(wave3)
+            float ratio = reference > 0 ? len5 / reference : na
+            pushFib(names, ideals, actuals, levels, froms, tos, fromPrices, devs, wave3Ext ? "Equality of wave 1 and wave 5" : "Equality of wave 3 and wave 5", 1.0, ratio, p4 + direction * reference, pivotBar(n, 4), pivotBar(n, 5), p4)
         float span1 = pivotBar(n, 1) - pivotBar(n, 0)
         float time13 = span1 > 0 ? (pivotBar(n, 3) - pivotBar(n, 2)) / span1 : na
         float time15 = span1 > 0 ? (pivotBar(n, 5) - pivotBar(n, 4)) / span1 : na
-        pushLevel(prices, froms, ratios, nestPivotPrice(n, 3), pivotBar(n, 3), 1.0)
-        pushLevel(prices, froms, ratios, nestPivotPrice(n, 5), pivotBar(n, 5), 1.0)
-        if fibDeviation(time13, 1.0) > 0.12 and fibDeviation(time13, 0.618) <= fibDeviation(time13, 1.618)
-            array.set(ratios, array.size(ratios) - 2, fibDeviation(time13, 0.618) < fibDeviation(time13, 1.0) ? 0.618 : 1.0)
-        if fibDeviation(time15, 1.0) > 0.12
-            array.set(ratios, array.size(ratios) - 1, fibDeviation(time15, 0.618) < fibDeviation(time15, 1.618) ? 0.618 : 1.618)
+        pushIdeals(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "Time of waves 1 and 3", time13, pivotBar(n, 0), pivotBar(n, 3), p0, p3, 0.0, array.from(0.618, 1.0, 1.618))
+        pushIdeals(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "Time of waves 1 and 5", time15, pivotBar(n, 0), pivotBar(n, 5), p0, p5, 0.0, array.from(0.618, 1.0, 1.618))
+        float v1 = legVolume(pivotBar(n, 0), pivotBar(n, 1))
+        float v3 = legVolume(pivotBar(n, 2), pivotBar(n, 3))
+        float v5 = legVolume(pivotBar(n, 4), pivotBar(n, 5))
+        if v1 > 0 or v3 > 0 or v5 > 0
+            bool peak = v3 > v1 and v3 > v5
+            pushFib(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "Wave 3 volume", 1.0, v5, v3, pivotBar(n, 2), pivotBar(n, 3), v1)
+            array.set(devs, array.size(devs) - 1, peak ? 0.0 : 1.0)
+        float slope3 = closeSlope(pivotBar(n, 2), pivotBar(n, 3))
+        float slope5 = closeSlope(pivotBar(n, 4), pivotBar(n, 5))
+        if pivotBar(n, 3) - pivotBar(n, 2) >= 3 and pivotBar(n, 5) - pivotBar(n, 4) >= 3 and slope3 == slope3 and slope5 == slope5
+            bool truncated = direction > 0 ? not priceGreater(p5, p3) : not priceLess(p5, p3)
+            bool divergence = not truncated and math.abs(slope5) < math.abs(slope3)
+            pushFib(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "Wave 5 momentum", slope3, slope5, slope5, pivotBar(n, 4), pivotBar(n, 5), slope3)
+            array.set(devs, array.size(devs) - 1, divergence ? 0.0 : 1.0)
+    else if (family == 1 or family == 13 or family == 14) and len >= 3
+        float p0 = nestPivotPrice(n, 0)
+        float p1 = nestPivotPrice(n, 1)
+        float p2 = nestPivotPrice(n, 2)
+        float wave1 = (p1 - p0) * direction
+        if wave1 > 0
+            float actual = ((p1 - p2) * direction) / wave1
+            float ideal = nearestOf(actual, array.from(0.382, 0.5, 0.618, 0.786))
+            pushFib(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "Wave 2 of wave 1", ideal, actual, p1 - direction * ideal * wave1, pivotBar(n, 0), pivotBar(n, 2), p1)
+        if len >= 4
+            float p3 = nestPivotPrice(n, 3)
+            float actual = wave1 > 0 ? ((p3 - p2) * direction) / wave1 : na
+            float ideal = nearestOf(actual, array.from(0.618, 1.0, 1.618, 2.618))
+            pushFib(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "Wave 3 extension of wave 1", ideal, actual, p2 + direction * ideal * wave1, pivotBar(n, 2), pivotBar(n, 3), p2)
+        if len >= 5
+            float p3 = nestPivotPrice(n, 3)
+            float p4 = nestPivotPrice(n, 4)
+            float wave3 = (p3 - p2) * direction
+            float actual = wave3 > 0 ? ((p3 - p4) * direction) / wave3 : na
+            float ideal = nearestOf(actual, array.from(0.236, 0.382, 0.5))
+            pushFib(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "Wave 4 of wave 3", ideal, actual, p3 - direction * ideal * wave3, pivotBar(n, 2), pivotBar(n, 4), p3)
+    else if (family == 2 or isFlatFamily(family)) and len >= 4 and array.get(nestPhase, n) == 0
+        float origin = nestPivotPrice(n, 0)
+        float endA = nestPivotPrice(n, 1)
+        float endB = nestPivotPrice(n, 2)
+        float endC = nestPivotPrice(n, 3)
+        float waveA = (endA - origin) * direction
+        float actual = waveA > 0 ? ((endC - endB) * direction) / waveA : na
+        if family == 2
+            pushIdeals(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "C of A", actual, pivotBar(n, 2), pivotBar(n, 3), endB, endB, direction * waveA, array.from(0.618, 1.0, 1.618))
+        else
+            pushIdeals(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "C of A", actual, pivotBar(n, 2), pivotBar(n, 3), endB, endB, direction * waveA, array.from(1.0, 1.618))
+            if family == 6
+                float ratioB = waveA > 0 ? ((endA - endB) * direction) / waveA : na
+                pushIdeals(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "B of A", ratioB, pivotBar(n, 1), pivotBar(n, 2), endA, endA, -direction * waveA, array.from(1.236, 1.382))
+        float spanA = pivotBar(n, 1) - pivotBar(n, 0)
+        float timeAC = spanA > 0 ? (pivotBar(n, 3) - pivotBar(n, 2)) / spanA : na
+        pushIdeals(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "Time of A and C", timeAC, pivotBar(n, 1), pivotBar(n, 3), endA, endC, 0.0, array.from(0.618, 1.0, 1.618))
+    else if len >= 3 and array.get(nestPhase, n) != 0 and family != 1 and family != 13 and family != 14
+        float origin = nestPivotPrice(n, 0)
+        float endA = nestPivotPrice(n, 1)
+        float endB = nestPivotPrice(n, 2)
+        float waveA = (endA - origin) * direction
+        if waveA > 0
+            float actual = ((endA - endB) * direction) / waveA
+            float ideal = nearestOf(actual, array.from(0.382, 0.5, 0.618, 0.786))
+            pushFib(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "B of A", ideal, actual, endA - direction * ideal * waveA, pivotBar(n, 0), pivotBar(n, 2), endA)
+        if len >= 4
+            float endC = nestPivotPrice(n, 3)
+            float actual = waveA > 0 ? ((endC - endB) * direction) / waveA : na
+            float ideal = nearestOf(actual, array.from(0.618, 1.0, 1.618, 2.618))
+            pushFib(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "C of A", ideal, actual, endB + direction * ideal * waveA, pivotBar(n, 2), pivotBar(n, 3), endB)
+    else if family >= 8 and family <= 10 and len >= 6
+        float endC = nestPivotPrice(n, 3)
+        float endE = nestPivotPrice(n, 5)
+        float line = linePrice(pivotBar(n, 1), nestPivotPrice(n, 1), pivotBar(n, 3), endC, pivotBar(n, 5))
+        bool misses = math.abs(endE - line) > priceEpsilon(line)
+        pushFib(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "Triangle E", 1.0, misses ? 1.0 : 0.0, endE, pivotBar(n, 3), pivotBar(n, 5), endC)
+        array.set(devs, array.size(devs) - 1, misses ? 0.0 : 1.0)
+        float triHigh = nestPivotPrice(n, 1)
+        float triLow = nestPivotPrice(n, 1)
+        for slot = 2 to 5
+            triHigh := math.max(triHigh, nestPivotPrice(n, slot))
+            triLow := math.min(triLow, nestPivotPrice(n, slot))
+        float width = triHigh - triLow
+        float half = math.max(2.0 * scoreTick, 0.1 * scoreAtr)
+        float center = endE + direction * width
+        pushFib(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "Triangle thrust", width, center, center - half, pivotBar(n, 5), pivotBar(n, 5), endE)
+        array.set(devs, array.size(devs) - 1, half)
+        pushFib(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "Triangle thrust", width, center, center + half, pivotBar(n, 5), pivotBar(n, 5), endE)
+        array.set(devs, array.size(devs) - 1, half)
+    else if (family == 13 or family == 14) and len >= 6 and array.get(nestPhase, n) == 0
+        float line = linePrice(pivotBar(n, 1), nestPivotPrice(n, 1), pivotBar(n, 3), nestPivotPrice(n, 3), pivotBar(n, 5))
+        bool throwOver = direction > 0 ? priceGreater(nestPivotPrice(n, 5), line) : priceLess(nestPivotPrice(n, 5), line)
+        pushFib(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "Throw-over", 1.0, throwOver ? 1.0 : 0.0, nestPivotPrice(n, 5), pivotBar(n, 4), pivotBar(n, 5), nestPivotPrice(n, 4))
+        array.set(devs, array.size(devs) - 1, throwOver ? 0.0 : 1.0)
+    true
+
+collectFibs(int n, array<string> names, array<float> ideals, array<float> actuals, array<float> levels, array<int> froms, array<int> tos, array<float> fromPrices, array<float> devs) =>
+    int family = array.get(nestFamily, n)
+    if isComboFamily(family) and array.get(nestChildCount, n) > 0 and array.get(nestPhase, n) == 0
+        for c = 0 to array.get(nestChildCount, n) - 1
+            collectOwn(nestChildAt(n, c), names, ideals, actuals, levels, froms, tos, fromPrices, devs)
+        if (family == 3 or family == 4) and array.get(nestChildCount, n) >= 2
+            int w = nestChildAt(n, 0)
+            int y = nestChildAt(n, array.get(nestChildCount, n) - 1)
+            float waveW = (nestPivotPrice(w, array.get(nestLen, w) - 1) - nestPivotPrice(w, 0)) * array.get(nestDir, w)
+            float actual = waveW > 0 ? ((nestPivotPrice(y, array.get(nestLen, y) - 1) - nestPivotPrice(y, 0)) * array.get(nestDir, w)) / waveW : na
+            pushIdeals(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "Y of W", actual, pivotBar(y, 0), pivotBar(y, array.get(nestLen, y) - 1), nestPivotPrice(y, 0), nestPivotPrice(y, 0), array.get(nestDir, w) * waveW, array.from(0.618, 1.0))
+    else
+        collectOwn(n, names, ideals, actuals, levels, froms, tos, fromPrices, devs)
+    float tolerance = math.max(2.0 * scoreTick, 0.1 * scoreAtr)
+    float closest = 1e100
+    int left = -1
+    int right = -1
+    int count = array.size(names)
+    if count > 1
+        for i = 0 to count - 2
+            if priceLevelName(array.get(names, i))
+                for j = i + 1 to count - 1
+                    if priceLevelName(array.get(names, j))
+                        bool same = array.get(froms, i) == array.get(froms, j) and array.get(fromPrices, i) == array.get(fromPrices, j) and array.get(ideals, i) == array.get(ideals, j)
+                        float gap = math.abs(array.get(levels, i) - array.get(levels, j))
+                        if not same and gap <= tolerance and gap < closest
+                            closest := gap
+                            left := i
+                            right := j
+    if left >= 0
+        float mid = (array.get(levels, left) + array.get(levels, right)) / 2.0
+        pushFib(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "Fib cluster", array.get(levels, right), mid, mid, array.get(froms, left), array.get(tos, right), array.get(levels, left))
+        array.set(devs, array.size(devs) - 1, closest)
+    if family == 1 and array.get(nestChildCount, n) >= 4
+        int secondMode = modeOf(array.get(nestFamily, nestChildAt(n, 1)))
+        int fourthMode = modeOf(array.get(nestFamily, nestChildAt(n, 3)))
+        if secondMode != 0 and fourthMode != 0
+            bool alternates = secondMode != fourthMode
+            pushFib(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "Alternation of mode", 1.0, alternates ? 1.0 : 0.0, 0.0, pivotBar(nestChildAt(n, 1), array.get(nestLen, nestChildAt(n, 1)) - 1), pivotBar(nestChildAt(n, 3), array.get(nestLen, nestChildAt(n, 3)) - 1), 0.0)
+            array.set(devs, array.size(devs) - 1, alternates ? 0.0 : 1.0)
+        int wave3 = nestChildAt(n, 2)
+        if array.get(nestFamily, wave3) == 1 and array.get(nestLen, wave3) >= 5 and array.get(nestLen, n) >= 5
+            float low = math.min(nestPivotPrice(wave3, 3), nestPivotPrice(wave3, 4))
+            float high = math.max(nestPivotPrice(wave3, 3), nestPivotPrice(wave3, 4))
+            float end = nestPivotPrice(n, 4)
+            bool inside = end >= low - priceEpsilon(end) and end <= high + priceEpsilon(end)
+            pushFib(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "Prior fourth", 1.0, inside ? 1.0 : 0.0, high, pivotBar(wave3, 3), pivotBar(wave3, 4), low)
+            array.set(devs, array.size(devs) - 1, inside ? 0.0 : 1.0)
+    if isFlatFamily(family) and array.get(nestChildCount, n) >= 2
+        int childA = nestChildAt(n, 0)
+        int childB = nestChildAt(n, 1)
+        if array.get(nestChildCount, childA) > 0 and array.get(nestChildCount, childB) > 0
+            bool zigzagA = modeOf(array.get(nestFamily, childA)) == 1
+            bool flatA = isFlatFamily(array.get(nestFamily, childA))
+            bool zigzagB = modeOf(array.get(nestFamily, childB)) == 1
+            bool flatB = isFlatFamily(array.get(nestFamily, childB))
+            if (zigzagA or flatA) and (zigzagB or flatB)
+                bool alternates = (flatA and zigzagB) or (zigzagA and flatB)
+                pushFib(names, ideals, actuals, levels, froms, tos, fromPrices, devs, "Corrective alternation", 1.0, alternates ? 1.0 : 0.0, 0.0, nestBar(array.get(nestEnd, childA)), nestBar(array.get(nestEnd, childB)), 0.0)
+                array.set(devs, array.size(devs) - 1, alternates ? 0.0 : 1.0)
+    true
+
+keptFib(array<string> names, array<float> devs, int i) =>
+    float nearest = array.get(devs, i)
+    int first = i
+    for j = 0 to array.size(names) - 1
+        if array.get(names, j) == array.get(names, i)
+            if array.get(devs, j) < nearest
+                nearest := array.get(devs, j)
+                first := j
+            else if array.get(devs, j) == nearest and j < first
+                first := j
+    array.get(devs, i) <= 0.12 or i == first
+
+drawFibs(int n, bool paint) =>
+    array<string> names = array.new<string>()
+    array<float> ideals = array.new<float>()
+    array<float> actuals = array.new<float>()
+    array<float> levels = array.new<float>()
+    array<int> froms = array.new<int>()
+    array<int> tos = array.new<int>()
+    array<float> fromPrices = array.new<float>()
+    array<float> devs = array.new<float>()
+    collectFibs(n, names, ideals, actuals, levels, froms, tos, fromPrices, devs)
+    array.clear(shownFibLevels)
     int drawn = 0
     float first = na
     float lastClose = array.size(analysisClose) > 0 ? array.get(analysisClose, array.size(analysisClose) - 1) : na
-    int count = array.size(prices)
+    int count = array.size(names)
     if count > 0
         for i = 0 to count - 1
-            float level = array.get(prices, i)
-            float ratio = array.get(ratios, i)
-            bool keep = true
-            for j = 0 to count - 1
-                if j < i and array.get(froms, j) == array.get(froms, i) and math.abs(array.get(ratios, j) - ratio) < 1e-9
-                    keep := false
-            if keep
+            if keptFib(names, devs, i)
+                float level = array.get(levels, i)
                 drawn += 1
+                array.push(shownFibLevels, level)
                 if first != first or (lastClose == lastClose and math.abs(level - lastClose) < math.abs(first - lastClose))
                     first := level
                 if paint and array.size(analysisTime) > 0
                     int last = array.size(analysisTime) - 1
                     int fromBar = math.max(0, math.min(array.get(froms, i), last))
-                    array.push(waveLines, line.new(array.get(analysisTime, fromBar), level, array.get(analysisTime, last), level, xloc = xloc.bar_time, color = color.new(color.rgb(218, 165, 32), 33), width = 1))
-                    array.push(waveLabels, label.new(array.get(analysisTime, last), level, str.tostring(ratio, "#.###"), xloc = xloc.bar_time, style = label.style_label_left, color = labelPlate, textcolor = labelText, size = size.small))
+                    int toBar = math.max(0, math.min(array.get(tos, i), last))
+                    bool labelIt = true
+                    for j = 0 to i - 1
+                        if keptFib(names, devs, j) and array.get(names, j) == array.get(names, i) and math.abs(array.get(levels, j) - level) <= scoreTick
+                            labelIt := false
+                    if labelIt
+                        for j = i + 1 to count - 1
+                            if keptFib(names, devs, j) and array.get(names, j) == array.get(names, i) and math.abs(array.get(levels, j) - level) <= scoreTick
+                                float other = array.get(levels, j)
+                                if lastClose == lastClose and math.abs(other - lastClose) < math.abs(level - lastClose)
+                                    labelIt := false
+                    array.push(waveLines, line.new(array.get(analysisTime, fromBar), level, array.get(analysisTime, toBar), level, xloc = xloc.bar_time, color = color.new(color.rgb(218, 165, 32), 33), width = 1))
+                    if labelIt
+                        array.push(waveLabels, label.new(array.get(analysisTime, toBar), level, array.get(names, i) + " " + str.tostring(array.get(ideals, i), "#.###"), xloc = xloc.bar_time, style = label.style_label_left, color = labelPlate, textcolor = labelText, size = size.small))
     shownFibLevel := first
     drawn
 
-ruleText(int n) =>
+channelDeviation(int n, int a, int b, int through, int measured) =>
+    float scale = math.abs(nestPivotPrice(n, 3) - nestPivotPrice(n, 0))
+    float miss = math.abs(nestPivotPrice(n, measured) - lineAt(pivotBar(n, a), nestPivotPrice(n, a) + (nestPivotPrice(n, through) - lineAt(pivotBar(n, a), nestPivotPrice(n, a), pivotBar(n, b), nestPivotPrice(n, b), pivotBar(n, through))), pivotBar(n, b), nestPivotPrice(n, b) + (nestPivotPrice(n, through) - lineAt(pivotBar(n, a), nestPivotPrice(n, a), pivotBar(n, b), nestPivotPrice(n, b), pivotBar(n, through))), pivotBar(n, measured)))
+    scale > priceEpsilon(scale) ? miss / scale : 1.0
+
+guidelineText(string name, float actual, float ideal, float level, float fromPrice, float deviation) =>
+    name == "Wave 3 volume" ? "Wave 3 volume wave 1 " + str.tostring(fromPrice, "#.###") + " wave 3 " + str.tostring(level, "#.###") + " wave 5 " + str.tostring(actual, "#.###") + " " + (deviation == 0 ? "pass" : "fail") : name == "Wave 5 momentum" ? "Wave 5 momentum wave 3 slope " + str.tostring(fromPrice, "#.###") + " wave 5 slope " + str.tostring(level, "#.###") + " " + (deviation == 0 ? "pass" : "fail") : name == "Wave 5 net travel" ? "Wave 5 net travel level " + str.tostring(level, "#.###") + " ideal " + str.tostring(ideal, "#.###") + " deviation " + str.tostring(deviation, "#.###") : name == "Fib cluster" ? "Fib cluster " + str.tostring(math.min(fromPrice, ideal), "#.###") + " to " + str.tostring(math.max(fromPrice, ideal), "#.###") : name == "Alternation of mode" or name == "Prior fourth" or name == "Corrective alternation" or name == "Throw-over" or name == "Triangle E" ? name + " " + (deviation == 0 ? "pass" : "fail") : name + " measured " + str.tostring(actual, "#.###") + " ideal " + str.tostring(ideal, "#.###")
+
+ruleText(int n, int shown) =>
     string text = ""
     if n >= 0
         int family = array.get(nestFamily, n)
         int len = array.get(nestLen, n)
         int direction = array.get(nestDir, n)
-        if family == 1 and len >= 4
+        text := familyRule(family) + " " + phaseName(array.get(nestPhase, n)) + " " + degreeName(patternDegree(n)) + " " + str.tostring(array.get(nestScore, n), "#.##")
+        if family == 1 and array.get(nestPhase, n) != 0
+            text := text + "\nImpulse phase holds the rules that apply so far. pass"
+        else if family == 1 and len >= 6
             float p0 = nestPivotPrice(n, 0)
             float p1 = nestPivotPrice(n, 1)
             float p2 = nestPivotPrice(n, 2)
             float p3 = nestPivotPrice(n, 3)
+            float p4 = nestPivotPrice(n, 4)
+            float p5 = nestPivotPrice(n, 5)
+            bool ordered = true
+            for slot = 1 to 5
+                if pivotBar(n, slot) <= pivotBar(n, slot - 1)
+                    ordered := false
             bool wave2 = direction > 0 ? priceGreater(p2, p0) : priceLess(p2, p0)
             bool beyond = direction > 0 ? priceGreater(p3, p1) : priceLess(p3, p1)
-            text := "Wave 2 never passes the start of wave 1 " + (wave2 ? "pass" : "fail") + "\nWave 3 exceeds the end of wave 1 " + (beyond ? "pass" : "fail")
-            if len >= 6
-                float wave1 = math.abs(p1 - p0)
-                float wave3 = math.abs(p3 - p2)
-                float wave5 = math.abs(nestPivotPrice(n, 5) - nestPivotPrice(n, 4))
-                bool shortest = wave3 + priceEpsilon(wave3) < wave1 and wave3 + priceEpsilon(wave3) < wave5
-                bool overlap = direction > 0 ? priceGreater(nestPivotPrice(n, 4), p1) : priceLess(nestPivotPrice(n, 4), p1)
-                text := text + "\nWave 3 is never the shortest " + (shortest ? "fail" : "pass") + "\nWave 4 does not enter wave 1 " + (overlap ? "pass" : "fail")
+            float wave1 = math.abs(p1 - p0)
+            float wave3 = math.abs(p3 - p2)
+            float wave5 = math.abs(p5 - p4)
+            float pct1 = math.abs(p0) < 1e-12 ? wave1 : wave1 / math.abs(p0)
+            float pct3 = math.abs(p2) < 1e-12 ? wave3 : wave3 / math.abs(p2)
+            float pct5 = math.abs(p4) < 1e-12 ? wave5 : wave5 / math.abs(p4)
+            bool shortest = wave1 > 0 and wave3 > 0 and wave5 > 0 and (priceGreater(wave3, wave1) or priceGreater(wave3, wave5)) and (priceGreater(pct3, pct1) or priceGreater(pct3, pct5))
+            bool overlap = direction > 0 ? priceGreater(p4, p1) : priceLess(p4, p1)
+            text := text + "\nPivot sequence " + (ordered ? "pass" : "fail") + "\nWave 2 never passes the start of wave 1 " + (wave2 ? "pass" : "fail") + "\nWave 3 exceeds the end of wave 1 " + (beyond ? "pass" : "fail") + "\nWave 3 is never the shortest of waves 1, 3, and 5 " + (shortest ? "pass" : "fail") + "\nWave 4 does not enter wave 1 price territory " + (overlap ? "pass" : "fail")
+        else if array.get(nestPhase, n) != 0 and isComboFamily(family)
+            text := text + "\nCombination phase is waiting for the next leg. pass"
         else
-            text := "Hard rules pass"
-        array<float> prices = array.new<float>()
+            text := text + "\n" + familyRule(family) + " pass"
+        array<string> names = array.new<string>()
+        array<float> ideals = array.new<float>()
+        array<float> actuals = array.new<float>()
+        array<float> levels = array.new<float>()
         array<int> froms = array.new<int>()
-        array<float> ratios = array.new<float>()
-        fillOwn(n, prices, froms, ratios)
-        if array.size(ratios) > 0
-            text := text + "\nGuideline ratio " + str.tostring(array.get(ratios, 0), "#.###")
+        array<int> tos = array.new<int>()
+        array<float> fromPrices = array.new<float>()
+        array<float> devs = array.new<float>()
+        collectFibs(n, names, ideals, actuals, levels, froms, tos, fromPrices, devs)
+        int count = array.size(names)
+        if count > 0
+            for i = 0 to count - 1
+                bool firstName = true
+                for j = 0 to i - 1
+                    if array.get(names, j) == array.get(names, i)
+                        firstName := false
+                if firstName
+                    if array.get(names, i) == "Triangle thrust"
+                        float low = array.get(levels, i)
+                        float high = array.get(levels, i)
+                        for j = i to count - 1
+                            if array.get(names, j) == "Triangle thrust"
+                                low := math.min(low, array.get(levels, j))
+                                high := math.max(high, array.get(levels, j))
+                        text := text + "\nTriangle thrust " + str.tostring(low, "#.###") + " to " + str.tostring(high, "#.###") + " center " + str.tostring(array.get(actuals, i), "#.###")
+                    else
+                        int nearest = i
+                        for j = i to count - 1
+                            if array.get(names, j) == array.get(names, i) and array.get(devs, j) < array.get(devs, nearest)
+                                nearest := j
+                        text := text + "\n" + guidelineText(array.get(names, i), array.get(actuals, nearest), array.get(ideals, nearest), array.get(levels, nearest), array.get(fromPrices, nearest), array.get(devs, nearest))
+        if (family == 1 or family == 13 or family == 14) and len >= 6 and array.get(nestPhase, n) == 0
+            text := text + "\nBase channel deviation " + str.tostring(channelDeviation(n, 0, 2, 1, 3), "#.###")
+            text := text + "\nWave 4 channel deviation " + str.tostring(channelDeviation(n, 1, 3, 2, 4), "#.###")
+            text := text + "\nElliott channel deviation " + str.tostring(channelDeviation(n, 2, 4, 3, 5), "#.###")
+            float slope1 = pivotBar(n, 1) == pivotBar(n, 0) ? 0.0 : (nestPivotPrice(n, 1) - nestPivotPrice(n, 0)) / (pivotBar(n, 1) - pivotBar(n, 0))
+            float slope3 = pivotBar(n, 3) == pivotBar(n, 2) ? 0.0 : (nestPivotPrice(n, 3) - nestPivotPrice(n, 2)) / (pivotBar(n, 3) - pivotBar(n, 2))
+            if math.abs(slope1) > 1e-12 and math.abs(slope3) >= 2.0 * math.abs(slope1)
+                text := text + "\nElliott channel through wave 1 deviation " + str.tostring(channelDeviation(n, 2, 4, 1, 5), "#.###")
+        float invalidation = invalidationOf(n)
+        if invalidation == invalidation
+            string rule = n == shown ? ruleName(n) : family == 1 and array.get(nestPhase, n) == 0 ? "A print through the start of wave 1 removes this impulse." : ruleName(n)
+            text := text + "\n" + rule + " " + str.tostring(invalidation, "#.##")
     text
+
+waveChild(int shown, string choice) =>
+    int found = -1
+    int wave = 0
+    if str.startswith(choice, "Wave ")
+        wave := int(str.tonumber(str.substring(choice, 5)))
+    else if str.length(choice) == 1 and str.tonumber(choice) == str.tonumber(choice)
+        wave := int(str.tonumber(choice))
+    int degree = patternDegree(shown)
+    bool motive = isMotiveFamily(array.get(nestFamily, shown))
+    int last = math.min(5, array.get(nestLen, shown) - 1)
+    if wave <= 0 and last >= 1
+        for slot = 1 to last
+            if glyphOf(degree, slot, motive) == choice or letterGlyph(degree, slot == 1 ? "w" : slot == 2 ? "x" : slot == 3 ? "y" : "z") == choice
+                wave := slot
+    if wave > 0
+        for c = 0 to array.get(nestChildCount, shown) - 1
+            int child = nestChildAt(shown, c)
+            int mapped = c + 1
+            if not isComboFamily(array.get(nestFamily, shown))
+                for slot = 0 to array.get(nestLen, shown) - 2
+                    if pivotBar(shown, slot) == nestBar(array.get(nestOrigin, child))
+                        mapped := slot + 1
+            if mapped == wave
+                found := child
+    found
 
 drawNested(int n) =>
     clearWaveDrawings()
@@ -2429,6 +2835,8 @@ drawNested(int n) =>
     shownFibs := 0
     shownContext := 0
     shownFibLevel := na
+    shownChecklistScore := na
+    array.clear(shownFibLevels)
     labelsCapped := false
     if n >= 0
         bool paint = fixtureName == ""
@@ -2438,20 +2846,29 @@ drawNested(int n) =>
         array<string> texts = array.new<string>()
         array<int> degrees = array.new<int>()
         array<int> contexts = array.new<int>()
+        array<int> hollows = array.new<int>()
+        array<string> tips = array.new<string>()
         if showContext
             int next = n
             array<int> chain = array.new<int>()
             for step = 0 to 7
-                int prior = contextBefore(next)
+                int prior = contextBefore(next, top)
                 if prior < 0 or nestBar(array.get(nestOrigin, prior)) >= nestBar(array.get(nestOrigin, next))
+                    break
+                bool seen = false
+                for c = 0 to array.size(chain) - 1
+                    int priorSeen = array.get(chain, c)
+                    if nestBar(array.get(nestOrigin, priorSeen)) == nestBar(array.get(nestOrigin, prior)) and nestBar(array.get(nestEnd, priorSeen)) == nestBar(array.get(nestEnd, prior)) and array.get(nestFamily, priorSeen) == array.get(nestFamily, prior)
+                        seen := true
+                if seen
                     break
                 array.push(chain, prior)
                 next := prior
             shownContext := array.size(chain)
             if array.size(chain) > 0
                 for i = array.size(chain) - 1 to 0
-                    walkPaint(array.get(chain, i), true, paint, bars, prices, texts, degrees, contexts, top)
-        shownChannels := walkPaint(n, false, paint, bars, prices, texts, degrees, contexts, top)
+                    walkPaint(array.get(chain, i), true, paint, bars, prices, texts, degrees, contexts, hollows, tips, top)
+        shownChannels := walkPaint(n, false, paint, bars, prices, texts, degrees, contexts, hollows, tips, top)
         if showFibs
             shownFibs := drawFibs(n, paint)
         int labelCount = array.size(bars)
@@ -2466,11 +2883,11 @@ drawNested(int n) =>
                 else
                     shownLabels += 1
                     if paint
-                        bool high = array.get(prices, i) >= array.get(prices, i)
                         int swing = swingIndexOf(array.get(bars, i))
-                        high := swing >= 0 ? array.get(swingKind, swing) == 1 : true
+                        bool high = swing >= 0 ? array.get(swingKind, swing) == 1 : true
                         int painted = fontOf(array.get(degrees, i), top)
-                        array.push(waveLabels, label.new(array.get(analysisTime, array.get(bars, i)), array.get(prices, i), array.get(texts, i), xloc = xloc.bar_time, yloc = yloc.price, style = high ? label.style_label_down : label.style_label_up, color = labelPlate, textcolor = labelText, size = painted >= 16 ? size.large : painted >= 12 ? size.normal : size.small, tooltip = array.get(texts, i)))
+                        bool hollow = array.get(hollows, i) == 1
+                        array.push(waveLabels, label.new(array.get(analysisTime, array.get(bars, i)), array.get(prices, i), array.get(texts, i), xloc = xloc.bar_time, yloc = yloc.price, style = hollow ? label.style_circle : high ? label.style_label_down : label.style_label_up, color = hollow ? color.new(labelPlate, 100) : labelPlate, textcolor = labelText, size = painted >= 16 ? size.large : painted >= 12 ? size.normal : size.small, tooltip = array.get(tips, i)))
     true
 
 bool runZigZag = barstate.islast and (fixtureName != "" or barstate.isconfirmed or not barstate.isrealtime or barstate.isnew)
@@ -2667,7 +3084,8 @@ if barstate.islast
         if shownCap == shownCap
             liveText := liveText + "\nCap " + str.tostring(shownCap, "#.##") + " " + capRule(shown)
         if showReasoning and alternateIndex >= 0
-            liveText := liveText + "\nAlternate " + phaseName(array.get(nestPhase, alternateIndex)) + " invalidation " + str.tostring(invalidationOf(alternateIndex), "#.##")
+            float alternateInvalidation = invalidationOf(alternateIndex)
+            liveText := liveText + "\nAlternate " + degreeName(patternDegree(alternateIndex)) + " " + familyTitle(array.get(nestFamily, alternateIndex)) + " " + phaseName(array.get(nestPhase, alternateIndex)) + " invalidation " + (alternateInvalidation == alternateInvalidation ? str.tostring(alternateInvalidation, "#.##") : "none")
         if depthNotice != ""
             liveText := liveText + "\n" + depthNotice
         liveText := liveText + "\npixel culling is unavailable"
@@ -2676,23 +3094,9 @@ if barstate.islast
     if shown >= 0
         int checklist = shown
         if waveChoice != ""
-            checklist := -1
-            array<int> pending = array.new<int>()
-            array.push(pending, shown)
-            int guard = 0
-            while array.size(pending) > 0 and guard < 64 and checklist < 0
-                guard += 1
-                int n = array.pop(pending)
-                int degree = patternDegree(n)
-                bool motive = array.get(nestFamily, n) == 1 or array.get(nestFamily, n) == 13 or array.get(nestFamily, n) == 14
-                int last = math.min(5, array.get(nestLen, n) - 1)
-                if last >= 1
-                    for wave = 1 to last
-                        if glyphOf(degree, wave, motive) == waveChoice
-                            checklist := n
-                for c = 0 to array.get(nestChildCount, n) - 1
-                    array.push(pending, nestChildAt(n, c))
-        string rules = checklist >= 0 ? ruleText(checklist) : "Wave " + waveChoice + " was not found."
+            checklist := waveChild(shown, waveChoice)
+        shownChecklistScore := checklist >= 0 ? array.get(nestScore, checklist) : na
+        string rules = checklist >= 0 ? ruleText(checklist, shown) : "Wave " + waveChoice + " was not found."
         liveText := liveText == "" ? rules : liveText + "\n" + rules
     if showTargets == "Selected" and not (shownTargetLow == shownTargetLow)
         liveText := liveText + "\nno target zone, targets Selected"
@@ -2717,5 +3121,20 @@ plot(shownChannels, "Channel count", display = display.data_window)
 plot(shownFibs, "Fib count", display = display.data_window)
 plot(shownContext, "Context count", display = display.data_window)
 plot(shownFibLevel, "Fib level", display = display.data_window)
+plot(array.size(shownFibLevels) > 0 ? array.get(shownFibLevels, 0) : na, "Fib level 1", display = display.data_window)
+plot(array.size(shownFibLevels) > 1 ? array.get(shownFibLevels, 1) : na, "Fib level 2", display = display.data_window)
+plot(array.size(shownFibLevels) > 2 ? array.get(shownFibLevels, 2) : na, "Fib level 3", display = display.data_window)
+plot(array.size(shownFibLevels) > 3 ? array.get(shownFibLevels, 3) : na, "Fib level 4", display = display.data_window)
+plot(array.size(shownFibLevels) > 4 ? array.get(shownFibLevels, 4) : na, "Fib level 5", display = display.data_window)
+plot(array.size(shownFibLevels) > 5 ? array.get(shownFibLevels, 5) : na, "Fib level 6", display = display.data_window)
+plot(array.size(shownFibLevels) > 6 ? array.get(shownFibLevels, 6) : na, "Fib level 7", display = display.data_window)
+plot(array.size(shownFibLevels) > 7 ? array.get(shownFibLevels, 7) : na, "Fib level 8", display = display.data_window)
+plot(array.size(shownFibLevels) > 8 ? array.get(shownFibLevels, 8) : na, "Fib level 9", display = display.data_window)
+plot(array.size(shownFibLevels) > 9 ? array.get(shownFibLevels, 9) : na, "Fib level 10", display = display.data_window)
+plot(array.size(shownFibLevels) > 10 ? array.get(shownFibLevels, 10) : na, "Fib level 11", display = display.data_window)
+plot(array.size(shownFibLevels) > 11 ? array.get(shownFibLevels, 11) : na, "Fib level 12", display = display.data_window)
+plot(array.size(shownFibLevels) > 12 ? array.get(shownFibLevels, 12) : na, "Fib level 13", display = display.data_window)
+plot(array.size(shownFibLevels) > 13 ? array.get(shownFibLevels, 13) : na, "Fib level 14", display = display.data_window)
+plot(shownChecklistScore, "Checklist score", display = display.data_window)
 plot(drawnInvalidation, "Drawn invalidation", display = display.data_window)
 plot(shownInvalidation, "Table invalidation", display = display.data_window)
