@@ -49,9 +49,10 @@ deg8 = input.bool(false, "Degree Cycle")
 deg9 = input.bool(false, "Degree Supercycle")
 deg10 = input.bool(false, "Degree Grand Supercycle")
 fixtureName = input.string("", "Fixture", options = ["", "CleanImpulse", "CleanImpulsePrefix", "CleanImpulseAppend", "GapImpulse", "SessionGap", "SuffixZigzag", "NestedImpulse", "DeclineThenCorrection", "DeepWave4", "ImpulseWave2Touch", "ImpulseWave3Tie", "ImpulseWave3Percent", "ImpulseWave4Wick", "ImpulseWave3Exceed", "ImpulseTruncatedFifth", "ImpulseBadSequence", "TextbookZigzag", "ZigzagBTouch", "ZigzagBBeyond", "BearishZigzagBTouch", "BearishZigzagBBeyond", "ShallowRetrace", "FlatFloor", "RegularFlat", "ExpandedFlat", "ExpandedTouch", "RunningFlat", "DoubleZigzag", "TripleZigzag", "ZigzagXTouch", "ZigzagXBeyond", "ContractingTriangle", "ExpandingTriangle", "BarrierTriangle", "RunningTriangle", "BothFlatTriangle", "DoubleThree", "TripleThree", "DirectionalPair", "ContractingDiagonal", "ExpandingDiagonal", "BearishContractingDiagonal"])
-countChoice = input.string("Primary", "Count", options = ["Primary", "Alternate"])
+countChoice = input.string("Preferred", "Count", options = ["Preferred", "Primary", "Alternate"])
+latticeChoice = input.string("", "Lattice count")
 showInvalidation = input.bool(true, "Show invalidation")
-showTargets = input.string("Off", "Show targets", options = ["Off", "Selected"])
+showTargets = input.string("Off", "Show targets", options = ["Off", "Selected", "Clusters", "Both"])
 waveChoice = input.string("", "Wave")
 showFibs = input.bool(false, "Show fibs")
 showChannels = input.bool(true, "Show channels")
@@ -586,6 +587,9 @@ var float drawnInvalidation = na
 var bool labelsCapped = false
 var line invalidationLine = na
 var box targetBox = na
+var array<box> clusterBoxes = array.new<box>()
+var array<int> latticeNodes = array.new<int>()
+var string latticeNotice = ""
 var table guideTable = table.new(position.bottom_left, 1, 1, bgcolor = color.new(color.black, 20), border_width = 1)
 var array<int> nestPool = array.new<int>()
 var array<int> nestFound = array.new<int>()
@@ -915,6 +919,310 @@ dropPassLines(string rules) =>
         kept := rules
     kept
 
+familyIdName(int family) =>
+    read.familyRule(family)
+
+latticePivotBars(int n) =>
+    string bars = ""
+    int len = n >= 0 and n < array.size(nestLen) ? array.get(nestLen, n) : 0
+    if len > 0
+        for slot = 0 to len - 1
+            int bar = score.nestBar(sceneScore, score.nestPivot(sceneScore, n, slot))
+            bars := bars == "" ? str.tostring(bar) : bars + "," + str.tostring(bar)
+    bars
+
+latticeId(int n) =>
+    int originBar = score.nestBar(sceneScore, array.get(nestOrigin, n))
+    int endBar = score.nestBar(sceneScore, array.get(nestEnd, n))
+    familyIdName(array.get(nestFamily, n)) + "|" + score.degreeName(array.get(nestDegree, n)) + "|" + str.tostring(originBar) + "|" + str.tostring(endBar) + "|" + latticePivotBars(n)
+
+sameLattice(int left, int right) =>
+    bool same = array.get(nestFamily, left) == array.get(nestFamily, right) and array.get(nestDir, left) == array.get(nestDir, right) and array.get(nestLen, left) == array.get(nestLen, right)
+    if same
+        same := score.nestBar(sceneScore, array.get(nestOrigin, left)) == score.nestBar(sceneScore, array.get(nestOrigin, right)) and score.nestBar(sceneScore, array.get(nestEnd, left)) == score.nestBar(sceneScore, array.get(nestEnd, right))
+    if same and array.get(nestLen, left) > 0
+        for slot = 0 to array.get(nestLen, left) - 1
+            if score.nestBar(sceneScore, score.nestPivot(sceneScore, left, slot)) != score.nestBar(sceneScore, score.nestPivot(sceneScore, right, slot))
+                same := false
+    same
+
+textBefore(string left, string right) =>
+    string alphabet = " ,-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz|"
+    bool before = false
+    int limit = math.min(str.length(left), str.length(right))
+    bool decided = false
+    if limit > 0
+        for i = 0 to limit - 1
+            if not decided
+                int a = str.pos(alphabet, str.substring(left, i, i + 1))
+                int b = str.pos(alphabet, str.substring(right, i, i + 1))
+                if a != b
+                    before := a < b
+                    decided := true
+    if not decided
+        before := str.length(left) < str.length(right)
+    before
+
+latticeBefore(int left, int right) =>
+    float leftRank = array.get(nestRank, left)
+    float rightRank = array.get(nestRank, right)
+    int leftOrigin = score.nestBar(sceneScore, array.get(nestOrigin, left))
+    int rightOrigin = score.nestBar(sceneScore, array.get(nestOrigin, right))
+    int leftEnd = score.nestBar(sceneScore, array.get(nestEnd, left))
+    int rightEnd = score.nestBar(sceneScore, array.get(nestEnd, right))
+    bool before = false
+    if leftRank != rightRank
+        before := leftRank > rightRank
+    else if leftOrigin != rightOrigin
+        before := leftOrigin < rightOrigin
+    else if score.familyOrder(array.get(nestFamily, left)) != score.familyOrder(array.get(nestFamily, right))
+        before := score.familyOrder(array.get(nestFamily, left)) < score.familyOrder(array.get(nestFamily, right))
+    else if leftEnd != rightEnd
+        before := leftEnd < rightEnd
+    else
+        before := textBefore(latticeId(left), latticeId(right))
+    before
+
+addLattice(int candidate) =>
+    bool known = false
+    int count = array.size(latticeNodes)
+    if count > 0
+        for i = 0 to count - 1
+            if sameLattice(array.get(latticeNodes, i), candidate)
+                known := true
+    if not known and array.size(latticeNodes) < 12
+        array.push(latticeNodes, candidate)
+    array.size(latticeNodes)
+
+measureFoundDegrees() =>
+    int count = array.size(nestFound)
+    if count > 0
+        for i = 0 to count - 1
+            int n = array.get(nestFound, i)
+            array.set(nestDegree, n, score.degreeFromPercent(score.largestPercent(sceneScore, n)))
+    if nestedIndex >= 0
+        score.relabelNest(sceneScore, nestedIndex, score.degreeFromPercent(score.largestPercent(sceneScore, nestedIndex)))
+        if alternateIndex >= 0
+            score.relabelNest(sceneScore, alternateIndex, score.degreeFromPercent(score.largestPercent(sceneScore, alternateIndex)))
+            score.relabelNest(sceneScore, nestedIndex, score.degreeFromPercent(score.largestPercent(sceneScore, nestedIndex)))
+    array.size(nestFound)
+
+buildLattice() =>
+    array.clear(latticeNodes)
+    if nestedIndex >= 0
+        addLattice(nestedIndex)
+        if alternateIndex >= 0
+            addLattice(alternateIndex)
+        int latestBar = array.size(swingBar) > 0 ? array.get(swingBar, array.size(swingBar) - 1) : -1
+        float latestPrice = array.size(swingPrice) > 0 ? array.get(swingPrice, array.size(swingPrice) - 1) : na
+        array<int> alive = array.new<int>()
+        int found = array.size(nestFound)
+        if found > 0
+            for i = 0 to found - 1
+                int n = array.get(nestFound, i)
+                if not score.touchedCount(sceneScore, n)
+                    array.push(alive, n)
+        array<int> ranked = array.copy(alive)
+        int rankedCount = array.size(ranked)
+        if rankedCount > 1
+            for i = 1 to rankedCount - 1
+                int value = array.get(ranked, i)
+                int place = i
+                while place > 0 and latticeBefore(value, array.get(ranked, place - 1))
+                    array.set(ranked, place, array.get(ranked, place - 1))
+                    place -= 1
+                array.set(ranked, place, value)
+        if rankedCount > 0
+            for i = 0 to rankedCount - 1
+                int n = array.get(ranked, i)
+                if score.endsOnLatest(sceneScore, n, latestBar, latestPrice)
+                    addLattice(n)
+        for degree = 0 to 10
+            int best = -1
+            if rankedCount > 0
+                for i = 0 to rankedCount - 1
+                    int n = array.get(ranked, i)
+                    if best < 0 and array.get(nestPhase, n) == 0 and array.get(nestDegree, n) == degree
+                        best := n
+            if best >= 0
+                addLattice(best)
+    array.size(latticeNodes)
+
+trendName(int n) =>
+    int family = array.get(nestFamily, n)
+    int direction = array.get(nestDir, n)
+    string trend = "Neutral"
+    if family >= 8 and family <= 12
+        trend := "Neutral"
+    else if family == 2 or family == 3 or family == 4 or (family >= 5 and family <= 7)
+        trend := direction > 0 ? "Down" : "Up"
+    else if family == 1 or family == 13 or family == 14
+        trend := direction > 0 ? "Up" : "Down"
+    trend
+
+phaseKey(int phase) =>
+    phase == 1 ? "Wave1" : phase == 2 ? "Wave2" : phase == 3 ? "Wave3" : phase == 4 ? "Wave4" : phase == 5 ? "Wave5" : phase == 6 ? "WaveA" : phase == 7 ? "WaveB" : phase == 8 ? "WaveC" : phase == 9 ? "WaveD" : phase == 10 ? "WaveE" : phase == 11 ? "Connector" : "Complete"
+
+storedTimeAC(int n) =>
+    bool stored = false
+    if n >= 0 and n < array.size(nestFamily)
+        int family = array.get(nestFamily, n)
+        int len = array.get(nestLen, n)
+        if (family == 2 or (family >= 5 and family <= 7)) and len >= 4
+            stored := true
+        int kids = n < array.size(nestChildCount) ? array.get(nestChildCount, n) : 0
+        int childStart = n < array.size(nestChildStart) ? array.get(nestChildStart, n) : -1
+        if not stored and kids > 0 and childStart >= 0
+            for c = 0 to kids - 1
+                int child = childStart + c < array.size(nestChild) ? array.get(nestChild, childStart + c) : -1
+                if child >= 0 and child < array.size(nestFamily)
+                    int childFamily = array.get(nestFamily, child)
+                    int childLen = array.get(nestLen, child)
+                    if (childFamily == 2 or (childFamily >= 5 and childFamily <= 7)) and childLen >= 4
+                        stored := true
+                    int grand = child < array.size(nestChildCount) ? array.get(nestChildCount, child) : 0
+                    int grandStart = child < array.size(nestChildStart) ? array.get(nestChildStart, child) : -1
+                    if not stored and grand > 0 and grandStart >= 0
+                        for g = 0 to grand - 1
+                            int node = grandStart + g < array.size(nestChild) ? array.get(nestChild, grandStart + g) : -1
+                            if node >= 0 and node < array.size(nestFamily)
+                                int nodeFamily = array.get(nestFamily, node)
+                                int nodeLen = array.get(nestLen, node)
+                                if (nodeFamily == 2 or (nodeFamily >= 5 and nodeFamily <= 7)) and nodeLen >= 4
+                                    stored := true
+    stored
+
+comboVisitBars(int n) =>
+    int duration = 0
+    if storedTimeAC(n)
+        int kids = n < array.size(nestChildCount) ? array.get(nestChildCount, n) : 0
+        int childStart = n < array.size(nestChildStart) ? array.get(nestChildStart, n) : -1
+        int chosen = -1
+        if kids > 0 and childStart >= 0
+            for c = 0 to kids - 1
+                int slot = kids - 1 - c
+                int child = childStart + slot < array.size(nestChild) ? array.get(nestChild, childStart + slot) : -1
+                if chosen < 0 and child >= 0 and child < array.size(nestEnd) and phase.swingDevelopingAt(scenePhase, array.get(nestEnd, child)) == 0
+                    chosen := child
+            if chosen < 0
+                int lastChild = childStart + kids - 1 < array.size(nestChild) ? array.get(nestChild, childStart + kids - 1) : -1
+                chosen := lastChild
+        if chosen >= 0 and chosen < array.size(nestOrigin) and chosen < array.size(nestEnd)
+            int measured = score.nestBar(sceneScore, array.get(nestEnd, chosen)) - score.nestBar(sceneScore, array.get(nestOrigin, chosen))
+            if measured > 0
+                duration := math.max(math.round(measured * 0.618), math.max(measured, math.round(measured * 1.618)))
+                if phase.phaseOpen(scenePhase, n)
+                    duration += 1
+    duration
+
+clusterVisitBars(int n) =>
+    int family = n >= 0 and n < array.size(nestFamily) ? array.get(nestFamily, n) : 0
+    family == 3 or family == 4 or family == 11 or family == 12 ? comboVisitBars(n) : phase.visitBars(scenePhase, n)
+
+nearTarget(int n) =>
+    array<float> bounds = array.new<float>()
+    phase.chooseTarget(scenePhase, n, bounds)
+    float boundLow = array.get(bounds, 0)
+    float boundHigh = array.get(bounds, 1)
+    float price = na
+    if boundLow == boundLow and boundHigh == boundHigh
+        float endPrice = score.nestPivotPrice(sceneScore, n, array.get(nestLen, n) - 1)
+        price := math.abs(boundLow - endPrice) <= math.abs(boundHigh - endPrice) ? boundLow : boundHigh
+    price
+
+latticeText() =>
+    string rows = ""
+    int count = array.size(latticeNodes)
+    if count > 0
+        rows := "Lattice " + str.tostring(count)
+        for i = 0 to count - 1
+            int n = array.get(latticeNodes, i)
+            float inv = phase.invalidationOf(scenePhase, n)
+            string invText = inv == inv ? str.tostring(inv, priceFormat) : "none"
+            rows := rows + "\n" + latticeId(n) + " " + read.familyTitle(array.get(nestFamily, n)) + " " + score.degreeName(array.get(nestDegree, n)) + " " + str.tostring(array.get(nestScore, n), "0.##") + " inv " + invText + " next " + phase.nextName(phase.nextCode(scenePhase, n)) + " " + trendName(n)
+        for degree = 0 to 10
+            int members = 0
+            if count > 0
+                for i = 0 to count - 1
+                    if array.get(nestDegree, array.get(latticeNodes, i)) == degree
+                        members += 1
+            if members > 0
+                string prevalent = ""
+                int agree = 0
+                for phaseCode = 0 to 11
+                    int hits = 0
+                    for i = 0 to count - 1
+                        int n = array.get(latticeNodes, i)
+                        if array.get(nestDegree, n) == degree and array.get(nestPhase, n) == phaseCode
+                            hits += 1
+                    if hits > agree
+                        agree := hits
+                        prevalent := phaseKey(phaseCode)
+                int up = 0
+                int down = 0
+                for i = 0 to count - 1
+                    int n = array.get(latticeNodes, i)
+                    if array.get(nestDegree, n) == degree
+                        string trend = trendName(n)
+                        if trend == "Up"
+                            up += 1
+                        else if trend == "Down"
+                            down += 1
+                int directional = up + down
+                string consensus = "Split"
+                if directional > 0 and up > directional / 2.0
+                    consensus := "Up"
+                else if directional > 0 and down > directional / 2.0
+                    consensus := "Down"
+                int preferred = -1
+                if nestedIndex >= 0 and array.get(nestDegree, nestedIndex) == degree
+                    preferred := nestedIndex
+                else
+                    float bestRank = na
+                    string bestId = ""
+                    for i = 0 to count - 1
+                        int n = array.get(latticeNodes, i)
+                        if array.get(nestDegree, n) == degree
+                            float rank = array.get(nestRank, n)
+                            string id = latticeId(n)
+                            if preferred < 0 or rank > bestRank or (rank == bestRank and textBefore(id, bestId))
+                                preferred := n
+                                bestRank := rank
+                                bestId := id
+                float exitPrice = preferred >= 0 ? phase.invalidationOf(scenePhase, preferred) : na
+                float target = na
+                if consensus == "Up" or consensus == "Down"
+                    array<float> prices = array.new<float>()
+                    for i = 0 to count - 1
+                        int n = array.get(latticeNodes, i)
+                        if array.get(nestDegree, n) == degree and trendName(n) == consensus
+                            float price = nearTarget(n)
+                            if price == price
+                                array.push(prices, price)
+                    int priceCount = array.size(prices)
+                    if priceCount > 1
+                        for i = 1 to priceCount - 1
+                            float value = array.get(prices, i)
+                            int place = i
+                            while place > 0 and array.get(prices, place - 1) > value
+                                array.set(prices, place, array.get(prices, place - 1))
+                                place -= 1
+                            array.set(prices, place, value)
+                    if priceCount > 0
+                        int mid = math.floor(priceCount / 2)
+                        target := priceCount % 2 == 1 ? array.get(prices, mid) : (array.get(prices, mid - 1) + array.get(prices, mid)) / 2.0
+                float lastPrice = array.size(analysisClose) > 0 ? array.get(analysisClose, array.size(analysisClose) - 1) : na
+                float reward = na
+                if lastPrice == lastPrice and target == target and exitPrice == exitPrice
+                    float risk = math.abs(lastPrice - exitPrice)
+                    if risk > 0
+                        reward := math.abs(target - lastPrice) / risk
+                string targetText = target == target ? str.tostring(target, priceFormat) : "none"
+                string exitText = exitPrice == exitPrice ? str.tostring(exitPrice, priceFormat) : "none"
+                string rewardText = reward == reward ? str.tostring(reward, "0.##") : "none"
+                rows := rows + "\nProposal " + score.degreeName(degree) + " " + prevalent + " " + str.tostring(agree) + "/" + str.tostring(members) + " " + consensus + " target " + targetText + " exit " + exitText + " R/R " + rewardText
+    rows
+
 pivotPlot(int slot) =>
     float bar = na
     if shownCount >= 0 and shownCount < array.size(nestLen) and array.get(nestLen, shownCount) > slot
@@ -1181,6 +1489,7 @@ if runZigZag
                 if alternateIndex >= 0
                     score.relabelNest(sceneScore, alternateIndex, score.degreeFromPercent(score.largestPercent(sceneScore, alternateIndex)))
                     score.relabelNest(sceneScore, nestedIndex, measuredDegree)
+                measureFoundDegrees()
             else
                 depthNotice := depthNotice == "" ? "Nested waves were not found. Showing the depth 1 count." : depthNotice + " Nested waves were not found. Showing the depth 1 count."
                 shownDepth := 1
@@ -1210,6 +1519,7 @@ if runZigZag
                 if alternateIndex >= 0
                     score.relabelNest(sceneScore, alternateIndex, score.degreeFromPercent(score.largestPercent(sceneScore, alternateIndex)))
                     score.relabelNest(sceneScore, nestedIndex, measuredDegree)
+                measureFoundDegrees()
         shownScore := nestedIndex >= 0 ? array.get(nestScore, nestedIndex) : na
         if measuredDegree >= 0 and measuredDegree != anchorIndex
             string degreeNotice = "Measured degree " + score.degreeName(measuredDegree) + ". Requested anchor " + score.degreeName(anchorIndex) + "."
@@ -1228,7 +1538,22 @@ if barstate.islast
     sceneScore := score.Scene.new(swingBar, swingPrice, swingDeveloping, analysisClose, analysisVolume, scoreAtr, scoreTick, scoreVolume, logScale ? 1 : 0, corrFamily, corrDir, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3, impulseDir, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, majorBar, endpointBar, recoverBar, recoverPrice, foundBucketStart, foundBucket, poolBucketStart, poolBucket)
     scenePhase := phase.Scene.new(atrLength, atrMultiple, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisHigh, analysisLow, analysisClose, scoreAtr, scoreTick, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, recoverBar, recoverPrice)
     sceneRead := read.Scene.new(fixtureName, showFibs, showChannels, channelDegree, showWaveLines, showContext, fontSize, labelPlate, labelText, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisClose, analysisVolume, scoreAtr, scoreTick, waveLines, waveLabels, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestRunning, nestScore, nestPhase, shownFibLevels, nestFound, recoverBar, recoverPrice, presetMask, priceFormat)
-    shownCount := countChoice == "Alternate" and alternateIndex >= 0 ? alternateIndex : nestedIndex
+    buildLattice()
+    latticeNotice := ""
+    shownCount := nestedIndex
+    if countChoice == "Alternate" and alternateIndex >= 0
+        shownCount := alternateIndex
+    string wantedLattice = str.trim(latticeChoice)
+    if wantedLattice != ""
+        shownCount := -1
+        latticeNotice := "Lattice count was not found."
+        int latticeSize = array.size(latticeNodes)
+        if latticeSize > 0
+            for i = 0 to latticeSize - 1
+                int member = array.get(latticeNodes, i)
+                if latticeId(member) == wantedLattice
+                    shownCount := member
+                    latticeNotice := ""
     if shownCount >= 0 and (shownCount >= array.size(nestFamily) or shownCount >= array.size(nestPhase) or shownCount >= array.size(nestLen) or shownCount >= array.size(nestOrigin) or shownCount >= array.size(nestEnd) or shownCount >= array.size(nestDir) or shownCount >= array.size(nestScore))
         shownCount := -1
         nestedIndex := -1
@@ -1256,6 +1581,10 @@ if barstate.islast
     if not na(targetBox)
         box.delete(targetBox)
         targetBox := na
+    if array.size(clusterBoxes) > 0
+        for i = 0 to array.size(clusterBoxes) - 1
+            box.delete(array.get(clusterBoxes, i))
+        array.clear(clusterBoxes)
     shownInvalidation := phase.invalidationOf(scenePhase, shown)
     shownCap := phase.capOf(scenePhase, shown)
     shownPhase := shown >= 0 and shown < array.size(nestPhase) ? array.get(nestPhase, shown) : 0
@@ -1277,7 +1606,7 @@ if barstate.islast
         if originBar >= 0 and originBar < array.size(analysisTime) and not na(originTime) and not na(lastTime)
             invalidationLine := line.new(originTime, shownInvalidation, lastTime, shownInvalidation, xloc = xloc.bar_time, color = color.new(color.rgb(255, 69, 0), 37), width = 1, style = line.style_dotted)
     drawnInvalidation := invalidationLine == invalidationLine ? shownInvalidation : na
-    if shown >= 0 and showTargets == "Selected" and shownTargetLow == shownTargetLow and array.size(analysisTime) > 0
+    if shown >= 0 and (showTargets == "Selected" or showTargets == "Both") and shownTargetLow == shownTargetLow and array.size(analysisTime) > 0
         int last = array.size(analysisTime) - 1
         int window = phase.visitBars(scenePhase, shown)
         int right = math.min(last + math.max(window, 1), last + 500)
@@ -1297,6 +1626,176 @@ if barstate.islast
         int step = last > 0 ? array.get(analysisTime, last) - array.get(analysisTime, last - 1) : 60000
         int rightTime = right <= last ? array.get(analysisTime, right) : array.get(analysisTime, last) + step * (right - last)
         targetBox := box.new(leftTime, shownTargetHigh, rightTime, shownTargetLow, xloc = xloc.bar_time, border_color = color.teal, bgcolor = color.new(color.teal, 85))
+    if (showTargets == "Clusters" or showTargets == "Both") and array.size(latticeNodes) > 0 and array.size(analysisTime) > 0
+        float tolerance = math.max(2.0 * scoreTick, scoreAtr > 0 ? 0.1 * scoreAtr : 0.0)
+        int lastBar = array.size(analysisTime) - 1
+        for directionPass = 0 to 1
+            string wantedTrend = directionPass == 0 ? "Up" : "Down"
+            array<int> clusterNodes = array.new<int>()
+            array<float> clusterRep = array.new<float>()
+            array<float> clusterLow = array.new<float>()
+            array<float> clusterHigh = array.new<float>()
+            array<int> clusterStart = array.new<int>()
+            array<int> clusterEnd = array.new<int>()
+            array<int> clusterWindow = array.new<int>()
+            array<int> clusterTimed = array.new<int>()
+            int latticeSize = array.size(latticeNodes)
+            for i = 0 to latticeSize - 1
+                int n = array.get(latticeNodes, i)
+                if trendName(n) == wantedTrend
+                    array<float> bounds = array.new<float>()
+                    phase.chooseTarget(scenePhase, n, bounds)
+                    float boundLow = array.get(bounds, 0)
+                    float boundHigh = array.get(bounds, 1)
+                    if boundLow == boundLow and boundHigh == boundHigh
+                        float endPrice = score.nestPivotPrice(sceneScore, n, array.get(nestLen, n) - 1)
+                        float rep = math.abs(boundLow - endPrice) <= math.abs(boundHigh - endPrice) ? boundLow : boundHigh
+                        int window = clusterVisitBars(n)
+                        int confirmed = score.nestBar(sceneScore, array.get(nestEnd, n))
+                        int slot = array.get(nestLen, n) - 1
+                        while slot >= 0
+                            if phase.swingDevelopingAt(scenePhase, score.nestPivot(sceneScore, n, slot)) == 0
+                                confirmed := score.nestBar(sceneScore, score.nestPivot(sceneScore, n, slot))
+                                slot := -1
+                            else
+                                slot := slot - 1
+                        array.push(clusterNodes, n)
+                        array.push(clusterRep, rep)
+                        array.push(clusterLow, math.min(low, high))
+                        array.push(clusterHigh, math.max(low, high))
+                        array.push(clusterStart, confirmed)
+                        array.push(clusterTimed, window > 0 ? 1 : 0)
+                        array.push(clusterWindow, window > 0 ? window : 0)
+                        array.push(clusterEnd, window > 0 ? confirmed + window : confirmed)
+            int memberCount = array.size(clusterNodes)
+            if memberCount > 0
+                array<int> priceOrder = array.new<int>()
+                for i = 0 to memberCount - 1
+                    array.push(priceOrder, i)
+                if memberCount > 1
+                    for i = 1 to memberCount - 1
+                        int value = array.get(priceOrder, i)
+                        int place = i
+                        while place > 0 and (array.get(clusterRep, value) < array.get(clusterRep, array.get(priceOrder, place - 1)) or (array.get(clusterRep, value) == array.get(clusterRep, array.get(priceOrder, place - 1)) and textBefore(latticeId(array.get(clusterNodes, value)), latticeId(array.get(clusterNodes, array.get(priceOrder, place - 1))))))
+                            array.set(priceOrder, place, array.get(priceOrder, place - 1))
+                            place -= 1
+                        array.set(priceOrder, place, value)
+                array<int> priceGroup = array.new<int>()
+                int priceGroups = 0
+                for i = 0 to memberCount - 1
+                    array.push(priceGroup, -1)
+                for oi = 0 to memberCount - 1
+                    int item = array.get(priceOrder, oi)
+                    int home = -1
+                    if priceGroups > 0
+                        for g = 0 to priceGroups - 1
+                            bool fits = true
+                            for j = 0 to memberCount - 1
+                                if array.get(priceGroup, j) == g and math.abs(array.get(clusterRep, j) - array.get(clusterRep, item)) > tolerance
+                                    fits := false
+                            if home < 0 and fits
+                                home := g
+                    if home < 0
+                        home := priceGroups
+                        priceGroups += 1
+                    array.set(priceGroup, item, home)
+                array<int> timeGroup = array.new<int>()
+                for i = 0 to memberCount - 1
+                    array.push(timeGroup, -1)
+                array<float> windows = array.new<float>()
+                for i = 0 to memberCount - 1
+                    if array.get(clusterTimed, i) == 1
+                        array.push(windows, array.get(clusterWindow, i))
+                float medianWindow = 0.0
+                int windowCount = array.size(windows)
+                if windowCount > 1
+                    for i = 1 to windowCount - 1
+                        float value = array.get(windows, i)
+                        int place = i
+                        while place > 0 and array.get(windows, place - 1) > value
+                            array.set(windows, place, array.get(windows, place - 1))
+                            place -= 1
+                        array.set(windows, place, value)
+                if windowCount > 0
+                    int mid = math.floor(windowCount / 2)
+                    medianWindow := windowCount % 2 == 1 ? array.get(windows, mid) : (array.get(windows, mid - 1) + array.get(windows, mid)) / 2.0
+                float startTolerance = math.max(2.0, 0.1 * medianWindow)
+                array<int> timeOrder = array.new<int>()
+                for i = 0 to memberCount - 1
+                    if array.get(clusterTimed, i) == 1
+                        array.push(timeOrder, i)
+                int timedCount = array.size(timeOrder)
+                if timedCount > 1
+                    for i = 1 to timedCount - 1
+                        int value = array.get(timeOrder, i)
+                        int place = i
+                        while place > 0 and (array.get(clusterStart, value) < array.get(clusterStart, array.get(timeOrder, place - 1)) or (array.get(clusterStart, value) == array.get(clusterStart, array.get(timeOrder, place - 1)) and textBefore(latticeId(array.get(clusterNodes, value)), latticeId(array.get(clusterNodes, array.get(timeOrder, place - 1))))))
+                            array.set(timeOrder, place, array.get(timeOrder, place - 1))
+                            place -= 1
+                        array.set(timeOrder, place, value)
+                int timeGroups = 0
+                if timedCount > 0
+                    for oi = 0 to timedCount - 1
+                        int item = array.get(timeOrder, oi)
+                        int home = -1
+                        if timeGroups > 0
+                            for g = 0 to timeGroups - 1
+                                bool fits = true
+                                for j = 0 to memberCount - 1
+                                    if array.get(timeGroup, j) == g
+                                        bool overlap = array.get(clusterStart, j) <= array.get(clusterEnd, item) and array.get(clusterStart, item) <= array.get(clusterEnd, j)
+                                        bool closeStart = math.abs(array.get(clusterStart, j) - array.get(clusterStart, item)) <= startTolerance
+                                        if not overlap and not closeStart
+                                            fits := false
+                                if home < 0 and fits
+                                    home := g
+                        if home < 0
+                            home := timeGroups
+                            timeGroups += 1
+                        array.set(timeGroup, item, home)
+                bool anyUntimed = false
+                for i = 0 to memberCount - 1
+                    if array.get(clusterTimed, i) == 0
+                        anyUntimed := true
+                        array.set(timeGroup, i, timeGroups)
+                if anyUntimed
+                    timeGroups += 1
+                if priceGroups > 0 and timeGroups > 0
+                    for pg = 0 to priceGroups - 1
+                        for tg = 0 to timeGroups - 1
+                            float bandLow = na
+                            float bandHigh = na
+                            int minStart = -1
+                            int maxStart = -1
+                            int minEnd = -1
+                            int maxEnd = -1
+                            int overlapCount = 0
+                            bool allTimed = true
+                            for i = 0 to memberCount - 1
+                                if array.get(priceGroup, i) == pg and array.get(timeGroup, i) == tg
+                                    overlapCount += 1
+                                    bandLow := bandLow == bandLow ? math.min(bandLow, array.get(clusterLow, i)) : array.get(clusterLow, i)
+                                    bandHigh := bandHigh == bandHigh ? math.max(bandHigh, array.get(clusterHigh, i)) : array.get(clusterHigh, i)
+                                    if array.get(clusterTimed, i) == 0
+                                        allTimed := false
+                                    int startBar = array.get(clusterStart, i)
+                                    int endBar = array.get(clusterEnd, i)
+                                    minStart := minStart < 0 ? startBar : math.min(minStart, startBar)
+                                    maxStart := maxStart < 0 ? startBar : math.max(maxStart, startBar)
+                                    minEnd := minEnd < 0 ? endBar : math.min(minEnd, endBar)
+                                    maxEnd := maxEnd < 0 ? endBar : math.max(maxEnd, endBar)
+                            int bandLeft = maxStart
+                            int bandRight = allTimed ? minEnd : maxStart
+                            if overlapCount > 0 and bandLow == bandLow
+                                if allTimed and bandRight < bandLeft
+                                    bandLeft := minStart
+                                    bandRight := maxEnd
+                                int left = math.min(math.max(bandLeft, 0), lastBar)
+                                int right = math.min(math.max(bandRight, left), lastBar + 500)
+                                int leftTime = array.get(analysisTime, left)
+                                int step = lastBar > 0 ? array.get(analysisTime, lastBar) - array.get(analysisTime, lastBar - 1) : 60000
+                                int rightTime = right <= lastBar ? array.get(analysisTime, right) : array.get(analysisTime, lastBar) + step * (right - lastBar)
+                                array.push(clusterBoxes, box.new(leftTime, bandHigh, rightTime, bandLow, xloc = xloc.bar_time, border_color = color.new(color.teal, 40), bgcolor = color.new(color.teal, 92)))
     string liveText = ""
     if showChartReading
         liveText := nestedIndex < 0 ? "no count" : phase.phaseName(shownPhase) + "\nInvalidation " + (shownInvalidation == shownInvalidation ? str.tostring(shownInvalidation, priceFormat) + " " + phase.ruleName(scenePhase, shown) : "none") + "\nNext: " + phase.nextName(shownNext)
@@ -1326,10 +1825,15 @@ if barstate.islast
         else
             shownChecklistScore := na
         liveText := liveText == "" ? rules : liveText + "\n" + rules
-    if showTargets == "Selected" and not (shownTargetLow == shownTargetLow)
+    if (showTargets == "Selected" or showTargets == "Both") and not (shownTargetLow == shownTargetLow)
         liveText := liveText + "\nno target zone, targets Selected"
-    else if showTargets == "Selected"
+    else if showTargets == "Selected" or showTargets == "Both"
         liveText := liveText + "\ntargets Selected"
+    string latticeRows = latticeText()
+    if latticeRows != ""
+        liveText := liveText == "" ? latticeRows : liveText + "\n" + latticeRows
+    if latticeNotice != ""
+        liveText := liveText == "" ? latticeNotice : liveText + "\n" + latticeNotice
     if sessionNotice != ""
         liveText := liveText == "" ? sessionNotice : liveText + "\n" + sessionNotice
     if spanNotice != ""
@@ -1354,6 +1858,7 @@ plot(plotEndBar, "Primary end", display = display.data_window)
 plot(primaryFamily, "Primary family", display = display.data_window)
 plot(measuredDegree, "Measured degree", display = display.data_window)
 plot(shownDepth, "Shown depth", display = display.data_window)
+plot(array.size(latticeNodes), "Lattice count", display = display.data_window)
 plot(shownPhase, "Primary phase", display = display.data_window)
 plot(shownInvalidation, "Primary invalidation", display = display.data_window)
 plot(shownCap, "Primary cap", display = display.data_window)

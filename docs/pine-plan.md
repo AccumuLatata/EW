@@ -123,7 +123,7 @@ Each row is the compiled growth if that pull request’s new code landed in the 
 | --- | --- | --- |
 | TV-13 session, presets, degree visibility | 4,000 to 7,000 | Session filter and the Last N window stay in the indicator, about 2,000. Visibility checks and the price format join `ElliottWaveRead`, published as `/2` from the same path. Read `/1` stays unchanged. |
 | TV-14 strict switches, log length, span | 6,000 to 10,000 | Span slice stays in the indicator, about 1,500. Strict and log measurement go to `ElliottWaveScanStrict` and `ElliottWaveNestStrict`. Orthodox keeps Scan `/1`. The live loop pins Nest `/3`. |
-| TV-15 lattice table and clusters | 6,000 to 10,000 | `ElliottWaveRead`. The indicator adds the inputs and one table append. |
+| TV-15 lattice table and clusters | 6,000 to 10,000 | The lattice helpers stay in the indicator. `ElliottWaveRead/3` is already published, and a Read `/4` pin would block the lattice until that publication. The indicator still imports Read `/3`. If a later compile measures the indicator above 85,000, the lattice helpers move to Read. |
 | TV-16 pins and forced pivots | 3,000 to 5,000 | Zigzag change stays in the indicator unless the indicator measurement passes 85,000. Then the zigzag moves to a new swing library in that pull request. |
 | TV-17 higher-timeframe bias | 3,000 to 6,000 | Bar aggregation stays in the indicator, about 1,500. The second analysis calls the existing libraries. |
 | TV-18 analyst check and deepen | 4,000 to 8,000 | The family check and the deepen search join `ElliottWaveScore`. |
@@ -166,7 +166,7 @@ The import path is the expected path after a private publication. The publisher 
 | --- | --- | --- | --- | --- | --- |
 | ElliottWaveScore | `pine/libraries/ElliottWaveScore.pine` | `Accumu_Latata/ElliottWaveScore/1` | TV-12 | Scoring, guideline fill, nested pool, selection, degree, and the price helpers those functions call | 55,000 to 70,000 |
 | ElliottWavePhase | `pine/libraries/ElliottWavePhase.pine` | `Accumu_Latata/ElliottWavePhase/1` | TV-12 | Phase, invalidation, cap, next wave, targets, visit window, and the helpers those functions call | 30,000 to 45,000 |
-| ElliottWaveRead | `pine/libraries/ElliottWaveRead.pine` | `Accumu_Latata/ElliottWaveRead/1` | TV-12 | Glyphs, labels, wave lines, channels, fibs, context paint, checklist text, wave filter | 50,000 to 60,000 now; 65,000 to 75,000 after TV-15 |
+| ElliottWaveRead | `pine/libraries/ElliottWaveRead.pine` | `Accumu_Latata/ElliottWaveRead/1` | TV-12 | Glyphs, labels, wave lines, channels, fibs, context paint, checklist text, wave filter | 50,000 to 60,000. TV-15 leaves Read unchanged. |
 | ElliottWaveScanStrict | `pine/libraries/ElliottWaveScanStrict.pine` | `Accumu_Latata/ElliottWaveScanStrict/1` | TV-14 | Copy of the Scan source, plus the Strict impulse filter. Scan `/1` stays imported for Orthodox. Log length lives in Score `/3`. | Scan size plus 4,000 to 8,000 |
 | ElliottWaveNestStrict | `pine/libraries/ElliottWaveNestStrict.pine` | `Accumu_Latata/ElliottWaveNestStrict/1` | TV-14 | Copy of the Nest source, plus the nested checks Strict needs. Nest `/3` stays imported for the chain. | Nest size plus 3,000 to 6,000 |
 | ElliottWaveHold | `pine/libraries/ElliottWaveHold.pine` | `Accumu_Latata/ElliottWaveHold/1` | TV-19 | Hold text, hold update, scenarios, change log, pivot correction, pasted frame | 30,000 to 50,000 |
@@ -668,7 +668,7 @@ In scope:
 - Switching the shown count reads the stored lattice. The pivot bars of the primary do not change.
 - The table lists each lattice member: id, family, degree, normalized score, invalidation, next wave, implied trend.
 - DAY-28 summary rows, one per assembled degree: prevalent wave, agreement share, consensus trend, near target, exit, and reward divided by risk. Split means neither Up nor Down has a majority. The table formats stored values. It does not rescore.
-- Consensus clusters, DAY-29, drawn only when Show targets is Clusters or Both. Show targets modes are Off, Selected, Clusters, and Both. Default stays Off.
+- Consensus clusters, DAY-29, drawn only when Show targets is Clusters or Both. Show targets modes are Off, Selected, Clusters, and Both. Default stays Off. Cluster windows for a combination use the last confirmed child span. `ElliottWavePhase/1` stays frozen, so that combination window is computed in the indicator.
 - NestedImpulse at depth 3 keeps the nested impulse as primary. The lattice has more than two members when the C# lattice does.
 
 Out of scope: drawing every lattice count at once, screener, bias reorder.
