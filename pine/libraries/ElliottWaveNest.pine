@@ -436,10 +436,29 @@ pricesClear(Book book, int child, int direction, float bound) =>
 
 findPivotMatch(Book book, int family, int direction, array<int> bars) =>
     int found = -1
-    int count = array.size(book.nestPool)
-    if count > 0
-        for i = 0 to count - 1
-            int n = array.get(book.nestPool, i)
+    int origin = -1
+    int swings = array.size(book.swingBar)
+    if swings > 0 and array.size(bars) > 0
+        for i = 0 to swings - 1
+            if origin < 0 and array.get(book.swingBar, i) == array.get(bars, 0)
+                origin := i
+    int start = origin >= 0 and origin + 1 < array.size(book.poolBucketStart) ? array.get(book.poolBucketStart, origin) : 0
+    int stop = origin >= 0 and origin + 1 < array.size(book.poolBucketStart) ? array.get(book.poolBucketStart, origin + 1) : 0
+    if origin < 0
+        int count = array.size(book.nestPool)
+        if count > 0
+            for i = 0 to count - 1
+                int n = array.get(book.nestPool, i)
+                if found < 0 and array.get(book.nestFamily, n) == family and array.get(book.nestDir, n) == direction and array.get(book.nestLen, n) == array.size(bars)
+                    bool same = true
+                    for slot = 0 to array.size(bars) - 1
+                        if array.get(book.swingBar, nestPivot(book, n, slot)) != array.get(bars, slot)
+                            same := false
+                    if same
+                        found := n
+    else if start < stop
+        for p = start to stop - 1
+            int n = array.get(book.poolBucket, p)
             if found < 0 and array.get(book.nestFamily, n) == family and array.get(book.nestDir, n) == direction and array.get(book.nestLen, n) == array.size(bars)
                 bool same = true
                 for slot = 0 to array.size(bars) - 1
@@ -496,34 +515,35 @@ slotFor(Book book, int mode, int leg) =>
 legAllowed(Book book, int mode, int slot, int child) =>
     mode == 5 ? looseDiagonal(book, slot, child) : mode == 1 ? structureAllows(book, 1, slot, child, 0) : mode == 2 ? structureAllows(book, 2, slot, child, 0) : mode == 3 ? structureAllows(book, 5, slot, child, 0) : structureAllows(book, 8, slot, child, 0)
 
-impulsePrefix(Book book, array<int> legs, int direction) =>
-    bool ok = true
-    int count = array.size(legs)
-    if count >= 2
-        float origin = array.get(book.swingPrice, array.get(book.nestOrigin, array.get(legs, 0)))
-        float wave1 = array.get(book.swingPrice, array.get(book.nestEnd, array.get(legs, 0)))
-        for i = 1 to count - 1
-            float finish = array.get(book.swingPrice, array.get(book.nestEnd, array.get(legs, i)))
-            if i == 1 and (direction > 0 ? not priceGreater(book, finish, origin) : not priceLess(book, finish, origin))
-                ok := false
-            if (i == 2 or i == 3) and (direction > 0 ? not priceGreater(book, finish, wave1) : not priceLess(book, finish, wave1))
-                ok := false
-    ok
-
 rebuildBuckets(Book book, array<int> starts, array<int> bucket, array<int> source) =>
     array.clear(starts)
     array.clear(bucket)
     int swings = array.size(book.swingBar)
     if swings > 0
+        array<int> counts = array.new<int>(swings, 0)
+        int count = array.size(source)
+        if count > 0
+            for n = 0 to count - 1
+                int origin = array.get(book.nestOrigin, array.get(source, n))
+                if origin >= 0 and origin < swings
+                    array.set(counts, origin, array.get(counts, origin) + 1)
+        int running = 0
         for i = 0 to swings - 1
-            array.push(starts, array.size(bucket))
-            int count = array.size(source)
-            if count > 0
-                for n = 0 to count - 1
-                    int index = array.get(source, n)
-                    if array.get(book.nestOrigin, index) == i
-                        array.push(bucket, index)
-        array.push(starts, array.size(bucket))
+            array.push(starts, running)
+            running += array.get(counts, i)
+        array.push(starts, running)
+        array<int> cursor = array.copy(starts)
+        if running > 0
+            for n = 0 to running - 1
+                array.push(bucket, -1)
+        if count > 0
+            for n = 0 to count - 1
+                int index = array.get(source, n)
+                int origin = array.get(book.nestOrigin, index)
+                if origin >= 0 and origin < swings
+                    int slot = array.get(cursor, origin)
+                    array.set(bucket, slot, index)
+                    array.set(cursor, origin, slot + 1)
     true
 
 rebuildPoolBuckets(Book book) =>
@@ -618,6 +638,95 @@ addBeamIndexed(array<int> origins, array<int> ats, array<int> counts, array<int>
 beamLeg(Book book, array<int> legs, int slot, int leg) =>
     array.get(legs, slot * 5 + leg)
 
+// Earlier legs already passed containment and the impulse prefix when they were
+// added. The seed leg is checked on the first extension, because the seed pass
+// does not test containment. Later extensions test only the new child.
+prefixChild(Book book, array<int> legs, int slot, int leg, int child, int direction) =>
+    int first = beamLeg(book, legs, slot, 0)
+    float origin = array.get(book.swingPrice, array.get(book.nestOrigin, first))
+    float wave1 = array.get(book.swingPrice, array.get(book.nestEnd, first))
+    float finish = array.get(book.swingPrice, array.get(book.nestEnd, child))
+    bool ok = true
+    if leg == 1 and (direction > 0 ? not priceGreater(book, finish, origin) : not priceLess(book, finish, origin))
+        ok := false
+    if (leg == 2 or leg == 3) and (direction > 0 ? not priceGreater(book, finish, wave1) : not priceLess(book, finish, wave1))
+        ok := false
+    ok
+
+chainExtend(Book book, int mode, int leg, array<int> origins, array<int> ats, array<int> counts, array<int> dirs, array<int> legs, array<float> scores, map<int, int> bucketOf, array<int> bucketCount, array<int> bucketSlot) =>
+    array<int> nextOrigin = array.new<int>()
+    array<int> nextAt = array.new<int>()
+    array<int> nextCount = array.new<int>()
+    array<int> nextDir = array.new<int>()
+    array<int> nextLegs = array.new<int>()
+    array<float> nextScores = array.new<float>()
+    map<int, int> nextBucketOf = map.new<int, int>()
+    array<int> nextBucketCount = array.new<int>()
+    array<int> nextBucketSlot = array.new<int>()
+    int stage = array.size(origins)
+    int poolCount = array.size(book.nestPool)
+    if stage > 0 and poolCount > 0
+        for s = 0 to stage - 1
+            int at = array.get(ats, s)
+            int bucketStart = at >= 0 and at + 1 < array.size(book.poolBucketStart) ? array.get(book.poolBucketStart, at) : 0
+            int bucketStop = at >= 0 and at + 1 < array.size(book.poolBucketStart) ? array.get(book.poolBucketStart, at + 1) : 0
+            if bucketStart < bucketStop
+                for p = bucketStart to bucketStop - 1
+                    int child = array.get(book.poolBucket, p)
+                    int direction = array.get(dirs, s)
+                    bool same = array.get(book.nestDir, child) == direction
+                    bool directionOk = leg % 2 == 1 ? not same : same
+                    if directionOk and legAllowed(book, mode, slotFor(book, mode, leg), child) and array.get(book.nestEnd, child) > at
+                        int seed = beamLeg(book, legs, s, 0)
+                        float parentOrigin = array.get(book.swingPrice, array.get(book.nestOrigin, seed))
+                        bool contained = childContained(book, direction, parentOrigin, child)
+                        if contained and leg == 1
+                            contained := childContained(book, direction, parentOrigin, seed)
+                        if contained and (mode != 1 or prefixChild(book, legs, s, leg, child, direction))
+                            int c0 = seed
+                            int c1 = leg >= 1 ? (leg == 1 ? child : beamLeg(book, legs, s, 1)) : -1
+                            int c2 = leg >= 2 ? (leg == 2 ? child : beamLeg(book, legs, s, 2)) : -1
+                            int c3 = leg >= 3 ? (leg == 3 ? child : beamLeg(book, legs, s, 3)) : -1
+                            int c4 = leg >= 4 ? child : -1
+                            addBeamIndexed(nextOrigin, nextAt, nextCount, nextDir, nextLegs, nextScores, nextBucketOf, nextBucketCount, nextBucketSlot, array.get(origins, s), array.get(book.nestEnd, child), leg + 1, direction, c0, c1, c2, c3, c4, array.get(scores, s) + array.get(book.nestRank, child))
+    array.clear(origins)
+    array.clear(ats)
+    array.clear(counts)
+    array.clear(dirs)
+    array.clear(legs)
+    array.clear(scores)
+    array.clear(bucketCount)
+    array.clear(bucketSlot)
+    map.clear(bucketOf)
+    int kept = array.size(nextOrigin)
+    if kept > 0
+        for i = 0 to kept - 1
+            array.push(origins, array.get(nextOrigin, i))
+            array.push(ats, array.get(nextAt, i))
+            array.push(counts, array.get(nextCount, i))
+            array.push(dirs, array.get(nextDir, i))
+            array.push(scores, array.get(nextScores, i))
+            array.push(legs, array.get(nextLegs, i * 5))
+            array.push(legs, array.get(nextLegs, i * 5 + 1))
+            array.push(legs, array.get(nextLegs, i * 5 + 2))
+            array.push(legs, array.get(nextLegs, i * 5 + 3))
+            array.push(legs, array.get(nextLegs, i * 5 + 4))
+            int key = array.get(origins, i) * 128 + array.get(ats, i)
+            int bucket = -1
+            if map.contains(bucketOf, key)
+                bucket := map.get(bucketOf, key)
+            else
+                bucket := array.size(bucketCount)
+                map.put(bucketOf, key, bucket)
+                array.push(bucketCount, 0)
+                for bit = 0 to 7
+                    array.push(bucketSlot, -1)
+            int same = array.get(bucketCount, bucket)
+            if same < 8
+                array.set(bucketSlot, bucket * 8 + same, i)
+                array.set(bucketCount, bucket, same + 1)
+    kept
+
 export chainMode(Book book, int mode, int degree, array<int> assembled) =>
     int legsNeeded = mode == 2 or mode == 3 ? 3 : 5
     array<int> origins = array.new<int>()
@@ -636,51 +745,14 @@ export chainMode(Book book, int mode, int degree, array<int> assembled) =>
             int child = array.get(book.nestPool, i)
             if legAllowed(book, mode, slotFor(book, mode, 0), child) and array.get(book.nestEnd, child) > array.get(book.nestOrigin, child)
                 addBeamIndexed(origins, ats, counts, dirs, legs, scores, bucketOf, bucketCount, bucketSlot, array.get(book.nestOrigin, child), array.get(book.nestEnd, child), 1, array.get(book.nestDir, child), child, -1, -1, -1, -1, array.get(book.nestRank, child))
-    for leg = 1 to legsNeeded - 1
-        array<int> nextOrigin = array.new<int>()
-        array<int> nextAt = array.new<int>()
-        array<int> nextCount = array.new<int>()
-        array<int> nextDir = array.new<int>()
-        array<int> nextLegs = array.new<int>()
-        array<float> nextScores = array.new<float>()
-        map<int, int> nextBucketOf = map.new<int, int>()
-        array<int> nextBucketCount = array.new<int>()
-        array<int> nextBucketSlot = array.new<int>()
-        int stage = array.size(origins)
-        if stage > 0 and poolCount > 0
-            for s = 0 to stage - 1
-                int at = array.get(ats, s)
-                int bucketStart = at >= 0 and at + 1 < array.size(book.poolBucketStart) ? array.get(book.poolBucketStart, at) : 0
-                int bucketStop = at >= 0 and at + 1 < array.size(book.poolBucketStart) ? array.get(book.poolBucketStart, at + 1) : 0
-                if bucketStart < bucketStop
-                    for p = bucketStart to bucketStop - 1
-                        int child = array.get(book.poolBucket, p)
-                        int direction = array.get(dirs, s)
-                        bool same = array.get(book.nestDir, child) == direction
-                        bool directionOk = leg % 2 == 1 ? not same : same
-                        if directionOk and legAllowed(book, mode, slotFor(book, mode, leg), child) and array.get(book.nestEnd, child) > at
-                            array<int> path = array.new<int>()
-                            for c = 0 to leg - 1
-                                array.push(path, beamLeg(book, legs, s, c))
-                            array.push(path, child)
-                            bool contained = true
-                            float parentOrigin = array.get(book.swingPrice, array.get(book.nestOrigin, array.get(path, 0)))
-                            for c = 0 to array.size(path) - 1
-                                if not childContained(book, direction, parentOrigin, array.get(path, c))
-                                    contained := false
-                            if contained and (mode != 1 or impulsePrefix(book, path, direction))
-                                addBeamIndexed(nextOrigin, nextAt, nextCount, nextDir, nextLegs, nextScores, nextBucketOf, nextBucketCount, nextBucketSlot, array.get(origins, s), array.get(book.nestEnd, child), leg + 1, direction, array.get(path, 0), array.size(path) > 1 ? array.get(path, 1) : -1, array.size(path) > 2 ? array.get(path, 2) : -1, array.size(path) > 3 ? array.get(path, 3) : -1, array.size(path) > 4 ? array.get(path, 4) : -1, array.get(scores, s) + array.get(book.nestRank, child))
-        origins := nextOrigin
-        ats := nextAt
-        counts := nextCount
-        dirs := nextDir
-        legs := nextLegs
-        scores := nextScores
-        bucketOf := nextBucketOf
-        bucketCount := nextBucketCount
-        bucketSlot := nextBucketSlot
-        if array.size(origins) == 0
-            break
+    if legsNeeded > 1 and array.size(origins) > 0
+        chainExtend(book, mode, 1, origins, ats, counts, dirs, legs, scores, bucketOf, bucketCount, bucketSlot)
+    if legsNeeded > 2 and array.size(origins) > 0
+        chainExtend(book, mode, 2, origins, ats, counts, dirs, legs, scores, bucketOf, bucketCount, bucketSlot)
+    if legsNeeded > 3 and array.size(origins) > 0
+        chainExtend(book, mode, 3, origins, ats, counts, dirs, legs, scores, bucketOf, bucketCount, bucketSlot)
+    if legsNeeded > 4 and array.size(origins) > 0
+        chainExtend(book, mode, 4, origins, ats, counts, dirs, legs, scores, bucketOf, bucketCount, bucketSlot)
     int done = array.size(origins)
     if done > 0
         for s = 0 to done - 1
