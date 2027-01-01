@@ -49,7 +49,7 @@ deg8 = input.bool(false, "Degree Cycle")
 deg9 = input.bool(false, "Degree Supercycle")
 deg10 = input.bool(false, "Degree Grand Supercycle")
 fixtureName = input.string("", "Fixture", options = ["", "CleanImpulse", "CleanImpulsePrefix", "CleanImpulseAppend", "GapImpulse", "SessionGap", "SuffixZigzag", "NestedImpulse", "DeclineThenCorrection", "DeepWave4", "ImpulseWave2Touch", "ImpulseWave3Tie", "ImpulseWave3Percent", "ImpulseWave4Wick", "ImpulseWave3Exceed", "ImpulseTruncatedFifth", "ImpulseBadSequence", "TextbookZigzag", "ZigzagBTouch", "ZigzagBBeyond", "BearishZigzagBTouch", "BearishZigzagBBeyond", "ShallowRetrace", "FlatFloor", "RegularFlat", "ExpandedFlat", "ExpandedTouch", "RunningFlat", "DoubleZigzag", "TripleZigzag", "ZigzagXTouch", "ZigzagXBeyond", "ContractingTriangle", "ExpandingTriangle", "BarrierTriangle", "RunningTriangle", "BothFlatTriangle", "DoubleThree", "TripleThree", "DirectionalPair", "ContractingDiagonal", "ExpandingDiagonal", "BearishContractingDiagonal"])
-countChoice = input.string("Primary", "Count", options = ["Preferred", "Primary", "Alternate"])
+countChoice = input.string("Preferred", "Count", options = ["Preferred", "Primary", "Alternate"])
 latticeChoice = input.string("", "Lattice count")
 showInvalidation = input.bool(true, "Show invalidation")
 showTargets = input.string("Off", "Show targets", options = ["Off", "Selected", "Clusters", "Both"])
@@ -947,7 +947,7 @@ sameLattice(int left, int right) =>
     same
 
 textBefore(string left, string right) =>
-    string alphabet = " |,-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+    string alphabet = " ,-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz|"
     bool before = false
     int limit = math.min(str.length(left), str.length(right))
     bool decided = false
@@ -1061,6 +1061,9 @@ trendName(int n) =>
         trend := direction > 0 ? "Up" : "Down"
     trend
 
+phaseKey(int phase) =>
+    phase == 1 ? "Wave1" : phase == 2 ? "Wave2" : phase == 3 ? "Wave3" : phase == 4 ? "Wave4" : phase == 5 ? "Wave5" : phase == 6 ? "WaveA" : phase == 7 ? "WaveB" : phase == 8 ? "WaveC" : phase == 9 ? "WaveD" : phase == 10 ? "WaveE" : phase == 11 ? "Connector" : "Complete"
+
 nearTarget(int n) =>
     array<float> bounds = array.new<float>()
     phase.chooseTarget(scenePhase, n, bounds)
@@ -1099,7 +1102,7 @@ latticeText() =>
                             hits += 1
                     if hits > agree
                         agree := hits
-                        prevalent := phase.phaseName(phaseCode)
+                        prevalent := phaseKey(phaseCode)
                 int up = 0
                 int down = 0
                 for i = 0 to count - 1
@@ -1706,8 +1709,10 @@ if barstate.islast
                         for tg = 0 to timeGroups - 1
                             float bandLow = na
                             float bandHigh = na
-                            int bandLeft = -1
-                            int bandRight = -1
+                            int minStart = -1
+                            int maxStart = -1
+                            int minEnd = -1
+                            int maxEnd = -1
                             int overlapCount = 0
                             bool allTimed = true
                             for i = 0 to memberCount - 1
@@ -1717,18 +1722,18 @@ if barstate.islast
                                     bandHigh := bandHigh == bandHigh ? math.max(bandHigh, array.get(clusterHigh, i)) : array.get(clusterHigh, i)
                                     if array.get(clusterTimed, i) == 0
                                         allTimed := false
-                                    if bandLeft < 0
-                                        bandLeft := array.get(clusterStart, i)
-                                        bandRight := array.get(clusterEnd, i)
-                                    else if allTimed
-                                        bandLeft := math.max(bandLeft, array.get(clusterStart, i))
-                                        bandRight := math.min(bandRight, array.get(clusterEnd, i))
-                                    else
-                                        bandLeft := math.max(bandLeft, array.get(clusterStart, i))
-                                        bandRight := bandLeft
+                                    int startBar = array.get(clusterStart, i)
+                                    int endBar = array.get(clusterEnd, i)
+                                    minStart := minStart < 0 ? startBar : math.min(minStart, startBar)
+                                    maxStart := maxStart < 0 ? startBar : math.max(maxStart, startBar)
+                                    minEnd := minEnd < 0 ? endBar : math.min(minEnd, endBar)
+                                    maxEnd := maxEnd < 0 ? endBar : math.max(maxEnd, endBar)
+                            int bandLeft = maxStart
+                            int bandRight = allTimed ? minEnd : maxStart
                             if overlapCount > 0 and bandLow == bandLow
-                                if bandRight < bandLeft
-                                    bandRight := bandLeft
+                                if allTimed and bandRight < bandLeft
+                                    bandLeft := minStart
+                                    bandRight := maxEnd
                                 int left = math.min(math.max(bandLeft, 0), lastBar)
                                 int right = math.min(math.max(bandRight, left), lastBar + 500)
                                 int leftTime = array.get(analysisTime, left)
