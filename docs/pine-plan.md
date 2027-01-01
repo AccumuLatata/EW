@@ -737,7 +737,8 @@ In scope:
 - Analyst mode defaults Off. Analyst family defaults to Impulse. Analyst pivot times are a text input of UTC timestamps, plus one confirm-click time to append the next pivot. A pivot that is not a bar high or low is rejected.
 - The engine checks the marked pivots against the named family. The table shows pass, fail, stored targets, and invalidation. A failed check stays off the drawn primary, and the notice names the rule. A passing check may be drawn. Automatic ranking stays in charge until analyst mode is on.
 - Deepen selected wave defaults Off. The selected wave is the Wave input from TV-12. Deepening searches that wave one degree deeper and leaves the other waves unchanged. It rebuilds the count.
-- Analyst pivots on CleanImpulse bars 0 through 5, the six-pivot impulse in `Manual_count_check_accepts_clean_impulse`, pass. Those bars are not the proposal primary, which starts at bar 2. A marked wave 4 that overlaps wave 1 fails and names IMP-4.
+- Analyst pivots on CleanImpulse bars 0 through 5, the six-pivot impulse in `Manual_count_check_accepts_clean_impulse`, pass. Those bars are not the proposal primary, which starts at bar 2. A marked wave 4 that overlaps wave 1 fails and names IMP-4. The failure notice uses the C# sentence `Wave 4 does not enter wave 1 price territory`.
+- Deepen searches the selected wave with no major-endpoint filter. C# `DeepenParent` calls `NestedSearch.Complete` with `majorEndpointBars: null`. Fixture `DeepenMinorLegs` uses the NestedImpulse prices at ATR multiple 0.25. Chart majors skip bars 14 and 15. Deepening the alternate still gives wave 2 children whose pivots include those bars.
 - The higher-timeframe path runs the coarse recovery from TV-16. C# `HigherPrimary` calls the full `Run`, including recovery when a coarser scale reaches past the minor swing cap.
 
 Out of scope: holds, hover, panel buttons.

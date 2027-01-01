@@ -60,7 +60,7 @@ deg7 = input.bool(false, "Degree Primary")
 deg8 = input.bool(false, "Degree Cycle")
 deg9 = input.bool(false, "Degree Supercycle")
 deg10 = input.bool(false, "Degree Grand Supercycle")
-fixtureName = input.string("", "Fixture", options = ["", "CleanImpulse", "CleanImpulsePrefix", "CleanImpulseAppend", "GapImpulse", "SessionGap", "SuffixZigzag", "NestedImpulse", "DeclineThenCorrection", "DeepWave4", "ImpulseWave2Touch", "ImpulseWave3Tie", "ImpulseWave3Percent", "ImpulseWave4Wick", "ImpulseWave3Exceed", "ImpulseTruncatedFifth", "ImpulseBadSequence", "TextbookZigzag", "ZigzagBTouch", "ZigzagBBeyond", "BearishZigzagBTouch", "BearishZigzagBBeyond", "ShallowRetrace", "FlatFloor", "RegularFlat", "ExpandedFlat", "ExpandedTouch", "RunningFlat", "DoubleZigzag", "TripleZigzag", "ZigzagXTouch", "ZigzagXBeyond", "ContractingTriangle", "ExpandingTriangle", "BarrierTriangle", "RunningTriangle", "BothFlatTriangle", "DoubleThree", "TripleThree", "DirectionalPair", "ContractingDiagonal", "ExpandingDiagonal", "BearishContractingDiagonal", "ForcedPivot"])
+fixtureName = input.string("", "Fixture", options = ["", "CleanImpulse", "CleanImpulsePrefix", "CleanImpulseAppend", "GapImpulse", "SessionGap", "SuffixZigzag", "NestedImpulse", "DeepenMinorLegs", "DeclineThenCorrection", "DeepWave4", "ImpulseWave2Touch", "ImpulseWave3Tie", "ImpulseWave3Percent", "ImpulseWave4Wick", "ImpulseWave3Exceed", "ImpulseTruncatedFifth", "ImpulseBadSequence", "TextbookZigzag", "ZigzagBTouch", "ZigzagBBeyond", "BearishZigzagBTouch", "BearishZigzagBBeyond", "ShallowRetrace", "FlatFloor", "RegularFlat", "ExpandedFlat", "ExpandedTouch", "RunningFlat", "DoubleZigzag", "TripleZigzag", "ZigzagXTouch", "ZigzagXBeyond", "ContractingTriangle", "ExpandingTriangle", "BarrierTriangle", "RunningTriangle", "BothFlatTriangle", "DoubleThree", "TripleThree", "DirectionalPair", "ContractingDiagonal", "ExpandingDiagonal", "BearishContractingDiagonal", "ForcedPivot"])
 countChoice = input.string("Preferred", "Count", options = ["Preferred", "Primary", "Alternate"])
 latticeChoice = input.string("", "Lattice count")
 showInvalidation = input.bool(true, "Show invalidation")
@@ -131,7 +131,7 @@ fixturePrices(string name) =>
         packed := "100,120,110,160,145,175,168"
     else if name == "SuffixZigzag"
         packed := "90,120,100,150,125,175"
-    else if name == "NestedImpulse"
+    else if name == "NestedImpulse" or name == "DeepenMinorLegs"
         packed := "100,130,110,170,140,190,170,180,150,180,160,250,200,300,270,285,240,280,250,360,310,400"
     else if name == "DeclineThenCorrection"
         packed := "400,340,370,280,310,240,280,255,300"
@@ -1463,6 +1463,10 @@ tryDeepen(int node, int step, int anchor) =>
         if deeper > beforeDepth and loadSpanSwings(node) >= 2
             int degree = array.get(nestDegree, node)
             int searchAnchor = degree >= 0 ? degree : anchor
+            array<int> heldMajor = holdInts(majorBar)
+            array<int> heldEndpoint = holdInts(endpointBar)
+            array.clear(majorBar)
+            array.clear(endpointBar)
             scan.scanAll(analysisHigh, analysisLow, swingBar, swingPrice, swingKind, step, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3)
             nestedComplete(deeper, searchAnchor)
             score.scoreAll(sceneScore)
@@ -1472,6 +1476,8 @@ tryDeepen(int node, int step, int anchor) =>
             match := findDeepMatch(family, wantedBars, beforeDepth)
             if match >= 0
                 recordSubtree(match)
+            copyInts(heldMajor, majorBar)
+            copyInts(heldEndpoint, endpointBar)
             copyInts(heldSwingBar, swingBar)
             copyInts(heldSwingTime, swingTime)
             copyFloats(heldSwingPrice, swingPrice)
@@ -2850,8 +2856,8 @@ if barstate.islast
             int analystDirection = array.get(analystKinds, 0) == -1 ? 1 : -1
             failedRule := familyFailedRule(checkedFamily, analystBars, analystPrices, analystKinds, analystDirection)
         if failedRule != ""
-            string namedRule = failedRule == "Wave 4 does not enter wave 1 price territory" ? "IMP-4 " + failedRule : failedRule
-            analystNotice := "Manual count check fail " + namedRule + ". Manual count check failed: " + namedRule + "."
+            string namedRule = failedRule == "Wave 4 does not enter wave 1 price territory" ? "IMP-4" : failedRule
+            analystNotice := "Manual count check fail " + namedRule + ". Manual count check failed: " + failedRule + "."
         else
             int originBar = array.get(analystBars, 0)
             if (clearPin or pinTime <= 0) and originBar >= 0 and originBar < array.size(analysisTime)
