@@ -910,14 +910,14 @@ In scope:
 - README section for TradingView: where the script lives, the supported plans, how to paste it, the default inputs, how to paste hold text, and how to create the alerts.
 - Manual script, executed on a chart and written in the pull request body with the symbol, the period, and what appeared:
   1. Add the indicator to a one-minute chart. A count or the no-count status shows after the last bar calculates.
-  2. Switch to Alternate. Either a different count shows, or the chart says there is no diverse alternate.
+  2. Switch to Alternate. Either a different count shows, or Count Alternate shows the primary. Pine does not print `no diverse alternate`.
   3. Turn on fibs and channels. The invalidation price on the line matches the table.
   4. Turn fibs off. The primary pivot bars do not change.
   5. Replay CleanImpulse at the corpus settings and confirm Impulse, origin 2, end 5, invalidation 145, next wave 4.
   6. Replay NestedImpulse at depth 3 and the corpus settings. Confirm Impulse, Minuette, origin 0, end 21, invalidation 190.
   7. Pin the CleanImpulse origin. The count uses that swing.
   8. Paste the printed hold text, reload, and confirm the hold returns.
-  9. Enable Strict S-4 on a truncated-fifth fixture. The truncation disappears, and it returns when S-4 is off.
+  9. Set Profile Strict and Strict S-4 on fixture ImpulseTruncatedFifth. The primary stays Impulse, Micro, Wave 2, invalidation 140, the same reading Orthodox shows. The S-4 effect on the series `100,110,104,140,130,136,140` is proven only in C#.
   10. Confirm the status names the Pine limits.
 - The Quantower README sections stay. This pull request adds the TradingView section. It does not remove the Quantower build instructions.
 
