@@ -43,7 +43,7 @@ These are platform limits, from the Pine Script v6 limitations page and the Trad
 | --- | --- | --- |
 | Loop time | 500 ms on any one bar | The search runs on the last bar only. No loop walks the search once per historical bar. |
 | Calculation time | 40 s on Essential, Plus, and Premium; 100 s on Ultimate; 0.5 s on Basic | Collect bars on every bar. Analyze once on the last bar. Do not claim Basic support. |
-| Compiled size | 100,256 tokens per script | Keep one indicator while it compiles. Split into libraries only in the pull request that first fails this limit, and say so in that pull request. |
+| Compiled size | 100,256 tokens per script. Imported library tokens do not count against the importing script. All libraries imported by one script together stay at or under 1,000,000 tokens. | Keep each script at or under 85,000 tokens after its pull request. Split before a script would pass that margin. The token budget section names the library that receives the moved code. |
 | Recursion | A function cannot call itself | Every scanner walk is an explicit loop with a stack array. |
 | Drawings | 500 lines, 500 labels, 500 boxes | Draw the shown count, visible degrees, and enabled evidence. Do not draw every lattice member. |
 | Variables | 1,200 per scope | Keep scanner state in arrays and user-defined types. |
@@ -57,7 +57,7 @@ These are platform limits, from the Pine Script v6 limitations page and the Trad
 | Path | Role |
 | --- | --- |
 | `pine/ElliottWave.pine` | The indicator. Created in TV-02. |
-| `pine/libraries/` | Created only when a pull request must split compiled size. |
+| `pine/libraries/` | Published library sources. A new version or a new library is a new file. The published `/1` files stay unchanged. |
 | `pine/fixtures/` | Bar lists copied from `tests/corpus` and from the named C# fixtures. Created in TV-02. |
 | `docs/pine-plan.md` | This contract. |
 | `docs/rules.md` | The rule oracle. Read only, for this plan. |
@@ -69,7 +69,125 @@ The indicator is Pine Script v6. TV-11 is the pull request that first failed the
 | ElliottWaveScan | `pine/libraries/ElliottWaveScan.pine` | `Accumu_Latata/ElliottWaveScan/1` | https://www.tradingview.com/script/kLwJLBR1-ElliottWaveScan/ |
 | ElliottWaveNest | `pine/libraries/ElliottWaveNest.pine` | `Accumu_Latata/ElliottWaveNest/1` | https://www.tradingview.com/script/qdZc1oZJ-ElliottWaveNest/ |
 
-A change to either library file needs a new private publication before the indicator may import the new version. Until that publication exists, the indicator keeps the import path in this table.
+A change to either library file needs a new private publication before the indicator may import the new version. Until that publication exists, the indicator keeps the import path in this table. The token budget section below replaces that rule for TV-12 onward: new code goes into the new library files named there, and the `/1` sources stay as published.
+
+## Token budget and library layout
+
+This section is the compiled-size contract for TV-12 through TV-25. A later pull request follows it. If a measurement disagrees with a forecast here, that pull request edits this section before it adds code, and the pull request body prints the measurement.
+
+### What was measured
+
+TradingView reports a compiled-token count only when a script exceeds 100,256. A successful compile does not print the count. `mcp-tv-validate-pine-script` can return success for a script that a full compile later rejects, so a validate success is not a token measurement.
+
+| Script | Tokens | Kind |
+| --- | --- | --- |
+| `pine/ElliottWave.pine` at TV-12 head `d9591fb` | 146,296 | Measured. Pine Editor compile, CE10117. 46,040 over the 100,256 limit. |
+| TV-11 indicator plus 400 called pad lines | 101,183 | Measured. Full compile. The pad lines are `sink := sink + close * N.0` for N from 1 to 400, inside a called `padHeadroom()`. |
+| One such pad line | 18 | Estimated. TV-10 full compiles were 108,173 tokens with 500 of those lines and 117,173 with 1,000. The difference is 18 tokens per line. The TV-11 pad was not remeasured at a second length, because the larger full compiles timed out. |
+| TV-11 indicator, unpadded | 93,983 | Estimated. 101,183 minus 400 times 18. Headroom about 6,273. |
+| TV-12 growth over TV-11 | 52,313 | Estimated. 146,296 minus 93,983. |
+| `ElliottWaveScan/1` | under 100,256 | The library compiled and was published. The exact count was not reported. A pad measurement is still pending. |
+| `ElliottWaveNest/1` | under 100,256 | Same. Compiled and published. Exact count pending. |
+
+Source size is not the compiled size. The TV-12 indicator is 3,191 lines and 176,508 bytes. `ElliottWaveScan.pine` is 581 lines and 34,886 bytes. `ElliottWaveNest.pine` is 710 lines and 36,160 bytes. Those byte counts do not replace a compile.
+
+### Component forecast for the TV-12 indicator
+
+These rows split the measured 146,296 by where the code sits today. They are estimates, scaled from the measured total and the TV-11 remainder. They are not separate compiles.
+
+| Component | Where it sits at `d9591fb` | Estimated tokens |
+| --- | --- | --- |
+| Host: inputs, bar arrays, fixtures, ATR, zigzag, last-bar control, plots | Indicator | 22,000 |
+| Scoring, guideline fill, nested pool, selection, degree | Indicator, after the TV-11 library split | 38,000 |
+| Phase, invalidation, cap, next wave, targets | Indicator | 28,000 |
+| Chart reading: glyphs, labels, channels, fibs, context, checklist | Indicator, added in TV-12 | 52,000 |
+| Call sites and plots already inside the rows above | Indicator | included |
+| Scanners | `ElliottWaveScan/1` | under 100,256, exact count pending |
+| Nested chaining | `ElliottWaveNest/1` | under 100,256, exact count pending |
+
+The indicator cannot stay one script. Moving only the TV-12 chart reading would leave the indicator near the estimated TV-11 size, about 94,000, with about 6,000 tokens of room. TV-13 through TV-25 need more room than that.
+
+### Forecast for TV-13 through TV-25
+
+Each row is the compiled growth if that pull request’s new code landed in the indicator. The layout below sends most of that growth to a library instead. The indicator then keeps the inputs, the stored-result calls, and the status text.
+
+| Pull request | Indicator growth if the code stayed in the indicator | Where the tokens go |
+| --- | --- | --- |
+| TV-13 session, presets, degree visibility | 4,000 to 7,000 | Session filter and window slice stay in the indicator, about 2,000. Visibility checks join `ElliottWaveRead`. |
+| TV-14 strict switches, log length, span | 6,000 to 10,000 | Span slice stays in the indicator, about 1,500. Strict and log measurement go to new Scan and Nest files. The published `/1` files stay unchanged. |
+| TV-15 lattice table and clusters | 6,000 to 10,000 | `ElliottWaveRead`. The indicator adds the inputs and one table append. |
+| TV-16 pins and forced pivots | 3,000 to 5,000 | Zigzag change stays in the indicator unless the indicator measurement passes 85,000. Then the zigzag moves to a new swing library in that pull request. |
+| TV-17 higher-timeframe bias | 3,000 to 6,000 | Bar aggregation stays in the indicator, about 1,500. The second analysis calls the existing libraries. |
+| TV-18 analyst check and deepen | 4,000 to 8,000 | The family check and the deepen search join `ElliottWaveScore`. |
+| TV-19 hold record | 8,000 to 14,000 | `ElliottWaveHold`, created in TV-19. |
+| TV-20 hold update | 6,000 to 10,000 | `ElliottWaveHold`. |
+| TV-21 scenarios, change log, pivot correction | 8,000 to 14,000 | `ElliottWaveHold`. |
+| TV-22 held targets and pasted frame | 4,000 to 7,000 | `ElliottWaveHold` and `ElliottWavePhase`. |
+| TV-23 alerts | 800 to 1,500 | Indicator. The check reads the cached invalidation. |
+| TV-24 hardening and status sentences | 500 to 1,500 | Indicator. |
+| TV-25 README and live chart | 0 | No Pine change unless a manual step fails. |
+
+Indicator growth that this layout still leaves in the indicator is about 12,000 to 18,000 tokens across TV-13 through TV-24. After the TV-12 split, the indicator forecast is 28,000 to 40,000, including the user-defined-type packing the libraries need. That leaves room for the later indicator growth and stays under 85,000 if the split measurements land near the forecast. If the split indicator measures above 70,000, TV-12 moves the phase block as well before the pull request is declared done.
+
+### Library layout
+
+A library may import an already published library. A library cannot import a library that is not published yet. Each new library below is self-contained, or it imports only `ElliottWaveScan/1` and `ElliottWaveNest/1`. The indicator passes arrays and scalars in an exported user-defined type. Library functions do not read indicator inputs or indicator globals.
+
+Published sources stay byte-identical:
+
+| File | Import that stays valid |
+| --- | --- |
+| `pine/libraries/ElliottWaveScan.pine` | `Accumu_Latata/ElliottWaveScan/1` |
+| `pine/libraries/ElliottWaveNest.pine` | `Accumu_Latata/ElliottWaveNest/1` |
+
+New files. The import path is the expected path after a private publication. The publisher confirms the exact path. Until that confirmation, the pull request records the expected path and does not claim the script compiles on TradingView.
+
+| Library | File | Expected import | Created in | Contents | Forecast tokens |
+| --- | --- | --- | --- | --- | --- |
+| ElliottWaveScore | `pine/libraries/ElliottWaveScore.pine` | `Accumu_Latata/ElliottWaveScore/1` | TV-12 | Scoring, guideline fill, nested pool, selection, degree, and the price helpers those functions call | 40,000 to 55,000 |
+| ElliottWavePhase | `pine/libraries/ElliottWavePhase.pine` | `Accumu_Latata/ElliottWavePhase/1` | TV-12 | Phase, invalidation, cap, next wave, targets, visit window, and the helpers those functions call | 30,000 to 45,000 |
+| ElliottWaveRead | `pine/libraries/ElliottWaveRead.pine` | `Accumu_Latata/ElliottWaveRead/1` | TV-12 | Glyphs, labels, wave lines, channels, fibs, context paint, checklist text, wave filter | 50,000 to 70,000 |
+| ElliottWaveScanStrict | `pine/libraries/ElliottWaveScanStrict.pine` | `Accumu_Latata/ElliottWaveScanStrict/1` | TV-14 | Copy of the published Scan source, plus Strict and log-length changes | Scan size plus 4,000 to 8,000 |
+| ElliottWaveNestStrict | `pine/libraries/ElliottWaveNestStrict.pine` | `Accumu_Latata/ElliottWaveNestStrict/1` | TV-14 | Copy of the published Nest source, plus the nested checks Strict and log length need | Nest size plus 3,000 to 6,000 |
+| ElliottWaveHold | `pine/libraries/ElliottWaveHold.pine` | `Accumu_Latata/ElliottWaveHold/1` | TV-19 | Hold text, hold update, scenarios, change log, pivot correction, pasted frame | 30,000 to 50,000 |
+
+TV-12 indicator imports, after publication:
+
+```
+import Accumu_Latata/ElliottWaveScan/1 as scan
+import Accumu_Latata/ElliottWaveNest/1 as nest
+import Accumu_Latata/ElliottWaveScore/1 as score
+import Accumu_Latata/ElliottWavePhase/1 as phase
+import Accumu_Latata/ElliottWaveRead/1 as read
+```
+
+The indicator keeps bar collection, fixtures, ATR, the zigzag, the call into `scan.scanAll`, the nested loop that calls `nest.chainMode` and `nest.promoteCombos`, invalidation and target drawings, the table cell, and the data-window plots. It does not keep the scoring bodies, the phase bodies, or the chart-reading bodies.
+
+Publish steps, in this order:
+
+1. Publish `ElliottWaveScore.pine` privately. Copy the import path from the publication page.
+2. Publish `ElliottWavePhase.pine` privately. Copy the import path.
+3. Publish `ElliottWaveRead.pine` privately. Copy the import path.
+4. If a copied path differs from the expected path above, the indicator import changes to the copied path. The library source does not change for a username or version spelling.
+5. Compile the indicator in the Pine Editor. A token overflow names the script and the count. That script is split again before the pull request is done.
+6. A later change to a published library is a new file and a new publication. The previous publication stays importable. The indicator keeps the old import until the new publication path is confirmed.
+
+Each library and the indicator stay at or under 85,000 tokens. The 15,256-token gap under 100,256 is the margin for a later fix in the same script. The sum of imported library tokens stays under 1,000,000.
+
+### Whether the full scope still fits
+
+The full scope in this file still fits the Pine compiled-token limits if the code is split as this section says. The limit is per script. Six libraries of the forecast sizes, plus the two published libraries, stay under the 1,000,000 imported-token cap.
+
+The full scope does not fit if TV-12 through TV-25 keep adding analysis, chart reading, and hold text to the indicator. The TV-12 indicator is already 146,296 tokens.
+
+These parts of the finished product still do not fit Pine, and a library split does not create them:
+
+- Hover hit-testing, pixel layout, a separate panel, and a hold that survives a reload without pasted text. This file already excludes them.
+- A compiled script above 100,256 tokens. That script must be split. It cannot be saved.
+- The 500 ms loop limit and the plan calculation limit. A token split does not make a slow search finish. TV-09 and TV-24 still measure those limits, and this file still lowers the supported depth or window if a measurement fails.
+- The Basic plan calculation budget. The supported hosts stay the plans named above.
+
+A forecast in this section is not a compile. TV-12 is not done until the Pine Editor compiles the indicator and each new library, and a pad compile records each count that a successful compile does not print.
 
 ## Oracle and proof
 
@@ -146,7 +264,7 @@ These hold for every pull request after TV-01.
 
 ## Order
 
-TV-01, then TV-02 through TV-25 in order. Do not start a pull request before its dependency is merged. Do not combine two of these pull requests to save a review.
+TV-01, then TV-02 through TV-25 in order. Do not start a pull request before its dependency is merged. Do not combine two of these pull requests to save a review. The token budget amendment lands before the TV-12 library split. TV-13 does not start before that split is merged.
 
 TV-01 is this plan.
 
@@ -449,7 +567,9 @@ In scope:
 
 Out of scope: hover, pixel density, panel window, degree visibility inputs.
 
-Done when NestedImpulse at depth 3 shows nested labels, the context chain does not change the primary, turning fibs on draws the stored ratios, and the table’s invalidation price equals the drawn line. The pull request body records the NestedImpulse label count and channel count from Pine.
+This pull request also splits the compiled script. Head `d9591fb` compiled to 146,296 tokens. The chart reading moves to `ElliottWaveRead`. Scoring and selection move to `ElliottWaveScore`. Phase, invalidation, and targets move to `ElliottWavePhase`. The published `/1` library sources stay unchanged. The expected imports and the publish order are in the token budget section.
+
+Done when NestedImpulse at depth 3 shows nested labels, the context chain does not change the primary, turning fibs on draws the stored ratios, and the table’s invalidation price equals the drawn line. The pull request body records the NestedImpulse label count and channel count from Pine. The indicator and each new library compile, and each stays at or under 85,000 tokens.
 
 Drift lock: do not add hover. Do not change the primary to make the drawing cleaner.
 
@@ -733,7 +853,7 @@ In scope:
 - Empty bars, a window with no valid count, and a pin that admits no count each draw the status and do not raise a runtime error.
 - Drawing counts stay within 500 lines, 500 labels, and 500 boxes on NestedImpulse at depth 3 with context, channels, fibs, and targets on. If a cap is hit, the status says which drawing was capped.
 - Record the last-bar loop result on NestedImpulse at depth 3 and on a 400-bar chart window. If either exceeds the loop limit, edit this plan with the depth or window that passed, and make the chart say that supported depth. Do not claim the script recovers from the timeout.
-- Confirm the compiled script saves in the Pine Editor. The library split already landed in TV-11. Keep the published import paths in the host table. If a later change fails the token limit, move more code into a library in that pull request and record the new import path after it is published.
+- Confirm the compiled script saves in the Pine Editor. Keep the import paths in the token budget section. If a later change would pass 85,000 tokens, move more code into the library that section names, or into a new library file, and record the new import path after it is published. Do not edit a published library source in place.
 - The status names the Pine limits that apply: no hover, no pixel cull, hold text must be pasted, Basic plan is unsupported.
 - Tick-size formatting on the invalidation label.
 
