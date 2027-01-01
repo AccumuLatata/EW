@@ -1009,7 +1009,6 @@ measureFoundDegrees() =>
 
 buildLattice() =>
     array.clear(latticeNodes)
-    latticeNotice := ""
     if nestedIndex >= 0
         addLattice(nestedIndex)
         if alternateIndex >= 0
@@ -1123,12 +1122,12 @@ clusterVisitBars(int n) =>
 nearTarget(int n) =>
     array<float> bounds = array.new<float>()
     phase.chooseTarget(scenePhase, n, bounds)
-    float low = array.get(bounds, 0)
-    float high = array.get(bounds, 1)
+    float boundLow = array.get(bounds, 0)
+    float boundHigh = array.get(bounds, 1)
     float price = na
-    if low == low and high == high
+    if boundLow == boundLow and boundHigh == boundHigh
         float endPrice = score.nestPivotPrice(sceneScore, n, array.get(nestLen, n) - 1)
-        price := math.abs(low - endPrice) <= math.abs(high - endPrice) ? low : high
+        price := math.abs(boundLow - endPrice) <= math.abs(boundHigh - endPrice) ? boundLow : boundHigh
     price
 
 latticeText() =>
@@ -1540,6 +1539,7 @@ if barstate.islast
     scenePhase := phase.Scene.new(atrLength, atrMultiple, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisHigh, analysisLow, analysisClose, scoreAtr, scoreTick, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestStyle, nestRunning, nestScore, nestEarned, nestDen, nestPen, nestRank, nestCluster, nestPhase, nestPool, nestFound, recoverBar, recoverPrice)
     sceneRead := read.Scene.new(fixtureName, showFibs, showChannels, channelDegree, showWaveLines, showContext, fontSize, labelPlate, labelText, swingBar, swingPrice, swingKind, swingDeveloping, analysisTime, analysisClose, analysisVolume, scoreAtr, scoreTick, waveLines, waveLabels, nestFamily, nestDir, nestOrigin, nestEnd, nestPathStart, nestLen, nestPath, nestChildStart, nestChildCount, nestChild, nestDegree, nestRunning, nestScore, nestPhase, shownFibLevels, nestFound, recoverBar, recoverPrice, presetMask, priceFormat)
     buildLattice()
+    latticeNotice := ""
     shownCount := nestedIndex
     if countChoice == "Alternate" and alternateIndex >= 0
         shownCount := alternateIndex
@@ -1645,11 +1645,11 @@ if barstate.islast
                 if trendName(n) == wantedTrend
                     array<float> bounds = array.new<float>()
                     phase.chooseTarget(scenePhase, n, bounds)
-                    float low = array.get(bounds, 0)
-                    float high = array.get(bounds, 1)
-                    if low == low and high == high
+                    float boundLow = array.get(bounds, 0)
+                    float boundHigh = array.get(bounds, 1)
+                    if boundLow == boundLow and boundHigh == boundHigh
                         float endPrice = score.nestPivotPrice(sceneScore, n, array.get(nestLen, n) - 1)
-                        float rep = math.abs(low - endPrice) <= math.abs(high - endPrice) ? low : high
+                        float rep = math.abs(boundLow - endPrice) <= math.abs(boundHigh - endPrice) ? boundLow : boundHigh
                         int window = clusterVisitBars(n)
                         int confirmed = score.nestBar(sceneScore, array.get(nestEnd, n))
                         int slot = array.get(nestLen, n) - 1
