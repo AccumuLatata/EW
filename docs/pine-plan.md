@@ -62,7 +62,14 @@ These are platform limits, from the Pine Script v6 limitations page and the Trad
 | `docs/pine-plan.md` | This contract. |
 | `docs/rules.md` | The rule oracle. Read only, for this plan. |
 
-The indicator is Pine Script v6. It does not import a published library until a split pull request publishes one. A library import path is not invented in an earlier pull request.
+The indicator is Pine Script v6. TV-11 is the pull request that first failed the 100,256 compiled-token limit. The scanners live in `pine/libraries/ElliottWaveScan.pine`. Nested chaining lives in `pine/libraries/ElliottWaveNest.pine`. The indicator imports these private publications, and it must keep importing the published version until a later library publication replaces it:
+
+| Library | File | Import | Publication |
+| --- | --- | --- | --- |
+| ElliottWaveScan | `pine/libraries/ElliottWaveScan.pine` | `Accumu_Latata/ElliottWaveScan/1` | https://www.tradingview.com/script/kLwJLBR1-ElliottWaveScan/ |
+| ElliottWaveNest | `pine/libraries/ElliottWaveNest.pine` | `Accumu_Latata/ElliottWaveNest/1` | https://www.tradingview.com/script/qdZc1oZJ-ElliottWaveNest/ |
+
+A change to either library file needs a new private publication before the indicator may import the new version. Until that publication exists, the indicator keeps the import path in this table.
 
 ## Oracle and proof
 
@@ -412,6 +419,8 @@ In scope:
 
 Out of scope: alerts, holds, session window, hover.
 
+This pull request also splits the compiled script. The single indicator exceeded 100,256 compiled tokens once phases were added. Scanners moved to `ElliottWaveScan` and nested chaining moved to `ElliottWaveNest`. The published import paths are in the host table above.
+
 Done when CleanImpulse at the corpus settings is Impulse, origin 2, end 5, phase Wave 3, invalidation 145, next `wave 4`. NestedImpulse invalidation is 190. DeclineThenCorrection invalidation is 262.5 at tick 0.01. The prefix `100,120,110,160,145` is Impulse, origin 0, end 4, phase Wave 4, invalidation 120, next `wave 5`. A tick does not change the stored invalidation price. The pull request body prints the C# phase beside the Pine phase.
 
 Drift lock: do not draw a second invalidation line.
@@ -724,7 +733,7 @@ In scope:
 - Empty bars, a window with no valid count, and a pin that admits no count each draw the status and do not raise a runtime error.
 - Drawing counts stay within 500 lines, 500 labels, and 500 boxes on NestedImpulse at depth 3 with context, channels, fibs, and targets on. If a cap is hit, the status says which drawing was capped.
 - Record the last-bar loop result on NestedImpulse at depth 3 and on a 400-bar chart window. If either exceeds the loop limit, edit this plan with the depth or window that passed, and make the chart say that supported depth. Do not claim the script recovers from the timeout.
-- Confirm the compiled script saves in the Pine Editor. If compilation fails the token limit, split the engine into `pine/libraries/` in this pull request, publish only if the account can publish, and record the import path. Do not split before that failure.
+- Confirm the compiled script saves in the Pine Editor. The library split already landed in TV-11. Keep the published import paths in the host table. If a later change fails the token limit, move more code into a library in that pull request and record the new import path after it is published.
 - The status names the Pine limits that apply: no hover, no pixel cull, hold text must be pasted, Basic plan is unsupported.
 - Tick-size formatting on the invalidation label.
 

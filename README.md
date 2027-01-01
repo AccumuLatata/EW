@@ -2,6 +2,17 @@
 
 Elliott Wave indicator for Quantower (.NET 10, Quantower 1.146.1 or later). The finished build contract is [docs/implementation-plan.md](docs/implementation-plan.md). Count quality is [docs/quality-plan.md](docs/quality-plan.md). Chart drawing is [docs/drawing-plan.md](docs/drawing-plan.md). Learner use is [docs/learner-plan.md](docs/learner-plan.md). Label and panel readability is [docs/readability-plan.md](docs/readability-plan.md). Chart reading toward ELWAVE Pro is [docs/elwave-plan.md](docs/elwave-plan.md). The standing held count contract is [docs/held-count-plan.md](docs/held-count-plan.md). The next contract, which keeps a hold’s stored pivots when chart settings change, is [docs/hold-freeze-plan.md](docs/hold-freeze-plan.md). The TradingView contract is [docs/pine-plan.md](docs/pine-plan.md). The rule catalog is [docs/rules.md](docs/rules.md).
 
+## TradingView libraries
+
+The Pine indicator in `pine/ElliottWave.pine` imports two private libraries. Paste the indicator only after these publications are available to the TradingView account that compiles it. The published version stays pinned until a later publication replaces it.
+
+| Library | Source | Import |
+| --- | --- | --- |
+| ElliottWaveScan | `pine/libraries/ElliottWaveScan.pine` | `Accumu_Latata/ElliottWaveScan/1` |
+| ElliottWaveNest | `pine/libraries/ElliottWaveNest.pine` | `Accumu_Latata/ElliottWaveNest/1` |
+
+A library source change needs a new private publication. The indicator keeps the import version in this table until that publication exists.
+
 The counting engine is in `src/ElliottWave.Core`. It has no Quantower reference, so the rules can be tested on their own. `src/ElliottWave.Quantower` is the chart indicator. `src/ElliottWave.Quantower.Panel` is the reasoning panel. Both read the same cached count. The panel reads the chart whose symbol and period match its settings. One published chart needs no typing. The Elliott Wave screener lists published symbols and periods from the stored DAY-28 summary. It does not call Analyze. A symbol with no published count stays empty.
 
 ```bash

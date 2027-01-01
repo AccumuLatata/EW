@@ -1,0 +1,581 @@
+//@version=6
+library("ElliottWaveScan")
+
+priceEpsilon(float scale) =>
+    math.max(1e-8, math.abs(scale) * 1e-9)
+
+priceGreater(float left, float right) =>
+    left > right + priceEpsilon(right)
+
+priceLess(float left, float right) =>
+    left < right - priceEpsilon(right)
+
+lowestLow(array<float> lows, int fromIndex, int toIndex) =>
+    float lowPrice = 1e100
+    int start = math.min(fromIndex, toIndex)
+    int finish = math.max(fromIndex, toIndex)
+    if start <= finish and start < array.size(lows)
+        for i = math.max(start, 0) to math.min(finish, array.size(lows) - 1)
+            lowPrice := math.min(lowPrice, array.get(lows, i))
+    lowPrice
+
+highestHigh(array<float> highs, int fromIndex, int toIndex) =>
+    float highPrice = -1e100
+    int start = math.min(fromIndex, toIndex)
+    int finish = math.max(fromIndex, toIndex)
+    if start <= finish and start < array.size(highs)
+        for i = math.max(start, 0) to math.min(finish, array.size(highs) - 1)
+            highPrice := math.max(highPrice, array.get(highs, i))
+    highPrice
+
+// Returns 1 when the six pivots pass the impulse hard rules, including wick checks.
+// Truncation is written to truncatedOut as 1 or 0.
+
+acceptImpulse(array<float> highs, array<float> lows, array<int> bars, array<float> prices, array<int> kinds, int direction, array<int> truncatedOut) =>
+    array.clear(truncatedOut)
+    if array.size(bars) != 6
+        0
+    else
+        int sign = direction
+        bool kindsOk = true
+        bool ordered = true
+        for i = 0 to 5
+            int expect = (i % 2 == 0) ? (direction > 0 ? -1 : 1) : (direction > 0 ? 1 : -1)
+            kindsOk := kindsOk and array.get(kinds, i) == expect
+            if i > 0
+                ordered := ordered and array.get(bars, i) > array.get(bars, i - 1)
+        float p0 = array.get(prices, 0)
+        float p1 = array.get(prices, 1)
+        float p2 = array.get(prices, 2)
+        float p3 = array.get(prices, 3)
+        float p4 = array.get(prices, 4)
+        float p5 = array.get(prices, 5)
+        float wave1 = (p1 - p0) * sign
+        float wave3 = (p3 - p2) * sign
+        float wave5 = (p5 - p4) * sign
+        bool wave2 = direction > 0 ? priceGreater(p2, p0) : priceLess(p2, p0)
+        bool beyond = direction > 0 ? priceGreater(p3, p1) : priceLess(p3, p1)
+        bool priceShortest = not priceGreater(wave3, wave1) and not priceGreater(wave3, wave5)
+        float basis1 = math.abs(p0) < 1e-12 ? wave1 : wave1 / math.abs(p0)
+        float basis3 = math.abs(p2) < 1e-12 ? wave3 : wave3 / math.abs(p2)
+        float basis5 = math.abs(p4) < 1e-12 ? wave5 : wave5 / math.abs(p4)
+        bool percentShortest = not priceGreater(basis3, basis1) and not priceGreater(basis3, basis5)
+        bool notShortest = wave1 > 0 and wave3 > 0 and wave5 > 0 and not priceShortest and not percentShortest
+        bool overlap = direction > 0 ? priceGreater(p4, p1) : priceLess(p4, p1)
+        bool originWick = true
+        bool wave4Wick = true
+        if direction > 0
+            originWick := lowestLow(lows, array.get(bars, 1) + 1, array.get(bars, 5)) > p0 + priceEpsilon(p0)
+            wave4Wick := lowestLow(lows, array.get(bars, 3) + 1, array.get(bars, 4)) > p1 + priceEpsilon(p1)
+        else
+            originWick := highestHigh(highs, array.get(bars, 1) + 1, array.get(bars, 5)) < p0 - priceEpsilon(p0)
+            wave4Wick := highestHigh(highs, array.get(bars, 3) + 1, array.get(bars, 4)) < p1 - priceEpsilon(p1)
+        bool valid = kindsOk and ordered and wave2 and beyond and notShortest and overlap and wave1 > 0 and wave3 > 0 and wave5 > 0 and originWick and wave4Wick
+        bool truncated = not priceGreater((p5 - p3) * sign, 0)
+        array.push(truncatedOut, truncated ? 1 : 0)
+        valid ? 1 : 0
+
+legIsExtreme(array<float> prices, array<int> kinds, int dir, int depth, int fromIndex, int toIndex) =>
+    bool up = dir > 0 ? depth % 2 == 1 : depth % 2 == 0
+    int endKind = up ? 1 : -1
+    bool ok = array.get(kinds, toIndex) == endKind
+    float endPrice = array.get(prices, toIndex)
+    float startPrice = array.get(prices, fromIndex)
+    if ok
+        for i = fromIndex + 1 to toIndex
+            float price = array.get(prices, i)
+            int kind = array.get(kinds, i)
+            if kind == endKind and (up ? priceGreater(price, endPrice) : priceLess(price, endPrice))
+                ok := false
+            if i < toIndex and kind == -endKind and (up ? priceLess(price, startPrice) : priceGreater(price, startPrice))
+                ok := false
+        ok := ok and (up ? priceGreater(endPrice, startPrice) : priceLess(endPrice, startPrice))
+    ok
+
+prefixHolds(array<float> highs, array<float> lows, array<int> swingBars, array<float> prices, int direction, int i0, int i1, int i2, int i3, int i4, int depth) =>
+    bool ok = true
+    if depth >= 2
+        float p0 = array.get(prices, i0)
+        float p2 = array.get(prices, i2)
+        if direction > 0
+            ok := priceGreater(p2, p0) and lowestLow(lows, array.get(swingBars, i1) + 1, array.get(swingBars, i2)) > p0 + priceEpsilon(p0)
+        else
+            ok := priceLess(p2, p0) and highestHigh(highs, array.get(swingBars, i1) + 1, array.get(swingBars, i2)) < p0 - priceEpsilon(p0)
+    if ok and depth >= 3
+        float p1 = array.get(prices, i1)
+        float p3 = array.get(prices, i3)
+        ok := direction > 0 ? priceGreater(p3, p1) : priceLess(p3, p1)
+    if ok and depth >= 4
+        float p1 = array.get(prices, i1)
+        float p4 = array.get(prices, i4)
+        if direction > 0
+            ok := priceGreater(p4, p1) and lowestLow(lows, array.get(swingBars, i3) + 1, array.get(swingBars, i4)) > p1 + priceEpsilon(p1)
+        else
+            ok := priceLess(p4, p1) and highestHigh(highs, array.get(swingBars, i3) + 1, array.get(swingBars, i4)) < p1 - priceEpsilon(p1)
+    ok
+
+walkPivots(array<float> highs, array<float> lows, array<int> bars, array<float> prices, array<int> kinds, int step, int legs, bool impulseGate, array<int> outDir, array<int> outIdx) =>
+    array.clear(outDir)
+    array.clear(outIdx)
+    int count = array.size(prices)
+    int clamped = math.max(1, math.min(11, step))
+    if count >= legs
+        for directionSign = 0 to 1
+            int direction = directionSign == 0 ? 1 : -1
+            int firstKind = direction > 0 ? -1 : 1
+            array<int> pick = array.new<int>(legs, 0)
+            array<int> cursor = array.new<int>(legs, 0)
+            int level = 0
+            while level >= 0
+                int from = level == 0 ? -1 : array.get(pick, level - 1)
+                int limit = level == 0 ? count - 1 : math.min(count - 1, from + clamped)
+                int i = array.get(cursor, level)
+                bool advanced = false
+                while i <= limit
+                    bool ok = level == 0 ? array.get(kinds, i) == firstKind : (i - from) % 2 == 1 and legIsExtreme(prices, kinds, direction, level, from, i)
+                    if ok and impulseGate and level >= 1 and level <= 4
+                        array.set(pick, level, i)
+                        ok := prefixHolds(highs, lows, bars, prices, direction, array.get(pick, 0), array.get(pick, 1), level >= 2 ? array.get(pick, 2) : 0, level >= 3 ? array.get(pick, 3) : 0, level >= 4 ? array.get(pick, 4) : 0, level)
+                    if ok
+                        array.set(pick, level, i)
+                        array.set(cursor, level, i + 1)
+                        if level == legs - 1
+                            array.push(outDir, direction)
+                            for slot = 0 to legs - 1
+                                array.push(outIdx, array.get(pick, slot))
+                        else
+                            level := level + 1
+                            array.set(cursor, level, i + 1)
+                        advanced := true
+                        break
+                    i += 1
+                if not advanced
+                    array.set(cursor, level, 0)
+                    level := level - 1
+    true
+
+scanImpulses(array<float> highs, array<float> lows, array<int> swingBars, array<float> swingPrices, array<int> swingKinds, int step, array<int> outDir, array<int> outTrunc, array<int> outP0, array<int> outP1, array<int> outP2, array<int> outP3, array<int> outP4, array<int> outP5) =>
+    array.clear(outDir)
+    array.clear(outTrunc)
+    array.clear(outP0)
+    array.clear(outP1)
+    array.clear(outP2)
+    array.clear(outP3)
+    array.clear(outP4)
+    array.clear(outP5)
+    array<int> dirs = array.new<int>()
+    array<int> idx = array.new<int>()
+    array<int> truncFlag = array.new<int>()
+    walkPivots(highs, lows, swingBars, swingPrices, swingKinds, step, 6, true, dirs, idx)
+    int found = array.size(dirs)
+    if found > 0
+        for n = 0 to found - 1
+            int base = n * 6
+            array<int> bars = array.new<int>()
+            array<float> prices = array.new<float>()
+            array<int> kinds = array.new<int>()
+            for slot = 0 to 5
+                int pivot = array.get(idx, base + slot)
+                array.push(bars, array.get(swingBars, pivot))
+                array.push(prices, array.get(swingPrices, pivot))
+                array.push(kinds, array.get(swingKinds, pivot))
+            if acceptImpulse(highs, lows, bars, prices, kinds, array.get(dirs, n), truncFlag) == 1
+                array.push(outDir, array.get(dirs, n))
+                array.push(outTrunc, array.get(truncFlag, 0))
+                array.push(outP0, array.get(bars, 0))
+                array.push(outP1, array.get(bars, 1))
+                array.push(outP2, array.get(bars, 2))
+                array.push(outP3, array.get(bars, 3))
+                array.push(outP4, array.get(bars, 4))
+                array.push(outP5, array.get(bars, 5))
+    true
+
+classifyMonowave(int direction, float origin, float endA, float endB, float endC, array<int> families) =>
+    array.clear(families)
+    int sign = direction
+    float waveA = (endA - origin) * sign
+    float waveC = (endC - endB) * sign
+    if waveA > 0 and waveC > 0
+        float retrace = (endA - endB) * sign / waveA
+        bool beyondOrigin = direction > 0 ? priceLess(endB, origin) : priceGreater(endB, origin)
+        bool reachesA = direction > 0 ? not priceLess(endC, endA) : not priceGreater(endC, endA)
+        if not beyondOrigin
+            array.push(families, 2)
+        if retrace + 1e-9 >= 0.90
+            int flat = not beyondOrigin ? 5 : reachesA ? 6 : 7
+            array.push(families, flat)
+    array.size(families)
+
+scanCorrectives(array<int> swingBars, array<float> swingPrices, array<int> swingKinds, int step, array<int> outFamily, array<int> outDir, array<int> outP0, array<int> outP1, array<int> outP2, array<int> outP3, array<int> outEnd, array<int> corrLen, array<int> corrPathStart, array<int> corrPath, array<int> corrRunning, array<int> corrKid1, array<int> corrKid2, array<int> corrKid3) =>
+    array.clear(outFamily)
+    array.clear(outDir)
+    array.clear(outP0)
+    array.clear(outP1)
+    array.clear(outP2)
+    array.clear(outP3)
+    array.clear(outEnd)
+    array.clear(corrLen)
+    array.clear(corrPathStart)
+    array.clear(corrPath)
+    array.clear(corrRunning)
+    array.clear(corrKid1)
+    array.clear(corrKid2)
+    array.clear(corrKid3)
+    array<int> dirs = array.new<int>()
+    array<int> idx = array.new<int>()
+    array<int> families = array.new<int>()
+    walkPivots(swingPrices, swingPrices, swingBars, swingPrices, swingKinds, step, 4, false, dirs, idx)
+    int found = array.size(dirs)
+    if found > 0
+        for n = 0 to found - 1
+            int base = n * 4
+            int i0 = array.get(idx, base)
+            int i1 = array.get(idx, base + 1)
+            int i2 = array.get(idx, base + 2)
+            int i3 = array.get(idx, base + 3)
+            classifyMonowave(array.get(dirs, n), array.get(swingPrices, i0), array.get(swingPrices, i1), array.get(swingPrices, i2), array.get(swingPrices, i3), families)
+            for f = 0 to array.size(families) - 1
+                array.push(outFamily, array.get(families, f))
+                array.push(outDir, array.get(dirs, n))
+                array.push(outP0, i0)
+                array.push(outP1, i1)
+                array.push(outP2, i2)
+                array.push(outP3, i3)
+                array.push(outEnd, array.get(swingBars, i3))
+                array.push(corrPathStart, array.size(corrPath))
+                array.push(corrLen, 4)
+                array.push(corrPath, i0)
+                array.push(corrPath, i1)
+                array.push(corrPath, i2)
+                array.push(corrPath, i3)
+                array.push(corrRunning, 0)
+                array.push(corrKid1, 0)
+                array.push(corrKid2, 0)
+                array.push(corrKid3, 0)
+    true
+
+xHolds(array<float> swingPrices, array<int> swingKinds, int direction, int fromIndex, int toIndex, float originPrice) =>
+    bool holds = true
+    if fromIndex + 1 <= toIndex
+        for i = fromIndex + 1 to toIndex
+            if direction > 0 and array.get(swingKinds, i) == -1 and priceLess(array.get(swingPrices, i), originPrice)
+                holds := false
+            if direction < 0 and array.get(swingKinds, i) == 1 and priceGreater(array.get(swingPrices, i), originPrice)
+                holds := false
+    holds
+
+appendPath(array<int> corrLen, array<int> corrPathStart, array<int> corrPath, int child) =>
+    int start = array.get(corrPathStart, child)
+    int len = array.get(corrLen, child)
+    for slot = 0 to len - 1
+        array.push(corrPath, array.get(corrPath, start + slot))
+    true
+
+linkZigzags(array<float> swingPrices, array<int> swingKinds, int step, array<int> outFamily, array<int> outDir, array<int> outP0, array<int> outP1, array<int> outP2, array<int> outP3, array<int> outEnd, array<int> corrLen, array<int> corrPathStart, array<int> corrPath, array<int> corrRunning, array<int> corrKid1, array<int> corrKid2, array<int> corrKid3) =>
+    int zigzagCount = array.size(outFamily)
+    int clamped = math.max(1, math.min(11, step))
+    if zigzagCount > 0
+        for w = 0 to zigzagCount - 1
+            if array.get(outFamily, w) == 2
+                for y = 0 to zigzagCount - 1
+                    if array.get(outFamily, y) == 2 and array.get(outDir, y) == array.get(outDir, w)
+                        int gap = array.get(outP0, y) - array.get(outP3, w)
+                        bool endsBeyond = array.get(outDir, w) > 0 ? priceGreater(array.get(swingPrices, array.get(outP3, y)), array.get(swingPrices, array.get(outP3, w))) : priceLess(array.get(swingPrices, array.get(outP3, y)), array.get(swingPrices, array.get(outP3, w)))
+                        if gap >= 1 and gap <= clamped and gap % 2 == 1 and endsBeyond and xHolds(swingPrices, swingKinds, array.get(outDir, w), array.get(outP3, w), array.get(outP0, y), array.get(swingPrices, array.get(outP0, w)))
+                            array.push(outFamily, 3)
+                            array.push(outDir, array.get(outDir, w))
+                            array.push(outP0, array.get(outP0, w))
+                            array.push(outP1, array.get(outP3, w))
+                            array.push(outP2, array.get(outP0, y))
+                            array.push(outP3, array.get(outP3, y))
+                            array.push(outEnd, array.get(outEnd, y))
+                            array.push(corrPathStart, array.size(corrPath))
+                            array.push(corrLen, 8)
+                            array.push(corrRunning, 0)
+                            array.push(corrKid1, 0)
+                            array.push(corrKid2, 0)
+                            array.push(corrKid3, 0)
+                            appendPath(corrLen, corrPathStart, corrPath, w)
+                            appendPath(corrLen, corrPathStart, corrPath, y)
+                            for z = 0 to zigzagCount - 1
+                                if array.get(outFamily, z) == 2 and array.get(outDir, z) == array.get(outDir, y)
+                                    int gapZ = array.get(outP0, z) - array.get(outP3, y)
+                                    bool zBeyond = array.get(outDir, y) > 0 ? priceGreater(array.get(swingPrices, array.get(outP3, z)), array.get(swingPrices, array.get(outP3, y))) : priceLess(array.get(swingPrices, array.get(outP3, z)), array.get(swingPrices, array.get(outP3, y)))
+                                    if gapZ >= 1 and gapZ <= clamped and gapZ % 2 == 1 and zBeyond and xHolds(swingPrices, swingKinds, array.get(outDir, w), array.get(outP3, y), array.get(outP0, z), array.get(swingPrices, array.get(outP0, w)))
+                                        array.push(outFamily, 4)
+                                        array.push(outDir, array.get(outDir, w))
+                                        array.push(outP0, array.get(outP0, w))
+                                        array.push(outP1, array.get(outP3, y))
+                                        array.push(outP2, array.get(outP0, z))
+                                        array.push(outP3, array.get(outP3, z))
+                                        array.push(outEnd, array.get(outEnd, z))
+                                        array.push(corrPathStart, array.size(corrPath))
+                                        array.push(corrLen, 12)
+                                        array.push(corrRunning, 0)
+                                        array.push(corrKid1, 0)
+                                        array.push(corrKid2, 0)
+                                        array.push(corrKid3, 0)
+                                        appendPath(corrLen, corrPathStart, corrPath, w)
+                                        appendPath(corrLen, corrPathStart, corrPath, y)
+                                        appendPath(corrLen, corrPathStart, corrPath, z)
+    true
+
+// Wave slots: 0 whole, 2 wave 2, 4 wave 4, 7 wave B, 10 wave E, 11 last actionary, 12 final X.
+
+triangleAllowed(int slot) =>
+    slot == 0 or slot == 4 or slot == 7 or slot == 10 or slot == 11 or slot == 12
+
+isTriangleFamily(int family) =>
+    family == 8 or family == 9 or family == 10
+
+isComponentFamily(int family) =>
+    family == 2 or family == 5 or family == 6 or family == 7 or isTriangleFamily(family)
+
+combinationAllows(int familyW, int familyY, int familyZ, int familyX) =>
+    int triangles = (isTriangleFamily(familyW) ? 1 : 0) + (isTriangleFamily(familyY) ? 1 : 0) + (familyZ == 0 ? 0 : isTriangleFamily(familyZ) ? 1 : 0) + (familyX == 0 ? 0 : isTriangleFamily(familyX) ? 1 : 0)
+    bool allowed = triangles <= 1
+    if allowed and triangles == 1
+        bool lastActionary = familyZ == 0 ? isTriangleFamily(familyY) : isTriangleFamily(familyZ)
+        bool xIsTriangle = familyX != 0 and isTriangleFamily(familyX)
+        if lastActionary and not triangleAllowed(11)
+            allowed := false
+        if xIsTriangle and not triangleAllowed(12)
+            allowed := false
+        if isTriangleFamily(familyW)
+            allowed := false
+        if familyZ != 0 and isTriangleFamily(familyY)
+            allowed := false
+        allowed := allowed and (lastActionary or xIsTriangle)
+    allowed
+
+boundaryCross(float x1, float p1, float x2, float p2, float x3, float p3, float x4, float p4) =>
+    float dx1 = x2 - x1
+    float dx2 = x4 - x3
+    float cross = na
+    if math.abs(dx1) >= 1e-9 and math.abs(dx2) >= 1e-9
+        float slope1 = (p2 - p1) / dx1
+        float slope2 = (p4 - p3) / dx2
+        float delta = slope1 - slope2
+        if math.abs(delta) >= 1e-12
+            cross := (p3 - (slope2 * x3) - p1 + (slope1 * x1)) / delta
+    cross
+
+classifyTriangle(int direction, array<int> swingBars, array<float> swingPrices, int i0, int i1, int i2, int i3, int i4, int i5, array<int> runningOut) =>
+    array.clear(runningOut)
+    float origin = array.get(swingPrices, i0)
+    float endA = array.get(swingPrices, i1)
+    float endB = array.get(swingPrices, i2)
+    float endC = array.get(swingPrices, i3)
+    float endD = array.get(swingPrices, i4)
+    float endE = array.get(swingPrices, i5)
+    int family = 0
+    if (endA - origin) * direction > 0
+        bool cPassesA = direction > 0 ? priceGreater(endC, endA) : priceLess(endC, endA)
+        bool dPassesB = direction > 0 ? priceLess(endD, endB) : priceGreater(endD, endB)
+        bool ePassesC = direction > 0 ? priceGreater(endE, endC) : priceLess(endE, endC)
+        bool bExceeds = direction > 0 ? priceLess(endB, origin) : priceGreater(endB, origin)
+        float highPivot = math.max(endA, math.max(endB, math.max(endC, math.max(endD, endE))))
+        float lowPivot = math.min(endA, math.min(endB, math.min(endC, math.min(endD, endE))))
+        float height = highPivot - lowPivot
+        if height > priceEpsilon(highPivot)
+            bool flatAC = math.abs(endC - endA) <= 0.25 * height
+            bool flatBD = math.abs(endD - endB) <= 0.25 * height
+            float cross = boundaryCross(array.get(swingBars, i1), endA, array.get(swingBars, i3), endC, array.get(swingBars, i2), endB, array.get(swingBars, i4), endD)
+            bool converges = not na(cross) and cross > math.max(array.get(swingBars, i3), array.get(swingBars, i4))
+            bool diverges = not na(cross) and cross < math.min(array.get(swingBars, i1), array.get(swingBars, i2))
+            if diverges and cPassesA and dPassesB and ePassesC
+                family := 10
+            else if flatAC != flatBD and converges
+                family := 9
+            else if converges and not cPassesA and not dPassesB and not ePassesC
+                family := 8
+            if family != 0 and not triangleAllowed(0)
+                family := 0
+            if family != 0
+                array.push(runningOut, bExceeds ? 1 : 0)
+    family
+
+scanTriangles(array<int> swingBars, array<float> swingPrices, array<int> swingKinds, int step, array<int> outFamily, array<int> outDir, array<int> outP0, array<int> outP1, array<int> outP2, array<int> outP3, array<int> outEnd, array<int> corrLen, array<int> corrPathStart, array<int> corrPath, array<int> corrRunning, array<int> corrKid1, array<int> corrKid2, array<int> corrKid3) =>
+    array<int> dirs = array.new<int>()
+    array<int> idx = array.new<int>()
+    array<int> runningOut = array.new<int>()
+    walkPivots(swingPrices, swingPrices, swingBars, swingPrices, swingKinds, step, 6, false, dirs, idx)
+    int found = array.size(dirs)
+    if found > 0
+        for n = 0 to found - 1
+            int base = n * 6
+            int family = classifyTriangle(array.get(dirs, n), swingBars, swingPrices, array.get(idx, base), array.get(idx, base + 1), array.get(idx, base + 2), array.get(idx, base + 3), array.get(idx, base + 4), array.get(idx, base + 5), runningOut)
+            if family != 0
+                array.push(outFamily, family)
+                array.push(outDir, array.get(dirs, n))
+                array.push(outP0, array.get(idx, base))
+                array.push(outP1, array.get(idx, base + 1))
+                array.push(outP2, array.get(idx, base + 2))
+                array.push(outP3, array.get(idx, base + 5))
+                array.push(outEnd, array.get(swingBars, array.get(idx, base + 5)))
+                array.push(corrPathStart, array.size(corrPath))
+                array.push(corrLen, 6)
+                for slot = 0 to 5
+                    array.push(corrPath, array.get(idx, base + slot))
+                array.push(corrRunning, array.get(runningOut, 0))
+                array.push(corrKid1, 0)
+                array.push(corrKid2, 0)
+                array.push(corrKid3, 0)
+    true
+
+partEndIndex(array<int> corrPath, array<int> corrPathStart, array<int> corrLen, int n) =>
+    array.get(corrPath, array.get(corrPathStart, n) + array.get(corrLen, n) - 1)
+
+partKept(array<int> kept, int n) =>
+    array.size(kept) == 0 or array.get(kept, n) == 1
+
+sidewaysJoin(array<float> swingPrices, array<int> corrP0, array<int> corrPath, array<int> corrPathStart, array<int> corrLen, int w, int last) =>
+    float length = math.abs(array.get(swingPrices, partEndIndex(corrPath, corrPathStart, corrLen, w)) - array.get(swingPrices, array.get(corrP0, w)))
+    float net = math.abs(array.get(swingPrices, partEndIndex(corrPath, corrPathStart, corrLen, last)) - array.get(swingPrices, array.get(corrP0, w)))
+    net <= length + priceEpsilon(length)
+
+directionalZigzags(array<float> swingPrices, array<int> corrFamily, array<int> corrDir, array<int> corrPath, array<int> corrPathStart, array<int> corrLen, int w, int y) =>
+    bool directional = false
+    if array.get(corrFamily, w) == 2 and array.get(corrFamily, y) == 2
+        float wEnd = array.get(swingPrices, partEndIndex(corrPath, corrPathStart, corrLen, w))
+        float yEnd = array.get(swingPrices, partEndIndex(corrPath, corrPathStart, corrLen, y))
+        directional := array.get(corrDir, w) > 0 ? priceGreater(yEnd, wEnd) : priceLess(yEnd, wEnd)
+    directional
+
+pushCombination(array<int> outFamily, array<int> outDir, array<int> outP0, array<int> outP1, array<int> outP2, array<int> outP3, array<int> outEnd, array<int> corrDir, array<int> corrP0, array<int> corrEnd, array<int> corrLen, array<int> corrPathStart, array<int> corrPath, array<int> corrRunning, array<int> corrKid1, array<int> corrKid2, array<int> corrKid3, int family, int w, int y, int z) =>
+    int kid1 = array.get(corrLen, w)
+    int kid2 = array.get(corrLen, y)
+    int kid3 = z < 0 ? 0 : array.get(corrLen, z)
+    int last = z < 0 ? y : z
+    array.push(outFamily, family)
+    array.push(outDir, array.get(corrDir, w))
+    array.push(outP0, array.get(corrP0, w))
+    array.push(outP1, partEndIndex(corrPath, corrPathStart, corrLen, w))
+    array.push(outP2, array.get(corrP0, y))
+    array.push(outP3, partEndIndex(corrPath, corrPathStart, corrLen, last))
+    array.push(outEnd, array.get(corrEnd, last))
+    array.push(corrPathStart, array.size(corrPath))
+    array.push(corrLen, kid1 + kid2 + kid3)
+    array.push(corrRunning, 0)
+    array.push(corrKid1, kid1)
+    array.push(corrKid2, kid2)
+    array.push(corrKid3, kid3)
+    appendPath(corrLen, corrPathStart, corrPath, w)
+    appendPath(corrLen, corrPathStart, corrPath, y)
+    if z >= 0
+        appendPath(corrLen, corrPathStart, corrPath, z)
+    true
+
+linkCombinations(array<float> swingPrices, int step, array<int> outFamily, array<int> outDir, array<int> outP0, array<int> outP1, array<int> outP2, array<int> outP3, array<int> outEnd, array<int> corrLen, array<int> corrPathStart, array<int> corrPath, array<int> corrRunning, array<int> corrKid1, array<int> corrKid2, array<int> corrKid3) =>
+    int partCount = array.size(outFamily)
+    int clamped = math.max(1, math.min(11, step))
+    array<int> kept = array.new<int>()
+    int components = 0
+    if partCount > 0
+        for n = 0 to partCount - 1
+            if isComponentFamily(array.get(outFamily, n))
+                components += 1
+    if components > 80 and partCount > 0
+        for n = 0 to partCount - 1
+            array.push(kept, isComponentFamily(array.get(outFamily, n)) ? 1 : 0)
+        for n = 0 to partCount - 1
+            if array.get(kept, n) == 1
+                for m = 0 to partCount - 1
+                    if m != n and array.get(kept, m) == 1 and array.get(outP0, m) == array.get(outP0, n) and array.get(outFamily, m) == array.get(outFamily, n) and array.get(outEnd, m) > array.get(outEnd, n)
+                        array.set(kept, n, 0)
+    if partCount > 0
+        for w = 0 to partCount - 1
+            if isComponentFamily(array.get(outFamily, w)) and partKept(kept, w)
+                for y = 0 to partCount - 1
+                    if isComponentFamily(array.get(outFamily, y)) and partKept(kept, y)
+                        int gap = array.get(outP0, y) - partEndIndex(corrPath, corrPathStart, corrLen, w)
+                        if gap >= 1 and gap <= clamped and gap % 2 == 1
+                            if sidewaysJoin(swingPrices, outP0, corrPath, corrPathStart, corrLen, w, y) and not directionalZigzags(swingPrices, outFamily, outDir, corrPath, corrPathStart, corrLen, w, y) and combinationAllows(array.get(outFamily, w), array.get(outFamily, y), 0, 0)
+                                pushCombination(outFamily, outDir, outP0, outP1, outP2, outP3, outEnd, outDir, outP0, outEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3, 11, w, y, -1)
+                            for z = 0 to partCount - 1
+                                if isComponentFamily(array.get(outFamily, z)) and partKept(kept, z)
+                                    int gapZ = array.get(outP0, z) - partEndIndex(corrPath, corrPathStart, corrLen, y)
+                                    if gapZ >= 1 and gapZ <= clamped and gapZ % 2 == 1 and sidewaysJoin(swingPrices, outP0, corrPath, corrPathStart, corrLen, w, z) and combinationAllows(array.get(outFamily, w), array.get(outFamily, y), array.get(outFamily, z), 0)
+                                        pushCombination(outFamily, outDir, outP0, outP1, outP2, outP3, outEnd, outDir, outP0, outEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3, 12, w, y, z)
+    true
+
+diagonalPercent(float length, float start) =>
+    math.abs(start) < 1e-12 ? length : length / math.abs(start)
+
+// Returns 13 contracting, 14 expanding, or 0. Whole-count ending versus leading stays unassigned.
+
+classifyDiagonal(int direction, array<int> bars, array<float> prices) =>
+    int family = 0
+    if array.size(bars) == 6 and array.size(prices) == 6
+        float origin = array.get(prices, 0)
+        float end1 = array.get(prices, 1)
+        float end2 = array.get(prices, 2)
+        float end3 = array.get(prices, 3)
+        float end4 = array.get(prices, 4)
+        float end5 = array.get(prices, 5)
+        float wave1 = (end1 - origin) * direction
+        float wave2 = (end1 - end2) * direction
+        float wave3 = (end3 - end2) * direction
+        float wave4 = (end3 - end4) * direction
+        float wave5 = (end5 - end4) * direction
+        bool holds = direction > 0 ? priceGreater(end2, origin) : priceLess(end2, origin)
+        bool belowWave1 = direction > 0 ? not priceGreater(end4, end1) : not priceLess(end4, end1)
+        bool beyondOrigin = direction > 0 ? priceLess(end4, origin) : priceGreater(end4, origin)
+        bool overlaps = belowWave1 and not beyondOrigin
+        bool exceeds = direction > 0 ? priceGreater(end3, end1) : priceLess(end3, end1)
+        bool priceShortest = not priceGreater(wave3, wave1) and not priceGreater(wave3, wave5)
+        bool percentShortest = not priceGreater(diagonalPercent(wave3, end2), diagonalPercent(wave1, origin)) and not priceGreater(diagonalPercent(wave3, end2), diagonalPercent(wave5, end4))
+        if wave1 > 0 and wave2 > 0 and wave3 > 0 and wave4 > 0 and wave5 > 0 and holds and overlaps and exceeds and not priceShortest and not percentShortest
+            float apex = boundaryCross(array.get(bars, 1), end1, array.get(bars, 3), end3, array.get(bars, 2), end2, array.get(bars, 4), end4)
+            bool converges = not na(apex) and apex > math.max(array.get(bars, 3), array.get(bars, 4))
+            bool diverges = not na(apex) and apex < math.min(array.get(bars, 1), array.get(bars, 2))
+            if converges and wave3 < wave1 and wave5 < wave3 and wave4 < wave2
+                family := 13
+            else if diverges and wave3 > wave1 and wave5 > wave3 and wave4 > wave2
+                family := 14
+    family
+
+scanDiagonals(array<int> swingBars, array<float> swingPrices, array<int> swingKinds, int step, array<int> diagFamily, array<int> diagDir, array<int> diagP0, array<int> diagP1, array<int> diagP2, array<int> diagP3, array<int> diagP4, array<int> diagP5) =>
+    array.clear(diagFamily)
+    array.clear(diagDir)
+    array.clear(diagP0)
+    array.clear(diagP1)
+    array.clear(diagP2)
+    array.clear(diagP3)
+    array.clear(diagP4)
+    array.clear(diagP5)
+    array<int> dirs = array.new<int>()
+    array<int> idx = array.new<int>()
+    walkPivots(swingPrices, swingPrices, swingBars, swingPrices, swingKinds, step, 6, false, dirs, idx)
+    int found = array.size(dirs)
+    if found > 0
+        for n = 0 to found - 1
+            int base = n * 6
+            array<int> bars = array.new<int>()
+            array<float> prices = array.new<float>()
+            for slot = 0 to 5
+                array.push(bars, array.get(swingBars, array.get(idx, base + slot)))
+                array.push(prices, array.get(swingPrices, array.get(idx, base + slot)))
+            int family = classifyDiagonal(array.get(dirs, n), bars, prices)
+            if family != 0
+                array.push(diagFamily, family)
+                array.push(diagDir, array.get(dirs, n))
+                array.push(diagP0, array.get(bars, 0))
+                array.push(diagP1, array.get(bars, 1))
+                array.push(diagP2, array.get(bars, 2))
+                array.push(diagP3, array.get(bars, 3))
+                array.push(diagP4, array.get(bars, 4))
+                array.push(diagP5, array.get(bars, 5))
+    true
+
+export scanAll(array<float> highs, array<float> lows, array<int> bars, array<float> prices, array<int> kinds, int step, array<int> impulseDir, array<int> impulseTrunc, array<int> impulseP0, array<int> impulseP1, array<int> impulseP2, array<int> impulseP3, array<int> impulseP4, array<int> impulseP5, array<int> diagFamily, array<int> diagDir, array<int> diagP0, array<int> diagP1, array<int> diagP2, array<int> diagP3, array<int> diagP4, array<int> diagP5, array<int> corrFamily, array<int> corrDir, array<int> corrP0, array<int> corrP1, array<int> corrP2, array<int> corrP3, array<int> corrEnd, array<int> corrLen, array<int> corrPathStart, array<int> corrPath, array<int> corrRunning, array<int> corrKid1, array<int> corrKid2, array<int> corrKid3) =>
+    scanImpulses(highs, lows, bars, prices, kinds, step, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5)
+    scanDiagonals(bars, prices, kinds, step, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5)
+    scanCorrectives(bars, prices, kinds, step, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3)
+    linkZigzags(prices, kinds, step, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3)
+    scanTriangles(bars, prices, kinds, step, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3)
+    linkCombinations(prices, step, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3)
+    true
+
+// Zigzag runs on the last bar, and again when that bar confirms. The first tick of a forming bar
+// may compute the developing extreme. A later realtime tick does not rescan.
