@@ -190,18 +190,18 @@ fixturePrices(string name) =>
 fixtureGapAfter(string name) =>
     name == "GapImpulse" ? 2 : -1
 
-digitText(string text) =>
-    bool ok = str.length(text) > 0
+digitText(string digits) =>
+    bool ok = str.length(digits) > 0
     if ok
-        for i = 0 to str.length(text) - 1
-            if na(str.pos("0123456789", str.substring(text, i, i + 1)))
+        for i = 0 to str.length(digits) - 1
+            if na(str.pos("0123456789", str.substring(digits, i, i + 1)))
                 ok := false
     ok
 
 clockMinutes(string clock) =>
-    string text = str.trim(clock)
+    string clockText = str.trim(clock)
     int minutes = na
-    array<string> parts = str.split(text, ":")
+    array<string> parts = str.split(clockText, ":")
     int partsN = array.size(parts)
     if partsN == 2 or partsN == 3
         string hourText = array.get(parts, 0)
@@ -241,8 +241,8 @@ offsetZone(string zone) =>
     ok
 
 zoneKnown(string zone) =>
-    string text = str.trim(zone)
-    text == syminfo.timezone or offsetZone(text) or str.contains(IANA_ZONES, "," + text + ",")
+    string zoneText = str.trim(zone)
+    zoneText == syminfo.timezone or offsetZone(zoneText) or str.contains(IANA_ZONES, "," + zoneText + ",")
 
 inSession(int stamp, int startAt, int endAt, string zone) =>
     int clock = hour(stamp, zone) * 60 + minute(stamp, zone)
