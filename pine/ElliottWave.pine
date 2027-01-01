@@ -450,11 +450,11 @@ nestedComplete(int depth, int anchor) =>
         score.takeBest(sceneScore, nestPool)
         finished := 1
     else
-        int bottom = score.lowerDegree(sceneScore, anchor, clamped - 1)
+        int bottom = score.lowerDegree(anchor, clamped - 1)
         score.buildMonoPool(sceneScore, bottom)
         score.scoreAll(sceneScore)
         for level = 2 to clamped
-            int degree = score.lowerDegree(sceneScore, anchor, clamped - level)
+            int degree = score.lowerDegree(anchor, clamped - level)
             if level == clamped
                 score.filterMajorPool(sceneScore)
             array<int> assembled = array.new<int>()
@@ -525,7 +525,7 @@ if runZigZag
     primaryIndex := -1
     alternateIndex := -1
     int clampedDepth = math.max(1, math.min(5, depth))
-    int anchorIndex = score.degreeIndex(sceneScore, anchorDegree)
+    int anchorIndex = score.degreeIndex(anchorDegree)
     array.clear(majorBar)
     array.clear(endpointBar)
     array.clear(recoverBar)
@@ -580,11 +580,11 @@ if runZigZag
             primaryDiag := -1
             primaryCorr := -1
             alternateIndex := -1
-            measuredDegree := score.degreeFromPercent(sceneScore, score.largestPercent(sceneScore, nestedIndex))
+            measuredDegree := score.degreeFromPercent(score.largestPercent(sceneScore, nestedIndex))
             score.relabelNest(sceneScore, nestedIndex, measuredDegree)
             alternateIndex := score.selectAlternate(sceneScore, nestedIndex)
             if alternateIndex >= 0
-                score.relabelNest(sceneScore, alternateIndex, score.degreeFromPercent(sceneScore, score.largestPercent(sceneScore, alternateIndex)))
+                score.relabelNest(sceneScore, alternateIndex, score.degreeFromPercent(score.largestPercent(sceneScore, alternateIndex)))
                 score.relabelNest(sceneScore, nestedIndex, measuredDegree)
         else
             depthNotice := depthNotice == "" ? "Nested waves were not found. Showing the depth 1 count." : depthNotice + " Nested waves were not found. Showing the depth 1 count."
@@ -603,15 +603,15 @@ if runZigZag
             primaryIndex := -1
             primaryDiag := -1
             primaryCorr := -1
-            measuredDegree := score.degreeFromPercent(sceneScore, score.largestPercent(sceneScore, nestedIndex))
+            measuredDegree := score.degreeFromPercent(score.largestPercent(sceneScore, nestedIndex))
             score.relabelNest(sceneScore, nestedIndex, measuredDegree)
             alternateIndex := score.selectAlternate(sceneScore, nestedIndex)
             if alternateIndex >= 0
-                score.relabelNest(sceneScore, alternateIndex, score.degreeFromPercent(sceneScore, score.largestPercent(sceneScore, alternateIndex)))
+                score.relabelNest(sceneScore, alternateIndex, score.degreeFromPercent(score.largestPercent(sceneScore, alternateIndex)))
                 score.relabelNest(sceneScore, nestedIndex, measuredDegree)
     shownScore := nestedIndex >= 0 ? array.get(nestScore, nestedIndex) : na
     if measuredDegree >= 0 and measuredDegree != anchorIndex
-        string degreeNotice = "Measured degree " + score.degreeName(sceneScore, measuredDegree) + ". Requested anchor " + score.degreeName(sceneScore, anchorIndex) + "."
+        string degreeNotice = "Measured degree " + score.degreeName(measuredDegree) + ". Requested anchor " + score.degreeName(anchorIndex) + "."
         depthNotice := depthNotice == "" ? degreeNotice : depthNotice + " " + degreeNotice
 else if barstate.islast and barstate.isrealtime and not barstate.isconfirmed and fixtureName == "" and array.size(swingBar) > 0
     int lastSwing = array.size(swingBar) - 1
@@ -676,11 +676,11 @@ if barstate.islast
         targetBox := box.new(leftTime, shownTargetHigh, rightTime, shownTargetLow, xloc = xloc.bar_time, border_color = color.teal, bgcolor = color.new(color.teal, 85))
     string liveText = ""
     if showChartReading
-        liveText := nestedIndex < 0 ? "no count" : phase.phaseName(scenePhase, shownPhase) + "\nInvalidation " + (shownInvalidation == shownInvalidation ? str.tostring(shownInvalidation, "#.##") + " " + phase.ruleName(scenePhase, shown) : "none") + "\nNext: " + phase.nextName(scenePhase, shownNext)
+        liveText := nestedIndex < 0 ? "no count" : phase.phaseName(shownPhase) + "\nInvalidation " + (shownInvalidation == shownInvalidation ? str.tostring(shownInvalidation, "#.##") + " " + phase.ruleName(scenePhase, shown) : "none") + "\nNext: " + phase.nextName(shownNext)
         if shownCap == shownCap
             liveText := liveText + "\nCap " + str.tostring(shownCap, "#.##") + " " + phase.capRule(scenePhase, shown)
         if showReasoning and alternateIndex >= 0
-            liveText := liveText + "\nAlternate reading: " + score.degreeName(sceneScore, read.patternDegree(sceneRead, alternateIndex)) + " " + read.familyTitle(sceneRead, array.get(nestFamily, alternateIndex)) + ", " + (array.get(nestDir, alternateIndex) > 0 ? "bullish" : "bearish") + ", phase " + phase.phaseName(scenePhase, array.get(nestPhase, alternateIndex)) + "."
+            liveText := liveText + "\nAlternate reading: " + score.degreeName(read.patternDegree(sceneRead, alternateIndex)) + " " + read.familyTitle(array.get(nestFamily, alternateIndex)) + ", " + (array.get(nestDir, alternateIndex) > 0 ? "bullish" : "bearish") + ", phase " + phase.phaseName(array.get(nestPhase, alternateIndex)) + "."
         if depthNotice != ""
             liveText := liveText + "\n" + depthNotice
         liveText := liveText + "\npixel culling is unavailable"

@@ -65,19 +65,19 @@ export type Scene
     array<int> poolBucketStart
     array<int> poolBucket
 
-export priceEpsilon(Scene scene, float scale) =>
+export priceEpsilon(float scale) =>
     math.max(1e-8, math.abs(scale) * 1e-9)
 
 
-export priceGreater(Scene scene, float left, float right) =>
-    left > right + priceEpsilon(scene, right)
+export priceGreater(float left, float right) =>
+    left > right + priceEpsilon(right)
 
 
-export priceLess(Scene scene, float left, float right) =>
-    left < right - priceEpsilon(scene, right)
+export priceLess(float left, float right) =>
+    left < right - priceEpsilon(right)
 
 
-export lowestLow(Scene scene, array<float> lows, int fromIndex, int toIndex) =>
+export lowestLow(array<float> lows, int fromIndex, int toIndex) =>
     float lowPrice = 1e100
     int start = math.min(fromIndex, toIndex)
     int finish = math.max(fromIndex, toIndex)
@@ -87,7 +87,7 @@ export lowestLow(Scene scene, array<float> lows, int fromIndex, int toIndex) =>
     lowPrice
 
 
-export highestHigh(Scene scene, array<float> highs, int fromIndex, int toIndex) =>
+export highestHigh(array<float> highs, int fromIndex, int toIndex) =>
     float highPrice = -1e100
     int start = math.min(fromIndex, toIndex)
     int finish = math.max(fromIndex, toIndex)
@@ -99,7 +99,7 @@ export highestHigh(Scene scene, array<float> highs, int fromIndex, int toIndex) 
 // Returns 1 when the six pivots pass the impulse hard rules, including wick checks.
 // Truncation is written to truncatedOut as 1 or 0.
 
-export acceptImpulse(Scene scene, array<float> highs, array<float> lows, array<int> bars, array<float> prices, array<int> kinds, int direction, array<int> truncatedOut) =>
+export acceptImpulse(array<float> highs, array<float> lows, array<int> bars, array<float> prices, array<int> kinds, int direction, array<int> truncatedOut) =>
     array.clear(truncatedOut)
     if array.size(bars) != 6
         0
@@ -121,38 +121,38 @@ export acceptImpulse(Scene scene, array<float> highs, array<float> lows, array<i
         float wave1 = (p1 - p0) * sign
         float wave3 = (p3 - p2) * sign
         float wave5 = (p5 - p4) * sign
-        bool wave2 = direction > 0 ? priceGreater(scene, p2, p0) : priceLess(scene, p2, p0)
-        bool beyond = direction > 0 ? priceGreater(scene, p3, p1) : priceLess(scene, p3, p1)
-        bool priceShortest = not priceGreater(scene, wave3, wave1) and not priceGreater(scene, wave3, wave5)
+        bool wave2 = direction > 0 ? priceGreater(p2, p0) : priceLess(p2, p0)
+        bool beyond = direction > 0 ? priceGreater(p3, p1) : priceLess(p3, p1)
+        bool priceShortest = not priceGreater(wave3, wave1) and not priceGreater(wave3, wave5)
         float basis1 = math.abs(p0) < 1e-12 ? wave1 : wave1 / math.abs(p0)
         float basis3 = math.abs(p2) < 1e-12 ? wave3 : wave3 / math.abs(p2)
         float basis5 = math.abs(p4) < 1e-12 ? wave5 : wave5 / math.abs(p4)
-        bool percentShortest = not priceGreater(scene, basis3, basis1) and not priceGreater(scene, basis3, basis5)
+        bool percentShortest = not priceGreater(basis3, basis1) and not priceGreater(basis3, basis5)
         bool notShortest = wave1 > 0 and wave3 > 0 and wave5 > 0 and not priceShortest and not percentShortest
-        bool overlap = direction > 0 ? priceGreater(scene, p4, p1) : priceLess(scene, p4, p1)
+        bool overlap = direction > 0 ? priceGreater(p4, p1) : priceLess(p4, p1)
         bool originWick = true
         bool wave4Wick = true
         if direction > 0
-            originWick := lowestLow(scene, lows, array.get(bars, 1) + 1, array.get(bars, 5)) > p0 + priceEpsilon(scene, p0)
-            wave4Wick := lowestLow(scene, lows, array.get(bars, 3) + 1, array.get(bars, 4)) > p1 + priceEpsilon(scene, p1)
+            originWick := lowestLow(lows, array.get(bars, 1) + 1, array.get(bars, 5)) > p0 + priceEpsilon(p0)
+            wave4Wick := lowestLow(lows, array.get(bars, 3) + 1, array.get(bars, 4)) > p1 + priceEpsilon(p1)
         else
-            originWick := highestHigh(scene, highs, array.get(bars, 1) + 1, array.get(bars, 5)) < p0 - priceEpsilon(scene, p0)
-            wave4Wick := highestHigh(scene, highs, array.get(bars, 3) + 1, array.get(bars, 4)) < p1 - priceEpsilon(scene, p1)
+            originWick := highestHigh(highs, array.get(bars, 1) + 1, array.get(bars, 5)) < p0 - priceEpsilon(p0)
+            wave4Wick := highestHigh(highs, array.get(bars, 3) + 1, array.get(bars, 4)) < p1 - priceEpsilon(p1)
         bool valid = kindsOk and ordered and wave2 and beyond and notShortest and overlap and wave1 > 0 and wave3 > 0 and wave5 > 0 and originWick and wave4Wick
-        bool truncated = not priceGreater(scene, (p5 - p3) * sign, 0)
+        bool truncated = not priceGreater((p5 - p3) * sign, 0)
         array.push(truncatedOut, truncated ? 1 : 0)
         valid ? 1 : 0
 
 
-export classifyMonowave(Scene scene, int direction, float origin, float endA, float endB, float endC, array<int> families) =>
+export classifyMonowave(int direction, float origin, float endA, float endB, float endC, array<int> families) =>
     array.clear(families)
     int sign = direction
     float waveA = (endA - origin) * sign
     float waveC = (endC - endB) * sign
     if waveA > 0 and waveC > 0
         float retrace = (endA - endB) * sign / waveA
-        bool beyondOrigin = direction > 0 ? priceLess(scene, endB, origin) : priceGreater(scene, endB, origin)
-        bool reachesA = direction > 0 ? not priceLess(scene, endC, endA) : not priceGreater(scene, endC, endA)
+        bool beyondOrigin = direction > 0 ? priceLess(endB, origin) : priceGreater(endB, origin)
+        bool reachesA = direction > 0 ? not priceLess(endC, endA) : not priceGreater(endC, endA)
         if not beyondOrigin
             array.push(families, 2)
         if retrace + 1e-9 >= 0.90
@@ -161,23 +161,23 @@ export classifyMonowave(Scene scene, int direction, float origin, float endA, fl
     array.size(families)
 
 
-export triangleAllowed(Scene scene, int slot) =>
+export triangleAllowed(int slot) =>
     slot == 0 or slot == 4 or slot == 7 or slot == 10 or slot == 11 or slot == 12
 
 
-export leadingDiagonalAllowed(Scene scene, int slot) =>
+export leadingDiagonalAllowed(int slot) =>
     slot == 1 or slot == 6
 
 
-export endingDiagonalAllowed(Scene scene, int slot) =>
+export endingDiagonalAllowed(int slot) =>
     slot == 5 or slot == 8
 
 
-export isTriangleFamily(Scene scene, int family) =>
+export isTriangleFamily(int family) =>
     family == 8 or family == 9 or family == 10
 
 
-export boundaryCross(Scene scene, float x1, float p1, float x2, float p2, float x3, float p3, float x4, float p4) =>
+export boundaryCross(float x1, float p1, float x2, float p2, float x3, float p3, float x4, float p4) =>
     float dx1 = x2 - x1
     float dx2 = x4 - x3
     float cross = na
@@ -190,18 +190,18 @@ export boundaryCross(Scene scene, float x1, float p1, float x2, float p2, float 
     cross
 
 
-export linePrice(Scene scene, float x1, float p1, float x2, float p2, float atX) =>
+export linePrice(float x1, float p1, float x2, float p2, float atX) =>
     float dx = x2 - x1
     dx == 0 ? p1 : p1 + ((p2 - p1) / dx) * (atX - x1)
 
 // Returns 8 contracting, 9 barrier, 10 expanding, or 0. runningOut gets 1 when B exceeds the origin.
 
-export diagonalPercent(Scene scene, float length, float start) =>
+export diagonalPercent(float length, float start) =>
     math.abs(start) < 1e-12 ? length : length / math.abs(start)
 
 // Returns 13 contracting, 14 expanding, or 0. Whole-count ending versus leading stays unassigned.
 
-export classifyDiagonal(Scene scene, int direction, array<int> bars, array<float> prices) =>
+export classifyDiagonal(int direction, array<int> bars, array<float> prices) =>
     int family = 0
     if array.size(bars) == 6 and array.size(prices) == 6
         float origin = array.get(prices, 0)
@@ -215,15 +215,15 @@ export classifyDiagonal(Scene scene, int direction, array<int> bars, array<float
         float wave3 = (end3 - end2) * direction
         float wave4 = (end3 - end4) * direction
         float wave5 = (end5 - end4) * direction
-        bool holds = direction > 0 ? priceGreater(scene, end2, origin) : priceLess(scene, end2, origin)
-        bool belowWave1 = direction > 0 ? not priceGreater(scene, end4, end1) : not priceLess(scene, end4, end1)
-        bool beyondOrigin = direction > 0 ? priceLess(scene, end4, origin) : priceGreater(scene, end4, origin)
+        bool holds = direction > 0 ? priceGreater(end2, origin) : priceLess(end2, origin)
+        bool belowWave1 = direction > 0 ? not priceGreater(end4, end1) : not priceLess(end4, end1)
+        bool beyondOrigin = direction > 0 ? priceLess(end4, origin) : priceGreater(end4, origin)
         bool overlaps = belowWave1 and not beyondOrigin
-        bool exceeds = direction > 0 ? priceGreater(scene, end3, end1) : priceLess(scene, end3, end1)
-        bool priceShortest = not priceGreater(scene, wave3, wave1) and not priceGreater(scene, wave3, wave5)
-        bool percentShortest = not priceGreater(scene, diagonalPercent(scene, wave3, end2), diagonalPercent(scene, wave1, origin)) and not priceGreater(scene, diagonalPercent(scene, wave3, end2), diagonalPercent(scene, wave5, end4))
+        bool exceeds = direction > 0 ? priceGreater(end3, end1) : priceLess(end3, end1)
+        bool priceShortest = not priceGreater(wave3, wave1) and not priceGreater(wave3, wave5)
+        bool percentShortest = not priceGreater(diagonalPercent(wave3, end2), diagonalPercent(wave1, origin)) and not priceGreater(diagonalPercent(wave3, end2), diagonalPercent(wave5, end4))
         if wave1 > 0 and wave2 > 0 and wave3 > 0 and wave4 > 0 and wave5 > 0 and holds and overlaps and exceeds and not priceShortest and not percentShortest
-            float apex = boundaryCross(scene, array.get(bars, 1), end1, array.get(bars, 3), end3, array.get(bars, 2), end2, array.get(bars, 4), end4)
+            float apex = boundaryCross(array.get(bars, 1), end1, array.get(bars, 3), end3, array.get(bars, 2), end2, array.get(bars, 4), end4)
             bool converges = not na(apex) and apex > math.max(array.get(bars, 3), array.get(bars, 4))
             bool diverges = not na(apex) and apex < math.min(array.get(bars, 1), array.get(bars, 2))
             if converges and wave3 < wave1 and wave5 < wave3 and wave4 < wave2
@@ -245,15 +245,15 @@ export corrPivot(Scene scene, int n, int slot) =>
     array.get(scene.corrPath, array.get(scene.corrPathStart, n) + slot)
 
 
-export degreeIndex(Scene scene, string name) =>
+export degreeIndex(string name) =>
     name == "Submicro" ? 0 : name == "Micro" ? 1 : name == "Subminuette" ? 2 : name == "Minuette" ? 3 : name == "Minute" ? 4 : name == "Minor" ? 5 : name == "Intermediate" ? 6 : name == "Primary" ? 7 : name == "Cycle" ? 8 : name == "Supercycle" ? 9 : name == "Grand Supercycle" ? 10 : 4
 
 
-export degreeName(Scene scene, int index) =>
+export degreeName(int index) =>
     index == 0 ? "Submicro" : index == 1 ? "Micro" : index == 2 ? "Subminuette" : index == 3 ? "Minuette" : index == 4 ? "Minute" : index == 5 ? "Minor" : index == 6 ? "Intermediate" : index == 7 ? "Primary" : index == 8 ? "Cycle" : index == 9 ? "Supercycle" : index == 10 ? "Grand Supercycle" : "Minute"
 
 
-export lowerDegree(Scene scene, int index, int steps) =>
+export lowerDegree(int index, int steps) =>
     math.max(0, index - math.max(0, steps))
 
 
@@ -290,15 +290,15 @@ export nestIndexOf(Scene scene, int bar, float price) =>
     found
 
 
-export isMotiveFamily(Scene scene, int family) =>
+export isMotiveFamily(int family) =>
     family == 1 or family == 13 or family == 14
 
 
-export isFlatFamily(Scene scene, int family) =>
+export isFlatFamily(int family) =>
     family >= 5 and family <= 7
 
 
-export isComboFamily(Scene scene, int family) =>
+export isComboFamily(int family) =>
     family == 3 or family == 4 or family == 11 or family == 12
 
 
@@ -365,7 +365,7 @@ export nestChildAt(Scene scene, int n, int slot) =>
     array.get(scene.nestChild, array.get(scene.nestChildStart, n) + slot)
 
 
-export prox(Scene scene, float deviation, float full, float zero) =>
+export prox(float deviation, float full, float zero) =>
     float credit = 0.0
     if deviation == deviation and deviation <= full
         credit := 1.0
@@ -374,7 +374,7 @@ export prox(Scene scene, float deviation, float full, float zero) =>
     credit
 
 
-export nearDev(Scene scene, float actual, float a, float b, float c, float d) =>
+export nearDev(float actual, float a, float b, float c, float d) =>
     float deviation = 1e100
     if actual == actual
         deviation := math.min(math.abs(actual - a), math.min(math.abs(actual - b), math.abs(actual - c)))
@@ -383,56 +383,56 @@ export nearDev(Scene scene, float actual, float a, float b, float c, float d) =>
     deviation
 
 
-export median3(Scene scene, float a, float b, float c) =>
+export median3(float a, float b, float c) =>
     math.max(math.min(a, b), math.min(math.max(a, b), c))
 
 
-export rightCharge(Scene scene, float length, float median) =>
+export rightCharge(float length, float median) =>
     float multiple = median > 0 ? length / median : 0.0
     multiple > 2.618 ? (multiple - 2.618) * 10.0 : 0.0
 
 
-export rightLook2(Scene scene, float a, float b, float other) =>
+export rightLook2(float a, float b, float other) =>
     float median = (a + b) / 2.0
     float longest = math.max(a, b)
     float penalty = 0.0
     if median > 0
         if a < longest
-            penalty += rightCharge(scene, a, median)
+            penalty += rightCharge(a, median)
         if b < longest
-            penalty += rightCharge(scene, b, median)
-        penalty += rightCharge(scene, other, median)
+            penalty += rightCharge(b, median)
+        penalty += rightCharge(other, median)
     math.min(15.0, penalty)
 
 
-export rightLook3(Scene scene, float a, float b, float c, float other1, float other2) =>
-    float median = median3(scene, a, b, c)
+export rightLook3(float a, float b, float c, float other1, float other2) =>
+    float median = median3(a, b, c)
     float longest = math.max(a, math.max(b, c))
     float penalty = 0.0
     if median > 0
         if a < longest
-            penalty += rightCharge(scene, a, median)
+            penalty += rightCharge(a, median)
         if b < longest
-            penalty += rightCharge(scene, b, median)
+            penalty += rightCharge(b, median)
         if c < longest
-            penalty += rightCharge(scene, c, median)
-        penalty += rightCharge(scene, other1, median)
+            penalty += rightCharge(c, median)
+        penalty += rightCharge(other1, median)
         if other2 == other2
-            penalty += rightCharge(scene, other2, median)
+            penalty += rightCharge(other2, median)
     math.min(15.0, penalty)
 
 
-export lineAt(Scene scene, float x1, float y1, float x2, float y2, float x) =>
+export lineAt(float x1, float y1, float x2, float y2, float x) =>
     math.abs(x2 - x1) < 1e-9 ? y1 : y1 + ((y2 - y1) / (x2 - x1) * (x - x1))
 
 
-export channelDev(Scene scene, float x1, float y1, float x2, float y2, float px, float py, float mx, float my, float scale) =>
-    float parallel = lineAt(scene, x1, y1, x2, y2, mx) + (py - lineAt(scene, x1, y1, x2, y2, px))
+export channelDev(float x1, float y1, float x2, float y2, float px, float py, float mx, float my, float scale) =>
+    float parallel = lineAt(x1, y1, x2, y2, mx) + (py - lineAt(x1, y1, x2, y2, px))
     float miss = math.abs(my - parallel)
-    scale > priceEpsilon(scene, scale) ? miss / scale : 1.0
+    scale > priceEpsilon(scale) ? miss / scale : 1.0
 
 
-export extendedLeg(Scene scene, float length, float otherA, float otherB) =>
+export extendedLeg(float length, float otherA, float otherB) =>
     length >= 1.618 * math.min(otherA, otherB) - 1e-9
 
 
@@ -459,11 +459,11 @@ export nestPivotPrice(Scene scene, int n, int slot) =>
     nestSwingPrice(scene, nestPivot(scene, n, slot))
 
 
-export familyOrder(Scene scene, int family) =>
+export familyOrder(int family) =>
     family == 1 ? 0 : family == 13 or family == 14 ? 1 : family == 2 ? 2 : family == 3 ? 3 : family == 4 ? 4 : family == 5 ? 5 : family == 6 ? 6 : family == 7 ? 7 : family >= 8 and family <= 10 ? 8 : family == 11 ? 9 : family == 12 ? 10 : 20
 
 
-export rareFamily(Scene scene, int family) =>
+export rareFamily(int family) =>
     family == 4 or family == 10 or family == 14 or family == 12
 
 
@@ -475,19 +475,19 @@ export rankOf(Scene scene, int n) =>
         for i = 0 to kids - 1
             sum += array.get(scene.nestScore, nestChildAt(scene, n, i))
         score := 0.70 * array.get(scene.nestScore, n) + 0.30 * (sum / kids)
-    rareFamily(scene, array.get(scene.nestFamily, n)) ? score - 4.0 : score
+    rareFamily(array.get(scene.nestFamily, n)) ? score - 4.0 : score
 
 
-export normalizedOf(Scene scene, float earned, float denominator, float penalty) =>
+export normalizedOf(float earned, float denominator, float penalty) =>
     denominator <= 0 ? 0.0 : math.max(0.0, math.min(100.0, (100.0 * earned / denominator) - penalty))
 
 
-export fit(Scene scene, float actual, float a, float b, float c, float d) =>
-    prox(scene, nearDev(scene, actual, a, b, c, d), 0.03, 0.12)
+export fit(float actual, float a, float b, float c, float d) =>
+    prox(nearDev(actual, a, b, c, d), 0.03, 0.12)
 
 
 export chanFit(Scene scene, int n, int a, int b, int c, int d, float scale) =>
-    prox(scene, channelDev(scene, pivotBar(scene, n, a), nestPivotPrice(scene, n, a), pivotBar(scene, n, b), nestPivotPrice(scene, n, b), pivotBar(scene, n, c), nestPivotPrice(scene, n, c), pivotBar(scene, n, d), nestPivotPrice(scene, n, d), scale), 0.02, 0.15)
+    prox(channelDev(pivotBar(scene, n, a), nestPivotPrice(scene, n, a), pivotBar(scene, n, b), nestPivotPrice(scene, n, b), pivotBar(scene, n, c), nestPivotPrice(scene, n, c), pivotBar(scene, n, d), nestPivotPrice(scene, n, d), scale), 0.02, 0.15)
 
 
 export scoreImpulse(Scene scene, int n) =>
@@ -503,11 +503,11 @@ export scoreImpulse(Scene scene, int n) =>
     float wave5 = math.abs(p5 - p4)
     float wave2Ret = wave1 > 0 ? math.abs(p1 - p2) / wave1 : na
     float wave4Ret = wave3 > 0 ? math.abs(p3 - p4) / wave3 : na
-    float earned = 30.0 * fit(scene, wave2Ret, 0.382, 0.500, 0.618, 0.786)
-    earned += 25.0 * fit(scene, wave4Ret, 0.236, 0.382, 0.382, na)
-    earned += 20.0 * fit(scene, wave1 > 0 ? wave3 / wave1 : na, 1.618, 2.618, 4.236, na)
+    float earned = 30.0 * fit(wave2Ret, 0.382, 0.500, 0.618, 0.786)
+    earned += 25.0 * fit(wave4Ret, 0.236, 0.382, 0.382, na)
+    earned += 20.0 * fit(wave1 > 0 ? wave3 / wave1 : na, 1.618, 2.618, 4.236, na)
     float netIdeal = wave1 > 0 ? 0.618 * math.abs(p3 - p0) / wave1 : na
-    earned += 15.0 * fit(scene, wave1 > 0 ? wave5 / wave1 : na, 0.618, 1.000, 1.618, netIdeal)
+    earned += 15.0 * fit(wave1 > 0 ? wave5 / wave1 : na, 0.618, 1.000, 1.618, netIdeal)
     earned += 10.0 * math.max(0.0, math.min(1.0, (math.abs(wave2Ret - wave4Ret) - 0.05) / 0.15))
     float scale = math.abs(p3 - p0)
     earned += 15.0 * chanFit(scene, n, 0, 2, 1, 3, scale)
@@ -519,18 +519,18 @@ export scoreImpulse(Scene scene, int n) =>
         elliott := math.max(elliott, chanFit(scene, n, 2, 4, 1, 5, scale))
     earned += 15.0 * elliott
     float denominator = 160.0
-    bool wave3Ext = extendedLeg(scene, wave3, wave1, wave5)
-    bool wave1Ext = extendedLeg(scene, wave1, wave3, wave5)
+    bool wave3Ext = extendedLeg(wave3, wave1, wave5)
+    bool wave1Ext = extendedLeg(wave1, wave3, wave5)
     if wave3Ext or wave1Ext
         denominator += 15.0
         float reference = wave3Ext ? wave1 : wave3
-        earned += 15.0 * fit(scene, reference > 0 ? wave5 / reference : na, 1.0, 1.0, 1.0, na)
-    int extCount = (wave1Ext ? 1 : 0) + (wave3Ext ? 1 : 0) + (extendedLeg(scene, wave5, wave1, wave3) ? 1 : 0)
+        earned += 15.0 * fit(reference > 0 ? wave5 / reference : na, 1.0, 1.0, 1.0, na)
+    int extCount = (wave1Ext ? 1 : 0) + (wave3Ext ? 1 : 0) + (extendedLeg(wave5, wave1, wave3) ? 1 : 0)
     earned += extCount == 1 ? 10.0 : 0.0
     float span1 = pivotBar(scene, n, 1) - pivotBar(scene, n, 0)
     float time13 = span1 > 0 ? (pivotBar(scene, n, 3) - pivotBar(scene, n, 2)) / span1 : na
     float time15 = span1 > 0 ? (pivotBar(scene, n, 5) - pivotBar(scene, n, 4)) / span1 : na
-    earned += 5.0 * math.max(fit(scene, time13, 0.618, 1.0, 1.618, na), fit(scene, time15, 0.618, 1.0, 1.618, na))
+    earned += 5.0 * math.max(fit(time13, 0.618, 1.0, 1.618, na), fit(time15, 0.618, 1.0, 1.618, na))
     if scene.scoreVolume == 1
         float v1 = legVolume(scene, pivotBar(scene, n, 0), pivotBar(scene, n, 1))
         float v3 = legVolume(scene, pivotBar(scene, n, 2), pivotBar(scene, n, 3))
@@ -543,15 +543,15 @@ export scoreImpulse(Scene scene, int n) =>
         float slopeWave5 = closeSlope(scene, pivotBar(scene, n, 4), pivotBar(scene, n, 5))
         if slopeWave3 == slopeWave3 and slopeWave5 == slopeWave5
             denominator += 5.0
-            earned += priceGreater(scene, (p5 - p3) * direction, 0) and math.abs(slopeWave5) < math.abs(slopeWave3) ? 5.0 : 0.0
+            earned += priceGreater((p5 - p3) * direction, 0) and math.abs(slopeWave5) < math.abs(slopeWave3) ? 5.0 : 0.0
     float penalty = wave4Ret > 0.50 ? math.min(15.0, (wave4Ret - 0.50) * 40.0) : 0.0
-    if not priceGreater(scene, (p5 - p3) * direction, 0)
+    if not priceGreater((p5 - p3) * direction, 0)
         penalty += 8.0
-    penalty += rightLook3(scene, wave1, wave3, wave5, math.abs(p1 - p2), math.abs(p3 - p4))
+    penalty += rightLook3(wave1, wave3, wave5, math.abs(p1 - p2), math.abs(p3 - p4))
     array.set(scene.nestEarned, n, earned)
     array.set(scene.nestDen, n, denominator)
     array.set(scene.nestPen, n, penalty)
-    array.set(scene.nestScore, n, normalizedOf(scene, earned, denominator, penalty))
+    array.set(scene.nestScore, n, normalizedOf(earned, denominator, penalty))
     true
 
 
@@ -568,47 +568,47 @@ export scoreCorrective(Scene scene, int n) =>
     float denominator = 0.0
     if family == 2
         denominator += 25.0
-        earned += (direction > 0 ? priceGreater(scene, endC, endA) : priceLess(scene, endC, endA)) ? 10.0 : 0.0
-        earned += 15.0 * fit(scene, ratio, 0.618, 1.0, 1.618, na)
+        earned += (direction > 0 ? priceGreater(endC, endA) : priceLess(endC, endA)) ? 10.0 : 0.0
+        earned += 15.0 * fit(ratio, 0.618, 1.0, 1.618, na)
     else
         denominator += 15.0
-        earned += 15.0 * fit(scene, ratio, 1.0, 1.618, 1.618, na)
+        earned += 15.0 * fit(ratio, 1.0, 1.618, 1.618, na)
         if family == 6
             denominator += 10.0
-            earned += 10.0 * fit(scene, waveA > 0 ? ((endA - endB) * direction) / waveA : na, 1.236, 1.382, 1.382, na)
+            earned += 10.0 * fit(waveA > 0 ? ((endA - endB) * direction) / waveA : na, 1.236, 1.382, 1.382, na)
     float barsA = pivotBar(scene, n, 1) - pivotBar(scene, n, 0)
     denominator += 20.0
-    earned += 5.0 * fit(scene, barsA > 0 ? (pivotBar(scene, n, 3) - pivotBar(scene, n, 2)) / barsA : na, 0.618, 1.0, 1.618, na)
+    earned += 5.0 * fit(barsA > 0 ? (pivotBar(scene, n, 3) - pivotBar(scene, n, 2)) / barsA : na, 0.618, 1.0, 1.618, na)
     earned += 15.0 * chanFit(scene, n, 0, 2, 1, 3, math.abs(waveA))
-    float penalty = rightLook2(scene, math.abs(waveA), math.abs(endC - endB), math.abs(endA - endB))
+    float penalty = rightLook2(math.abs(waveA), math.abs(endC - endB), math.abs(endA - endB))
     array.set(scene.nestEarned, n, earned)
     array.set(scene.nestDen, n, denominator)
     array.set(scene.nestPen, n, penalty)
-    array.set(scene.nestScore, n, normalizedOf(scene, earned, denominator, penalty))
+    array.set(scene.nestScore, n, normalizedOf(earned, denominator, penalty))
     true
 
 
 export scoreTriangle(Scene scene, int n) =>
-    float boundPrice = lineAt(scene, pivotBar(scene, n, 1), nestPivotPrice(scene, n, 1), pivotBar(scene, n, 3), nestPivotPrice(scene, n, 3), pivotBar(scene, n, 5))
-    float earned = math.abs(nestPivotPrice(scene, n, 5) - boundPrice) > priceEpsilon(scene, boundPrice) ? 5.0 : 0.0
-    float penalty = rightLook3(scene, math.abs(nestPivotPrice(scene, n, 1) - nestPivotPrice(scene, n, 0)), math.abs(nestPivotPrice(scene, n, 3) - nestPivotPrice(scene, n, 2)), math.abs(nestPivotPrice(scene, n, 5) - nestPivotPrice(scene, n, 4)), math.abs(nestPivotPrice(scene, n, 2) - nestPivotPrice(scene, n, 1)), math.abs(nestPivotPrice(scene, n, 4) - nestPivotPrice(scene, n, 3)))
+    float boundPrice = lineAt(pivotBar(scene, n, 1), nestPivotPrice(scene, n, 1), pivotBar(scene, n, 3), nestPivotPrice(scene, n, 3), pivotBar(scene, n, 5))
+    float earned = math.abs(nestPivotPrice(scene, n, 5) - boundPrice) > priceEpsilon(boundPrice) ? 5.0 : 0.0
+    float penalty = rightLook3(math.abs(nestPivotPrice(scene, n, 1) - nestPivotPrice(scene, n, 0)), math.abs(nestPivotPrice(scene, n, 3) - nestPivotPrice(scene, n, 2)), math.abs(nestPivotPrice(scene, n, 5) - nestPivotPrice(scene, n, 4)), math.abs(nestPivotPrice(scene, n, 2) - nestPivotPrice(scene, n, 1)), math.abs(nestPivotPrice(scene, n, 4) - nestPivotPrice(scene, n, 3)))
     array.set(scene.nestEarned, n, earned)
     array.set(scene.nestDen, n, 5.0)
     array.set(scene.nestPen, n, penalty)
-    array.set(scene.nestScore, n, normalizedOf(scene, earned, 5.0, penalty))
+    array.set(scene.nestScore, n, normalizedOf(earned, 5.0, penalty))
     true
 
 
 export scoreDiagonal(Scene scene, int n) =>
     int direction = array.get(scene.nestDir, n)
-    float boundPrice = lineAt(scene, pivotBar(scene, n, 1), nestPivotPrice(scene, n, 1), pivotBar(scene, n, 3), nestPivotPrice(scene, n, 3), pivotBar(scene, n, 5))
-    bool throwOver = direction > 0 ? nestPivotPrice(scene, n, 5) > boundPrice + priceEpsilon(scene, boundPrice) : nestPivotPrice(scene, n, 5) < boundPrice - priceEpsilon(scene, boundPrice)
+    float boundPrice = lineAt(pivotBar(scene, n, 1), nestPivotPrice(scene, n, 1), pivotBar(scene, n, 3), nestPivotPrice(scene, n, 3), pivotBar(scene, n, 5))
+    bool throwOver = direction > 0 ? nestPivotPrice(scene, n, 5) > boundPrice + priceEpsilon(boundPrice) : nestPivotPrice(scene, n, 5) < boundPrice - priceEpsilon(boundPrice)
     float earned = throwOver ? 10.0 : 0.0
-    float penalty = (array.get(scene.nestFamily, n) == 14 ? 10.0 : 0.0) + rightLook3(scene, math.abs(nestPivotPrice(scene, n, 1) - nestPivotPrice(scene, n, 0)), math.abs(nestPivotPrice(scene, n, 3) - nestPivotPrice(scene, n, 2)), math.abs(nestPivotPrice(scene, n, 5) - nestPivotPrice(scene, n, 4)), math.abs(nestPivotPrice(scene, n, 1) - nestPivotPrice(scene, n, 2)), math.abs(nestPivotPrice(scene, n, 3) - nestPivotPrice(scene, n, 4)))
+    float penalty = (array.get(scene.nestFamily, n) == 14 ? 10.0 : 0.0) + rightLook3(math.abs(nestPivotPrice(scene, n, 1) - nestPivotPrice(scene, n, 0)), math.abs(nestPivotPrice(scene, n, 3) - nestPivotPrice(scene, n, 2)), math.abs(nestPivotPrice(scene, n, 5) - nestPivotPrice(scene, n, 4)), math.abs(nestPivotPrice(scene, n, 1) - nestPivotPrice(scene, n, 2)), math.abs(nestPivotPrice(scene, n, 3) - nestPivotPrice(scene, n, 4)))
     array.set(scene.nestEarned, n, earned)
     array.set(scene.nestDen, n, 10.0)
     array.set(scene.nestPen, n, penalty)
-    array.set(scene.nestScore, n, normalizedOf(scene, earned, 10.0, penalty))
+    array.set(scene.nestScore, n, normalizedOf(earned, 10.0, penalty))
     true
 
 
@@ -634,35 +634,35 @@ export scoreCombo(Scene scene, int n) =>
         float waveY = childSpan(scene, y)
         if family == 3 or family == 4
             denominator += 10.0
-            earned += 10.0 * fit(scene, waveW > 0 ? waveY / waveW : na, 0.618, 1.0, 1.0, na)
-            penalty += rightLook2(scene, waveW, waveY, math.abs(nestPivotPrice(scene, y, 0) - nestPivotPrice(scene, w, array.get(scene.nestLen, w) - 1)))
+            earned += 10.0 * fit(waveW > 0 ? waveY / waveW : na, 0.618, 1.0, 1.0, na)
+            penalty += rightLook2(waveW, waveY, math.abs(nestPivotPrice(scene, y, 0) - nestPivotPrice(scene, w, array.get(scene.nestLen, w) - 1)))
             if family == 4 and kids > 2
                 int z = nestChildAt(scene, n, 2)
-                penalty += rightLook2(scene, waveY, childSpan(scene, z), math.abs(nestPivotPrice(scene, z, 0) - nestPivotPrice(scene, y, array.get(scene.nestLen, y) - 1)))
+                penalty += rightLook2(waveY, childSpan(scene, z), math.abs(nestPivotPrice(scene, z, 0) - nestPivotPrice(scene, y, array.get(scene.nestLen, y) - 1)))
         else
             if family == 11 and kids >= 2
                 float x = math.abs(nestPivotPrice(scene, y, 0) - nestPivotPrice(scene, w, array.get(scene.nestLen, w) - 1))
-                bool longerX = x > waveW + priceEpsilon(scene, waveW) and x > waveY + priceEpsilon(scene, waveY)
+                bool longerX = x > waveW + priceEpsilon(waveW) and x > waveY + priceEpsilon(waveY)
                 bool oneZigzag = (array.get(scene.nestFamily, w) == 2) != (array.get(scene.nestFamily, y) == 2)
                 denominator += 5.0
                 earned += (oneZigzag ? 5.0 : 0.0) - (longerX ? 5.0 : 0.0)
             float c1 = kids > 1 ? math.abs(nestPivotPrice(scene, y, 0) - nestPivotPrice(scene, w, array.get(scene.nestLen, w) - 1)) : 0.0
             if kids > 2
                 int z = nestChildAt(scene, n, 2)
-                penalty += rightLook3(scene, waveW, waveY, childSpan(scene, z), c1, math.abs(nestPivotPrice(scene, z, 0) - nestPivotPrice(scene, y, array.get(scene.nestLen, y) - 1)))
+                penalty += rightLook3(waveW, waveY, childSpan(scene, z), c1, math.abs(nestPivotPrice(scene, z, 0) - nestPivotPrice(scene, y, array.get(scene.nestLen, y) - 1)))
             else
-                penalty += rightLook2(scene, waveW, waveY, c1)
+                penalty += rightLook2(waveW, waveY, c1)
     array.set(scene.nestEarned, n, earned)
     array.set(scene.nestDen, n, denominator)
     array.set(scene.nestPen, n, penalty)
-    array.set(scene.nestScore, n, normalizedOf(scene, earned, denominator, penalty))
+    array.set(scene.nestScore, n, normalizedOf(earned, denominator, penalty))
     true
 
 
 export completeShape(Scene scene, int n) =>
     int family = array.get(scene.nestFamily, n)
     int len = array.get(scene.nestLen, n)
-    (family == 1 or family == 13 or family == 14 or (family >= 8 and family <= 10)) ? len >= 6 : (family == 2 or isFlatFamily(scene, family)) ? len >= 4 : isComboFamily(scene, family) and array.get(scene.nestPhase, n) == 0
+    (family == 1 or family == 13 or family == 14 or (family >= 8 and family <= 10)) ? len >= 6 : (family == 2 or isFlatFamily(family)) ? len >= 4 : isComboFamily(family) and array.get(scene.nestPhase, n) == 0
 
 
 export scorePartial(Scene scene, int n) =>
@@ -677,25 +677,25 @@ export scorePartial(Scene scene, int n) =>
         if wave > 0
             float retrace = ((nestPivotPrice(scene, n, 1) - nestPivotPrice(scene, n, 2)) * direction) / wave
             float weight = motive ? 30.0 : 15.0
-            earned += weight * fit(scene, retrace, 0.382, 0.500, 0.618, 0.786)
+            earned += weight * fit(retrace, 0.382, 0.500, 0.618, 0.786)
             denominator += weight
             if len >= 4
                 float ext = ((nestPivotPrice(scene, n, 3) - nestPivotPrice(scene, n, 2)) * direction) / wave
                 if motive
-                    earned += 20.0 * fit(scene, ext, 0.618, 1.000, 1.618, 2.618)
+                    earned += 20.0 * fit(ext, 0.618, 1.000, 1.618, 2.618)
                     denominator += 20.0
                 else
-                    earned += 15.0 * fit(scene, ext, 0.618, 1.000, 1.618, 2.618)
+                    earned += 15.0 * fit(ext, 0.618, 1.000, 1.618, 2.618)
                     denominator += 15.0
             if motive and len >= 5
                 float wave3 = (nestPivotPrice(scene, n, 3) - nestPivotPrice(scene, n, 2)) * direction
                 if wave3 > 0
-                    earned += 25.0 * fit(scene, ((nestPivotPrice(scene, n, 3) - nestPivotPrice(scene, n, 4)) * direction) / wave3, 0.236, 0.382, 0.500, na)
+                    earned += 25.0 * fit(((nestPivotPrice(scene, n, 3) - nestPivotPrice(scene, n, 4)) * direction) / wave3, 0.236, 0.382, 0.500, na)
                     denominator += 25.0
     array.set(scene.nestEarned, n, earned)
     array.set(scene.nestDen, n, denominator)
     array.set(scene.nestPen, n, 0.0)
-    array.set(scene.nestScore, n, normalizedOf(scene, earned, denominator, 0.0))
+    array.set(scene.nestScore, n, normalizedOf(earned, denominator, 0.0))
     true
 
 
@@ -705,13 +705,13 @@ export scoreNest(Scene scene, int n) =>
         scorePartial(scene, n)
     else if family == 1 and array.get(scene.nestLen, n) >= 6
         scoreImpulse(scene, n)
-    else if (family == 2 or isFlatFamily(scene, family)) and array.get(scene.nestLen, n) >= 4
+    else if (family == 2 or isFlatFamily(family)) and array.get(scene.nestLen, n) >= 4
         scoreCorrective(scene, n)
     else if family >= 8 and family <= 10 and array.get(scene.nestLen, n) >= 6
         scoreTriangle(scene, n)
     else if (family == 13 or family == 14) and array.get(scene.nestLen, n) >= 6
         scoreDiagonal(scene, n)
-    else if isComboFamily(scene, family)
+    else if isComboFamily(family)
         scoreCombo(scene, n)
     else
         array.set(scene.nestDen, n, 0.0)
@@ -733,25 +733,25 @@ export creditPass(Scene scene, int n, float extraEarned, float extraDen) =>
     float earned = array.get(scene.nestEarned, n) + extraEarned
     array.set(scene.nestDen, n, denominator)
     array.set(scene.nestEarned, n, earned)
-    array.set(scene.nestScore, n, normalizedOf(scene, earned, denominator, array.get(scene.nestPen, n)))
+    array.set(scene.nestScore, n, normalizedOf(earned, denominator, array.get(scene.nestPen, n)))
     true
 
 
-export modeOf(Scene scene, int family) =>
-    family == 2 or family == 3 or family == 4 ? 1 : isFlatFamily(scene, family) or (family >= 8 and family <= 10) or family == 11 or family == 12 ? 2 : 0
+export modeOf(int family) =>
+    family == 2 or family == 3 or family == 4 ? 1 : isFlatFamily(family) or (family >= 8 and family <= 10) or family == 11 or family == 12 ? 2 : 0
 
 
-export pushLevel(Scene scene, array<float> prices, array<int> froms, array<float> ratios, float price, int fromBar, float ratio) =>
+export pushLevel(array<float> prices, array<int> froms, array<float> ratios, float price, int fromBar, float ratio) =>
     array.push(prices, price)
     array.push(froms, fromBar)
     array.push(ratios, ratio)
     true
 
 
-export pushRatios(Scene scene, array<float> prices, array<int> froms, array<float> ratios, float base, float wave, int fromBar, array<float> ideals) =>
+export pushRatios(array<float> prices, array<int> froms, array<float> ratios, float base, float wave, int fromBar, array<float> ideals) =>
     for i = 0 to array.size(ideals) - 1
         float ratio = array.get(ideals, i)
-        pushLevel(scene, prices, froms, ratios, base + wave * ratio, fromBar, ratio)
+        pushLevel(prices, froms, ratios, base + wave * ratio, fromBar, ratio)
     true
 
 
@@ -766,29 +766,29 @@ export fillOwn(Scene scene, int n, array<float> prices, array<int> froms, array<
         float p4 = nestPivotPrice(scene, n, 4)
         float wave1 = p1 - p0
         float wave3 = p3 - p2
-        pushRatios(scene, prices, froms, ratios, p1, -wave1, pivotBar(scene, n, 1), array.from(0.382, 0.500, 0.618, 0.786))
-        pushRatios(scene, prices, froms, ratios, p3, -wave3, pivotBar(scene, n, 3), array.from(0.236, 0.382))
-        pushRatios(scene, prices, froms, ratios, p2, wave1, pivotBar(scene, n, 2), array.from(1.618, 2.618, 4.236))
-        pushRatios(scene, prices, froms, ratios, p4, wave1, pivotBar(scene, n, 4), array.from(0.618, 1.000, 1.618))
-        pushLevel(scene, prices, froms, ratios, p4 + direction * 0.618 * math.abs(p3 - p0), pivotBar(scene, n, 4), 0.618)
+        pushRatios(prices, froms, ratios, p1, -wave1, pivotBar(scene, n, 1), array.from(0.382, 0.500, 0.618, 0.786))
+        pushRatios(prices, froms, ratios, p3, -wave3, pivotBar(scene, n, 3), array.from(0.236, 0.382))
+        pushRatios(prices, froms, ratios, p2, wave1, pivotBar(scene, n, 2), array.from(1.618, 2.618, 4.236))
+        pushRatios(prices, froms, ratios, p4, wave1, pivotBar(scene, n, 4), array.from(0.618, 1.000, 1.618))
+        pushLevel(prices, froms, ratios, p4 + direction * 0.618 * math.abs(p3 - p0), pivotBar(scene, n, 4), 0.618)
         float len1 = math.abs(p1 - p0)
         float len3 = math.abs(p3 - p2)
         float len5 = math.abs(nestPivotPrice(scene, n, 5) - p4)
-        if extendedLeg(scene, len3, len1, len5)
-            pushLevel(scene, prices, froms, ratios, p4 + direction * len1, pivotBar(scene, n, 4), 1.0)
-        if extendedLeg(scene, len1, len3, len5)
-            pushLevel(scene, prices, froms, ratios, p4 + direction * len3, pivotBar(scene, n, 4), 1.0)
-    else if (family == 2 or isFlatFamily(scene, family)) and array.get(scene.nestLen, n) >= 4
+        if extendedLeg(len3, len1, len5)
+            pushLevel(prices, froms, ratios, p4 + direction * len1, pivotBar(scene, n, 4), 1.0)
+        if extendedLeg(len1, len3, len5)
+            pushLevel(prices, froms, ratios, p4 + direction * len3, pivotBar(scene, n, 4), 1.0)
+    else if (family == 2 or isFlatFamily(family)) and array.get(scene.nestLen, n) >= 4
         float origin = nestPivotPrice(scene, n, 0)
         float endA = nestPivotPrice(scene, n, 1)
         float endB = nestPivotPrice(scene, n, 2)
         float wave = endA - origin
         if family == 2
-            pushRatios(scene, prices, froms, ratios, endB, wave, pivotBar(scene, n, 2), array.from(0.618, 1.000, 1.618))
+            pushRatios(prices, froms, ratios, endB, wave, pivotBar(scene, n, 2), array.from(0.618, 1.000, 1.618))
         else
-            pushRatios(scene, prices, froms, ratios, endB, wave, pivotBar(scene, n, 2), array.from(1.000, 1.618))
+            pushRatios(prices, froms, ratios, endB, wave, pivotBar(scene, n, 2), array.from(1.000, 1.618))
             if family == 6
-                pushRatios(scene, prices, froms, ratios, endA, -wave, pivotBar(scene, n, 1), array.from(1.236, 1.382))
+                pushRatios(prices, froms, ratios, endA, -wave, pivotBar(scene, n, 1), array.from(1.236, 1.382))
     true
 
 
@@ -801,7 +801,7 @@ export fillLevels(Scene scene, int n, array<float> prices, array<int> froms, arr
         int current = array.pop(pending)
         fillOwn(scene, current, prices, froms, ratios)
         int family = array.get(scene.nestFamily, current)
-        if isComboFamily(scene, family) and array.get(scene.nestChildCount, current) > 0
+        if isComboFamily(family) and array.get(scene.nestChildCount, current) > 0
             int previous = -1
             for i = 0 to array.get(scene.nestChildCount, current) - 1
                 int child = nestChildAt(scene, current, i)
@@ -809,8 +809,8 @@ export fillLevels(Scene scene, int n, array<float> prices, array<int> froms, arr
                 if (family == 3 or family == 4) and previous >= 0 and array.get(scene.nestDir, previous) == array.get(scene.nestDir, child)
                     float waveW = nestPivotPrice(scene, previous, array.get(scene.nestLen, previous) - 1) - nestPivotPrice(scene, previous, 0)
                     float y0 = nestPivotPrice(scene, child, 0)
-                    pushLevel(scene, prices, froms, ratios, y0 + waveW * 0.618, pivotBar(scene, child, 0), 0.618)
-                    pushLevel(scene, prices, froms, ratios, y0 + waveW * 1.000, pivotBar(scene, child, 0), 1.000)
+                    pushLevel(prices, froms, ratios, y0 + waveW * 0.618, pivotBar(scene, child, 0), 0.618)
+                    pushLevel(prices, froms, ratios, y0 + waveW * 1.000, pivotBar(scene, child, 0), 1.000)
                     previous := -2
                 else if previous < 0 or array.get(scene.nestDir, previous) == array.get(scene.nestDir, child)
                     previous := child
@@ -854,8 +854,8 @@ export applyPass(Scene scene) =>
             int family = array.get(scene.nestFamily, n)
             int kids = array.get(scene.nestChildCount, n)
             if family == 1 and kids >= 4
-                int secondMode = modeOf(scene, array.get(scene.nestFamily, nestChildAt(scene, n, 1)))
-                int fourthMode = modeOf(scene, array.get(scene.nestFamily, nestChildAt(scene, n, 3)))
+                int secondMode = modeOf(array.get(scene.nestFamily, nestChildAt(scene, n, 1)))
+                int fourthMode = modeOf(array.get(scene.nestFamily, nestChildAt(scene, n, 3)))
                 if secondMode != 0 and fourthMode != 0
                     creditPass(scene, n, secondMode != fourthMode ? 10.0 : 0.0, 10.0)
                 int wave3 = nestChildAt(scene, n, 2)
@@ -863,15 +863,15 @@ export applyPass(Scene scene) =>
                     float spanLow = math.min(nestPivotPrice(scene, wave3, 3), nestPivotPrice(scene, wave3, 4))
                     float spanHigh = math.max(nestPivotPrice(scene, wave3, 3), nestPivotPrice(scene, wave3, 4))
                     float end = nestPivotPrice(scene, n, 4)
-                    creditPass(scene, n, end >= spanLow - priceEpsilon(scene, end) and end <= spanHigh + priceEpsilon(scene, end) ? 10.0 : 0.0, 10.0)
-            if isFlatFamily(scene, family) and kids >= 2
+                    creditPass(scene, n, end >= spanLow - priceEpsilon(end) and end <= spanHigh + priceEpsilon(end) ? 10.0 : 0.0, 10.0)
+            if isFlatFamily(family) and kids >= 2
                 int childA = nestChildAt(scene, n, 0)
                 int childB = nestChildAt(scene, n, 1)
                 if array.get(scene.nestChildCount, childA) > 0 and array.get(scene.nestChildCount, childB) > 0
-                    bool zigzagA = modeOf(scene, array.get(scene.nestFamily, childA)) == 1
-                    bool flatA = isFlatFamily(scene, array.get(scene.nestFamily, childA))
-                    bool zigzagB = modeOf(scene, array.get(scene.nestFamily, childB)) == 1
-                    bool flatB = isFlatFamily(scene, array.get(scene.nestFamily, childB))
+                    bool zigzagA = modeOf(array.get(scene.nestFamily, childA)) == 1
+                    bool flatA = isFlatFamily(array.get(scene.nestFamily, childA))
+                    bool zigzagB = modeOf(array.get(scene.nestFamily, childB)) == 1
+                    bool flatB = isFlatFamily(array.get(scene.nestFamily, childB))
                     if (zigzagA or flatA) and (zigzagB or flatB)
                         creditPass(scene, n, (flatA and zigzagB) or (zigzagA and flatB) ? 10.0 : 0.0, 10.0)
         for n = 0 to count - 1
@@ -879,7 +879,7 @@ export applyPass(Scene scene) =>
                 float wave1 = math.abs(nestPivotPrice(scene, n, 1) - nestPivotPrice(scene, n, 0))
                 float wave3 = math.abs(nestPivotPrice(scene, n, 3) - nestPivotPrice(scene, n, 2))
                 float wave5 = math.abs(nestPivotPrice(scene, n, 5) - nestPivotPrice(scene, n, 4))
-                if extendedLeg(scene, wave5, wave1, wave3) and not extendedLeg(scene, wave1, wave3, wave5) and not extendedLeg(scene, wave3, wave1, wave5)
+                if extendedLeg(wave5, wave1, wave3) and not extendedLeg(wave1, wave3, wave5) and not extendedLeg(wave3, wave1, wave5)
                     float spanLow = math.min(nestPivotPrice(scene, n, 1), nestPivotPrice(scene, n, 2))
                     float spanHigh = math.max(nestPivotPrice(scene, n, 1), nestPivotPrice(scene, n, 2))
                     for other = 0 to count - 1
@@ -915,23 +915,23 @@ export structureAllows(Scene scene, int parent, int slot, int child, int style) 
             allowed := family == 2
         else if style == 2
             if family == 13 or family == 14
-                allowed := array.get(scene.nestStyle, child) == 2 ? leadingDiagonalAllowed(scene, slot) : array.get(scene.nestStyle, child) == 1 and endingDiagonalAllowed(scene, slot)
+                allowed := array.get(scene.nestStyle, child) == 2 ? leadingDiagonalAllowed(slot) : array.get(scene.nestStyle, child) == 1 and endingDiagonalAllowed(slot)
             else
                 bool actionary = number == 1 or number == 3 or number == 5
-                if not isMotiveFamily(scene, family) and (not isTriangleFamily(scene, family) or triangleAllowed(scene, slot))
+                if not isMotiveFamily(family) and (not isTriangleFamily(family) or triangleAllowed(slot))
                     allowed := true
                 if actionary and family == 1
                     allowed := true
-    else if isComboFamily(scene, parent)
-        if not isMotiveFamily(scene, family)
-            if isTriangleFamily(scene, family)
-                allowed := (slot == 11 or slot == 12) and triangleAllowed(scene, slot)
+    else if isComboFamily(parent)
+        if not isMotiveFamily(family)
+            if isTriangleFamily(family)
+                allowed := (slot == 11 or slot == 12) and triangleAllowed(slot)
             else
                 allowed := slot == 6 or slot == 11 or slot == 12
-    else if isTriangleFamily(scene, parent)
-        if not isMotiveFamily(scene, family)
-            if isTriangleFamily(scene, family)
-                allowed := slot == 10 and triangleAllowed(scene, slot)
+    else if isTriangleFamily(parent)
+        if not isMotiveFamily(family)
+            if isTriangleFamily(family)
+                allowed := slot == 10 and triangleAllowed(slot)
             else
                 allowed := slot >= 6 and slot <= 10
     else if parent == 1
@@ -942,19 +942,19 @@ export structureAllows(Scene scene, int parent, int slot, int child, int style) 
         else if slot == 5
             allowed := endingMotive(scene, child)
         else if slot == 2 or slot == 4
-            allowed := not isMotiveFamily(scene, family) and (not isTriangleFamily(scene, family) or triangleAllowed(scene, slot))
+            allowed := not isMotiveFamily(family) and (not isTriangleFamily(family) or triangleAllowed(slot))
     else if parent == 2
         if slot == 6
             allowed := leadingMotive(scene, child)
         else if slot == 7
-            allowed := not isMotiveFamily(scene, family) and (not isTriangleFamily(scene, family) or triangleAllowed(scene, slot))
+            allowed := not isMotiveFamily(family) and (not isTriangleFamily(family) or triangleAllowed(slot))
         else if slot == 8
             allowed := endingMotive(scene, child)
-    else if isFlatFamily(scene, parent)
+    else if isFlatFamily(parent)
         if slot == 6
-            allowed := not isMotiveFamily(scene, family) and not isTriangleFamily(scene, family)
+            allowed := not isMotiveFamily(family) and not isTriangleFamily(family)
         else if slot == 7
-            allowed := not isMotiveFamily(scene, family) and (not isTriangleFamily(scene, family) or triangleAllowed(scene, slot))
+            allowed := not isMotiveFamily(family) and (not isTriangleFamily(family) or triangleAllowed(slot))
         else if slot == 8
             allowed := endingMotive(scene, child)
     allowed
@@ -963,15 +963,15 @@ export structureAllows(Scene scene, int parent, int slot, int child, int style) 
 export connectorFits(Scene scene, int family, int slot, int pattern, array<int> actionary) =>
     bool fits = structureAllows(scene, family, slot, pattern, 0)
     if fits and slot == 12
-        int triangles = isTriangleFamily(scene, array.get(scene.nestFamily, pattern)) ? 1 : 0
+        int triangles = isTriangleFamily(array.get(scene.nestFamily, pattern)) ? 1 : 0
         for a = 0 to array.size(actionary) - 1
-            if isTriangleFamily(scene, array.get(scene.nestFamily, array.get(actionary, a)))
+            if isTriangleFamily(array.get(scene.nestFamily, array.get(actionary, a)))
                 triangles += 1
         fits := triangles <= 1
         if fits and triangles == 1
-            bool lastActionary = isTriangleFamily(scene, array.get(scene.nestFamily, array.get(actionary, array.size(actionary) - 1)))
-            bool xTriangle = isTriangleFamily(scene, array.get(scene.nestFamily, pattern))
-            fits := (lastActionary or xTriangle) and not (lastActionary and not triangleAllowed(scene, 11)) and not (xTriangle and not triangleAllowed(scene, 12))
+            bool lastActionary = isTriangleFamily(array.get(scene.nestFamily, array.get(actionary, array.size(actionary) - 1)))
+            bool xTriangle = isTriangleFamily(array.get(scene.nestFamily, pattern))
+            fits := (lastActionary or xTriangle) and not (lastActionary and not triangleAllowed(11)) and not (xTriangle and not triangleAllowed(12))
     fits
 
 
@@ -1011,7 +1011,7 @@ export dropIllegalCombos(Scene scene) =>
         for i = 0 to count - 1
             int n = array.get(scene.nestPool, i)
             bool keep = true
-            if isComboFamily(scene, array.get(scene.nestFamily, n)) and array.get(scene.nestChildCount, n) > 0
+            if isComboFamily(array.get(scene.nestFamily, n)) and array.get(scene.nestChildCount, n) > 0
                 array<int> actionary = array.new<int>()
                 for c = 0 to array.get(scene.nestChildCount, n) - 1
                     array.push(actionary, nestChildAt(scene, n, c))
@@ -1149,7 +1149,7 @@ export findFoundBySpan(Scene scene, int combo, int fromSlot, int length) =>
         if start < stop
             for i = start to stop - 1
                 int n = array.get(scene.foundBucket, i)
-                if found < 0 and not isComboFamily(scene, array.get(scene.nestFamily, n)) and sameLeg(scene, n, combo, fromSlot, length)
+                if found < 0 and not isComboFamily(array.get(scene.nestFamily, n)) and sameLeg(scene, n, combo, fromSlot, length)
                     found := n
     found
 
@@ -1165,7 +1165,7 @@ export buildMonoPool(Scene scene, int degree) =>
     if array.size(scene.corrFamily) > 0
         for n = 0 to array.size(scene.corrFamily) - 1
             int family = array.get(scene.corrFamily, n)
-            if not isComboFamily(scene, family)
+            if not isComboFamily(family)
                 array<int> pivots = array.new<int>()
                 for slot = 0 to array.get(scene.corrLen, n) - 1
                     array.push(pivots, corrPivot(scene, n, slot))
@@ -1180,7 +1180,7 @@ export buildMonoPool(Scene scene, int degree) =>
     if array.size(scene.corrFamily) > 0
         for n = 0 to array.size(scene.corrFamily) - 1
             int family = array.get(scene.corrFamily, n)
-            if isComboFamily(scene, family)
+            if isComboFamily(family)
                 array<int> pivots = array.new<int>()
                 for slot = 0 to array.get(scene.corrLen, n) - 1
                     array.push(pivots, corrPivot(scene, n, slot))
@@ -1276,32 +1276,32 @@ export largestPercent(Scene scene, int n) =>
     float largest = 0.0
     int family = array.get(scene.nestFamily, n)
     int len = array.get(scene.nestLen, n)
-    if isComboFamily(scene, family) and array.get(scene.nestChildCount, n) > 0
+    if isComboFamily(family) and array.get(scene.nestChildCount, n) > 0
         for c = 0 to array.get(scene.nestChildCount, n) - 1
             int child = nestChildAt(scene, n, c)
             float start = nestSwingPrice(scene, array.get(scene.nestOrigin, child))
             float finish = nestSwingPrice(scene, array.get(scene.nestEnd, child))
-            if math.abs(start) > priceEpsilon(scene, start)
+            if math.abs(start) > priceEpsilon(start)
                 largest := math.max(largest, math.abs(finish - start) / math.abs(start) * 100)
     else if len >= 2
         float start = nestSwingPrice(scene, nestPivot(scene, n, 0))
         float finish = nestSwingPrice(scene, nestPivot(scene, n, 1))
-        if math.abs(start) > priceEpsilon(scene, start)
+        if math.abs(start) > priceEpsilon(start)
             largest := math.max(largest, math.abs(finish - start) / math.abs(start) * 100)
         if len >= 4
             start := nestSwingPrice(scene, nestPivot(scene, n, 2))
             finish := nestSwingPrice(scene, nestPivot(scene, n, 3))
-            if math.abs(start) > priceEpsilon(scene, start)
+            if math.abs(start) > priceEpsilon(start)
                 largest := math.max(largest, math.abs(finish - start) / math.abs(start) * 100)
-        if (family == 1 or family == 13 or family == 14 or isTriangleFamily(scene, family)) and len >= 6
+        if (family == 1 or family == 13 or family == 14 or isTriangleFamily(family)) and len >= 6
             start := nestSwingPrice(scene, nestPivot(scene, n, 4))
             finish := nestSwingPrice(scene, nestPivot(scene, n, 5))
-            if math.abs(start) > priceEpsilon(scene, start)
+            if math.abs(start) > priceEpsilon(start)
                 largest := math.max(largest, math.abs(finish - start) / math.abs(start) * 100)
     largest
 
 
-export degreeFromPercent(Scene scene, float percent) =>
+export degreeFromPercent(float percent) =>
     percent < 4 ? 0 : percent < 10 ? 1 : percent < 25 ? 2 : percent < 150 ? 3 : percent < 400 ? 4 : percent < 1000 ? 5 : percent < 2500 ? 6 : percent < 6000 ? 7 : percent < 15000 ? 8 : percent < 40000 ? 9 : 10
 
 
@@ -1317,7 +1317,7 @@ export relabelNest(Scene scene, int n, int degree) =>
         int currentDegree = array.pop(degrees)
         array.set(scene.nestDegree, current, currentDegree)
         if array.get(scene.nestChildCount, current) > 0
-            int childDegree = lowerDegree(scene, currentDegree, 1)
+            int childDegree = lowerDegree(currentDegree, 1)
             for c = 0 to array.get(scene.nestChildCount, current) - 1
                 array.push(pending, nestChildAt(scene, current, c))
                 array.push(degrees, childDegree)
@@ -1350,23 +1350,23 @@ export betterRank(Scene scene, int left, int right) =>
     float rightRank = array.get(scene.nestRank, right)
     int leftOrigin = nestBar(scene, array.get(scene.nestOrigin, left))
     int rightOrigin = nestBar(scene, array.get(scene.nestOrigin, right))
-    leftRank > rightRank or (leftRank == rightRank and leftOrigin < rightOrigin) or (leftRank == rightRank and leftOrigin == rightOrigin and familyOrder(scene, array.get(scene.nestFamily, left)) < familyOrder(scene, array.get(scene.nestFamily, right)))
+    leftRank > rightRank or (leftRank == rightRank and leftOrigin < rightOrigin) or (leftRank == rightRank and leftOrigin == rightOrigin and familyOrder(array.get(scene.nestFamily, left)) < familyOrder(array.get(scene.nestFamily, right)))
 
 
 export endsOnLatest(Scene scene, int n, int latestBar, float latestPrice) =>
     bool ends = nestBar(scene, array.get(scene.nestEnd, n)) == latestBar
     if ends and latestPrice == latestPrice
-        ends := math.abs(nestSwingPrice(scene, array.get(scene.nestEnd, n)) - latestPrice) <= priceEpsilon(scene, latestPrice)
+        ends := math.abs(nestSwingPrice(scene, array.get(scene.nestEnd, n)) - latestPrice) <= priceEpsilon(latestPrice)
     ends
 
 
 export samePivot(Scene scene, int left, int right) =>
-    nestBar(scene, left) == nestBar(scene, right) and math.abs(nestSwingPrice(scene, left) - nestSwingPrice(scene, right)) <= priceEpsilon(scene, nestSwingPrice(scene, right))
+    nestBar(scene, left) == nestBar(scene, right) and math.abs(nestSwingPrice(scene, left) - nestSwingPrice(scene, right)) <= priceEpsilon(nestSwingPrice(scene, right))
 
 
 export coversCorrective(Scene scene, int motive, int corrective) =>
     bool covers = false
-    if isMotiveFamily(scene, array.get(scene.nestFamily, motive)) and not isMotiveFamily(scene, array.get(scene.nestFamily, corrective)) and array.get(scene.nestScore, motive) >= 40.0 and nestBar(scene, array.get(scene.nestEnd, motive)) == nestBar(scene, array.get(scene.nestEnd, corrective))
+    if isMotiveFamily(array.get(scene.nestFamily, motive)) and not isMotiveFamily(array.get(scene.nestFamily, corrective)) and array.get(scene.nestScore, motive) >= 40.0 and nestBar(scene, array.get(scene.nestEnd, motive)) == nestBar(scene, array.get(scene.nestEnd, corrective))
         bool sameSpan = array.get(scene.nestChildCount, motive) > 0 and nestBar(scene, array.get(scene.nestOrigin, motive)) == nestBar(scene, array.get(scene.nestOrigin, corrective)) and nestBar(scene, array.get(scene.nestEnd, motive)) == nestBar(scene, array.get(scene.nestEnd, corrective))
         if sameSpan
             covers := true
@@ -1384,7 +1384,7 @@ export coversCorrective(Scene scene, int motive, int corrective) =>
 
 
 export sameSpanMotive(Scene scene, int motive, int corrective) =>
-    isMotiveFamily(scene, array.get(scene.nestFamily, motive)) and not isMotiveFamily(scene, array.get(scene.nestFamily, corrective)) and array.get(scene.nestScore, motive) >= 40.0 and array.get(scene.nestChildCount, motive) > 0 and nestBar(scene, array.get(scene.nestOrigin, motive)) == nestBar(scene, array.get(scene.nestOrigin, corrective)) and nestBar(scene, array.get(scene.nestEnd, motive)) == nestBar(scene, array.get(scene.nestEnd, corrective))
+    isMotiveFamily(array.get(scene.nestFamily, motive)) and not isMotiveFamily(array.get(scene.nestFamily, corrective)) and array.get(scene.nestScore, motive) >= 40.0 and array.get(scene.nestChildCount, motive) > 0 and nestBar(scene, array.get(scene.nestOrigin, motive)) == nestBar(scene, array.get(scene.nestOrigin, corrective)) and nestBar(scene, array.get(scene.nestEnd, motive)) == nestBar(scene, array.get(scene.nestEnd, corrective))
 
 
 export phaseOpen(Scene scene, int n) =>
@@ -1427,14 +1427,14 @@ export invalidationOf(Scene scene, int n) =>
                 raw := na
             else if len >= 1
                 raw := nestPivotPrice(scene, n, 0)
-        else if isFlatFamily(scene, family)
+        else if isFlatFamily(family)
             if not isOpen and family == 5 and len >= 1
                 raw := nestPivotPrice(scene, n, 0)
             else if not isOpen and len >= 3
                 raw := nestPivotPrice(scene, n, 2)
         else if family >= 8 and family <= 10
             if isOpen and len >= 5
-                raw := linePrice(scene, pivotBar(scene, n, 2), nestPivotPrice(scene, n, 2), pivotBar(scene, n, 4), nestPivotPrice(scene, n, 4), array.size(scene.analysisClose) - 1)
+                raw := linePrice(pivotBar(scene, n, 2), nestPivotPrice(scene, n, 2), pivotBar(scene, n, 4), nestPivotPrice(scene, n, 4), array.size(scene.analysisClose) - 1)
             else if not isOpen and array.get(scene.nestRunning, n) == 1 and len >= 3
                 raw := nestPivotPrice(scene, n, 2)
             else if not isOpen and len >= 1
@@ -1451,7 +1451,7 @@ export touchedCount(Scene scene, int n) =>
     bool hit = false
     if level == level and array.size(scene.analysisClose) > 0
         float last = array.get(scene.analysisClose, array.size(scene.analysisClose) - 1)
-        float eps = priceEpsilon(scene, level)
+        float eps = priceEpsilon(level)
         hit := array.get(scene.nestDir, n) > 0 ? last <= level + eps : last >= level - eps
     hit
 
@@ -1469,14 +1469,14 @@ export selectNested(Scene scene) =>
         for i = 0 to count - 1
             int n = array.get(scene.nestPool, i)
             bool eligible = (anyCurrent ? endsOnLatest(scene, n, latestBar, latestPrice) : true) and not touchedCount(scene, n)
-            if eligible and anyCurrent and not isMotiveFamily(scene, array.get(scene.nestFamily, n))
+            if eligible and anyCurrent and not isMotiveFamily(array.get(scene.nestFamily, n))
                 for k = 0 to count - 1
                     int motive = array.get(scene.nestPool, k)
                     if endsOnLatest(scene, motive, latestBar, latestPrice) and coversCorrective(scene, motive, n)
                         eligible := false
                     if endsOnLatest(scene, motive, latestBar, latestPrice) and sameSpanMotive(scene, motive, n)
                         eligible := false
-                    if endsOnLatest(scene, motive, latestBar, latestPrice) and not isMotiveFamily(scene, array.get(scene.nestFamily, n)) and array.get(scene.nestScore, motive) >= 40.0 and array.get(scene.nestChildCount, motive) > 0 and nestBar(scene, array.get(scene.nestEnd, motive)) == nestBar(scene, array.get(scene.nestEnd, n)) and nestBar(scene, array.get(scene.nestOrigin, motive)) <= nestBar(scene, array.get(scene.nestOrigin, n))
+                    if endsOnLatest(scene, motive, latestBar, latestPrice) and not isMotiveFamily(array.get(scene.nestFamily, n)) and array.get(scene.nestScore, motive) >= 40.0 and array.get(scene.nestChildCount, motive) > 0 and nestBar(scene, array.get(scene.nestEnd, motive)) == nestBar(scene, array.get(scene.nestEnd, n)) and nestBar(scene, array.get(scene.nestOrigin, motive)) <= nestBar(scene, array.get(scene.nestOrigin, n))
                         bool span = false
                         for s = 0 to count - 1
                             if sameSpanMotive(scene, motive, array.get(scene.nestPool, s))

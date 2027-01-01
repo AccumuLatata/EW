@@ -39,7 +39,7 @@ export type Scene
     array<int> recoverBar
     array<float> recoverPrice
 
-export wilderAtr(Scene scene, array<float> highs, array<float> lows, array<float> closes, int length) =>
+export wilderAtr(array<float> highs, array<float> lows, array<float> closes, int length) =>
     array<float> atr = array.new<float>()
     int count = array.size(highs)
     if count > 0
@@ -56,7 +56,7 @@ export wilderAtr(Scene scene, array<float> highs, array<float> lows, array<float
     atr
 
 
-export addSwing(Scene scene, array<int> bars, array<int> times, array<float> prices, array<int> kinds, array<int> developing, array<float> highs, array<float> lows, array<int> barTimes, int index, int kind, int isDeveloping) =>
+export addSwing(array<int> bars, array<int> times, array<float> prices, array<int> kinds, array<int> developing, array<float> highs, array<float> lows, array<int> barTimes, int index, int kind, int isDeveloping) =>
     float price = kind == 1 ? array.get(highs, index) : array.get(lows, index)
     array.push(bars, index)
     array.push(times, array.get(barTimes, index))
@@ -66,7 +66,7 @@ export addSwing(Scene scene, array<int> bars, array<int> times, array<float> pri
 
 // kind 1 is high, kind -1 is low. lastBarConfirms false leaves the forming bar unable to confirm a pivot.
 
-export detectZigZag(Scene scene, array<float> highs, array<float> lows, array<int> barTimes, array<float> atr, float multiple, bool lastBarConfirms, array<int> bars, array<int> times, array<float> prices, array<int> kinds, array<int> developing) =>
+export detectZigZag(array<float> highs, array<float> lows, array<int> barTimes, array<float> atr, float multiple, bool lastBarConfirms, array<int> bars, array<int> times, array<float> prices, array<int> kinds, array<int> developing) =>
     array.clear(bars)
     array.clear(times)
     array.clear(prices)
@@ -95,12 +95,12 @@ export detectZigZag(Scene scene, array<float> highs, array<float> lows, array<in
                     float rise = barHigh - array.get(lows, lowIndex)
                     float drop = array.get(highs, highIndex) - barLow
                     if rise >= reversal and rise >= drop
-                        addSwing(scene, bars, times, prices, kinds, developing, highs, lows, barTimes, lowIndex, -1, 0)
+                        addSwing(bars, times, prices, kinds, developing, highs, lows, barTimes, lowIndex, -1, 0)
                         direction := 1
                         extremeIndex := i
                         extremePrice := barHigh
                     else if drop >= reversal
-                        addSwing(scene, bars, times, prices, kinds, developing, highs, lows, barTimes, highIndex, 1, 0)
+                        addSwing(bars, times, prices, kinds, developing, highs, lows, barTimes, highIndex, 1, 0)
                         direction := -1
                         extremeIndex := i
                         extremePrice := barLow
@@ -118,7 +118,7 @@ export detectZigZag(Scene scene, array<float> highs, array<float> lows, array<in
                         extremePrice := barHigh
                         extremeIndex := i
                     if extremePrice - barLow >= reversal
-                        addSwing(scene, bars, times, prices, kinds, developing, highs, lows, barTimes, extremeIndex, 1, 0)
+                        addSwing(bars, times, prices, kinds, developing, highs, lows, barTimes, extremeIndex, 1, 0)
                         direction := -1
                         extremePrice := barLow
                         extremeIndex := i
@@ -127,7 +127,7 @@ export detectZigZag(Scene scene, array<float> highs, array<float> lows, array<in
                         extremePrice := barLow
                         extremeIndex := i
                     if barHigh - extremePrice >= reversal
-                        addSwing(scene, bars, times, prices, kinds, developing, highs, lows, barTimes, extremeIndex, -1, 0)
+                        addSwing(bars, times, prices, kinds, developing, highs, lows, barTimes, extremeIndex, -1, 0)
                         direction := 1
                         extremePrice := barHigh
                         extremeIndex := i
@@ -147,25 +147,25 @@ export detectZigZag(Scene scene, array<float> highs, array<float> lows, array<in
                 extremePrice := barLow
                 extremeIndex := last
         if direction > 0
-            addSwing(scene, bars, times, prices, kinds, developing, highs, lows, barTimes, extremeIndex, 1, 1)
+            addSwing(bars, times, prices, kinds, developing, highs, lows, barTimes, extremeIndex, 1, 1)
         else if direction < 0
-            addSwing(scene, bars, times, prices, kinds, developing, highs, lows, barTimes, extremeIndex, -1, 1)
+            addSwing(bars, times, prices, kinds, developing, highs, lows, barTimes, extremeIndex, -1, 1)
     true
 
 
-export priceEpsilon(Scene scene, float scale) =>
+export priceEpsilon(float scale) =>
     math.max(1e-8, math.abs(scale) * 1e-9)
 
 
-export priceGreater(Scene scene, float left, float right) =>
-    left > right + priceEpsilon(scene, right)
+export priceGreater(float left, float right) =>
+    left > right + priceEpsilon(right)
 
 
-export priceLess(Scene scene, float left, float right) =>
-    left < right - priceEpsilon(scene, right)
+export priceLess(float left, float right) =>
+    left < right - priceEpsilon(right)
 
 
-export lowestLow(Scene scene, array<float> lows, int fromIndex, int toIndex) =>
+export lowestLow(array<float> lows, int fromIndex, int toIndex) =>
     float lowPrice = 1e100
     int start = math.min(fromIndex, toIndex)
     int finish = math.max(fromIndex, toIndex)
@@ -175,7 +175,7 @@ export lowestLow(Scene scene, array<float> lows, int fromIndex, int toIndex) =>
     lowPrice
 
 
-export highestHigh(Scene scene, array<float> highs, int fromIndex, int toIndex) =>
+export highestHigh(array<float> highs, int fromIndex, int toIndex) =>
     float highPrice = -1e100
     int start = math.min(fromIndex, toIndex)
     int finish = math.max(fromIndex, toIndex)
@@ -187,7 +187,7 @@ export highestHigh(Scene scene, array<float> highs, int fromIndex, int toIndex) 
 // Returns 1 when the six pivots pass the impulse hard rules, including wick checks.
 // Truncation is written to truncatedOut as 1 or 0.
 
-export acceptImpulse(Scene scene, array<float> highs, array<float> lows, array<int> bars, array<float> prices, array<int> kinds, int direction, array<int> truncatedOut) =>
+export acceptImpulse(array<float> highs, array<float> lows, array<int> bars, array<float> prices, array<int> kinds, int direction, array<int> truncatedOut) =>
     array.clear(truncatedOut)
     if array.size(bars) != 6
         0
@@ -209,38 +209,38 @@ export acceptImpulse(Scene scene, array<float> highs, array<float> lows, array<i
         float wave1 = (p1 - p0) * sign
         float wave3 = (p3 - p2) * sign
         float wave5 = (p5 - p4) * sign
-        bool wave2 = direction > 0 ? priceGreater(scene, p2, p0) : priceLess(scene, p2, p0)
-        bool beyond = direction > 0 ? priceGreater(scene, p3, p1) : priceLess(scene, p3, p1)
-        bool priceShortest = not priceGreater(scene, wave3, wave1) and not priceGreater(scene, wave3, wave5)
+        bool wave2 = direction > 0 ? priceGreater(p2, p0) : priceLess(p2, p0)
+        bool beyond = direction > 0 ? priceGreater(p3, p1) : priceLess(p3, p1)
+        bool priceShortest = not priceGreater(wave3, wave1) and not priceGreater(wave3, wave5)
         float basis1 = math.abs(p0) < 1e-12 ? wave1 : wave1 / math.abs(p0)
         float basis3 = math.abs(p2) < 1e-12 ? wave3 : wave3 / math.abs(p2)
         float basis5 = math.abs(p4) < 1e-12 ? wave5 : wave5 / math.abs(p4)
-        bool percentShortest = not priceGreater(scene, basis3, basis1) and not priceGreater(scene, basis3, basis5)
+        bool percentShortest = not priceGreater(basis3, basis1) and not priceGreater(basis3, basis5)
         bool notShortest = wave1 > 0 and wave3 > 0 and wave5 > 0 and not priceShortest and not percentShortest
-        bool overlap = direction > 0 ? priceGreater(scene, p4, p1) : priceLess(scene, p4, p1)
+        bool overlap = direction > 0 ? priceGreater(p4, p1) : priceLess(p4, p1)
         bool originWick = true
         bool wave4Wick = true
         if direction > 0
-            originWick := lowestLow(scene, lows, array.get(bars, 1) + 1, array.get(bars, 5)) > p0 + priceEpsilon(scene, p0)
-            wave4Wick := lowestLow(scene, lows, array.get(bars, 3) + 1, array.get(bars, 4)) > p1 + priceEpsilon(scene, p1)
+            originWick := lowestLow(lows, array.get(bars, 1) + 1, array.get(bars, 5)) > p0 + priceEpsilon(p0)
+            wave4Wick := lowestLow(lows, array.get(bars, 3) + 1, array.get(bars, 4)) > p1 + priceEpsilon(p1)
         else
-            originWick := highestHigh(scene, highs, array.get(bars, 1) + 1, array.get(bars, 5)) < p0 - priceEpsilon(scene, p0)
-            wave4Wick := highestHigh(scene, highs, array.get(bars, 3) + 1, array.get(bars, 4)) < p1 - priceEpsilon(scene, p1)
+            originWick := highestHigh(highs, array.get(bars, 1) + 1, array.get(bars, 5)) < p0 - priceEpsilon(p0)
+            wave4Wick := highestHigh(highs, array.get(bars, 3) + 1, array.get(bars, 4)) < p1 - priceEpsilon(p1)
         bool valid = kindsOk and ordered and wave2 and beyond and notShortest and overlap and wave1 > 0 and wave3 > 0 and wave5 > 0 and originWick and wave4Wick
-        bool truncated = not priceGreater(scene, (p5 - p3) * sign, 0)
+        bool truncated = not priceGreater((p5 - p3) * sign, 0)
         array.push(truncatedOut, truncated ? 1 : 0)
         valid ? 1 : 0
 
 
-export classifyMonowave(Scene scene, int direction, float origin, float endA, float endB, float endC, array<int> families) =>
+export classifyMonowave(int direction, float origin, float endA, float endB, float endC, array<int> families) =>
     array.clear(families)
     int sign = direction
     float waveA = (endA - origin) * sign
     float waveC = (endC - endB) * sign
     if waveA > 0 and waveC > 0
         float retrace = (endA - endB) * sign / waveA
-        bool beyondOrigin = direction > 0 ? priceLess(scene, endB, origin) : priceGreater(scene, endB, origin)
-        bool reachesA = direction > 0 ? not priceLess(scene, endC, endA) : not priceGreater(scene, endC, endA)
+        bool beyondOrigin = direction > 0 ? priceLess(endB, origin) : priceGreater(endB, origin)
+        bool reachesA = direction > 0 ? not priceLess(endC, endA) : not priceGreater(endC, endA)
         if not beyondOrigin
             array.push(families, 2)
         if retrace + 1e-9 >= 0.90
@@ -249,7 +249,7 @@ export classifyMonowave(Scene scene, int direction, float origin, float endA, fl
     array.size(families)
 
 
-export boundaryCross(Scene scene, float x1, float p1, float x2, float p2, float x3, float p3, float x4, float p4) =>
+export boundaryCross(float x1, float p1, float x2, float p2, float x3, float p3, float x4, float p4) =>
     float dx1 = x2 - x1
     float dx2 = x4 - x3
     float cross = na
@@ -262,18 +262,18 @@ export boundaryCross(Scene scene, float x1, float p1, float x2, float p2, float 
     cross
 
 
-export linePrice(Scene scene, float x1, float p1, float x2, float p2, float atX) =>
+export linePrice(float x1, float p1, float x2, float p2, float atX) =>
     float dx = x2 - x1
     dx == 0 ? p1 : p1 + ((p2 - p1) / dx) * (atX - x1)
 
 // Returns 8 contracting, 9 barrier, 10 expanding, or 0. runningOut gets 1 when B exceeds the origin.
 
-export diagonalPercent(Scene scene, float length, float start) =>
+export diagonalPercent(float length, float start) =>
     math.abs(start) < 1e-12 ? length : length / math.abs(start)
 
 // Returns 13 contracting, 14 expanding, or 0. Whole-count ending versus leading stays unassigned.
 
-export classifyDiagonal(Scene scene, int direction, array<int> bars, array<float> prices) =>
+export classifyDiagonal(int direction, array<int> bars, array<float> prices) =>
     int family = 0
     if array.size(bars) == 6 and array.size(prices) == 6
         float origin = array.get(prices, 0)
@@ -287,15 +287,15 @@ export classifyDiagonal(Scene scene, int direction, array<int> bars, array<float
         float wave3 = (end3 - end2) * direction
         float wave4 = (end3 - end4) * direction
         float wave5 = (end5 - end4) * direction
-        bool holds = direction > 0 ? priceGreater(scene, end2, origin) : priceLess(scene, end2, origin)
-        bool belowWave1 = direction > 0 ? not priceGreater(scene, end4, end1) : not priceLess(scene, end4, end1)
-        bool beyondOrigin = direction > 0 ? priceLess(scene, end4, origin) : priceGreater(scene, end4, origin)
+        bool holds = direction > 0 ? priceGreater(end2, origin) : priceLess(end2, origin)
+        bool belowWave1 = direction > 0 ? not priceGreater(end4, end1) : not priceLess(end4, end1)
+        bool beyondOrigin = direction > 0 ? priceLess(end4, origin) : priceGreater(end4, origin)
         bool overlaps = belowWave1 and not beyondOrigin
-        bool exceeds = direction > 0 ? priceGreater(scene, end3, end1) : priceLess(scene, end3, end1)
-        bool priceShortest = not priceGreater(scene, wave3, wave1) and not priceGreater(scene, wave3, wave5)
-        bool percentShortest = not priceGreater(scene, diagonalPercent(scene, wave3, end2), diagonalPercent(scene, wave1, origin)) and not priceGreater(scene, diagonalPercent(scene, wave3, end2), diagonalPercent(scene, wave5, end4))
+        bool exceeds = direction > 0 ? priceGreater(end3, end1) : priceLess(end3, end1)
+        bool priceShortest = not priceGreater(wave3, wave1) and not priceGreater(wave3, wave5)
+        bool percentShortest = not priceGreater(diagonalPercent(wave3, end2), diagonalPercent(wave1, origin)) and not priceGreater(diagonalPercent(wave3, end2), diagonalPercent(wave5, end4))
         if wave1 > 0 and wave2 > 0 and wave3 > 0 and wave4 > 0 and wave5 > 0 and holds and overlaps and exceeds and not priceShortest and not percentShortest
-            float apex = boundaryCross(scene, array.get(bars, 1), end1, array.get(bars, 3), end3, array.get(bars, 2), end2, array.get(bars, 4), end4)
+            float apex = boundaryCross(array.get(bars, 1), end1, array.get(bars, 3), end3, array.get(bars, 2), end2, array.get(bars, 4), end4)
             bool converges = not na(apex) and apex > math.max(array.get(bars, 3), array.get(bars, 4))
             bool diverges = not na(apex) and apex < math.min(array.get(bars, 1), array.get(bars, 2))
             if converges and wave3 < wave1 and wave5 < wave3 and wave4 < wave2
@@ -338,11 +338,11 @@ export nestIndexOf(Scene scene, int bar, float price) =>
     found
 
 
-export isFlatFamily(Scene scene, int family) =>
+export isFlatFamily(int family) =>
     family >= 5 and family <= 7
 
 
-export isComboFamily(Scene scene, int family) =>
+export isComboFamily(int family) =>
     family == 3 or family == 4 or family == 11 or family == 12
 
 
@@ -383,7 +383,7 @@ export nestChildAt(Scene scene, int n, int slot) =>
     array.get(scene.nestChild, array.get(scene.nestChildStart, n) + slot)
 
 
-export extendedLeg(Scene scene, float length, float otherA, float otherB) =>
+export extendedLeg(float length, float otherA, float otherB) =>
     length >= 1.618 * math.min(otherA, otherB) - 1e-9
 
 
@@ -395,17 +395,17 @@ export nestPivotPrice(Scene scene, int n, int slot) =>
     nestSwingPrice(scene, nestPivot(scene, n, slot))
 
 
-export pushLevel(Scene scene, array<float> prices, array<int> froms, array<float> ratios, float price, int fromBar, float ratio) =>
+export pushLevel(array<float> prices, array<int> froms, array<float> ratios, float price, int fromBar, float ratio) =>
     array.push(prices, price)
     array.push(froms, fromBar)
     array.push(ratios, ratio)
     true
 
 
-export pushRatios(Scene scene, array<float> prices, array<int> froms, array<float> ratios, float base, float wave, int fromBar, array<float> ideals) =>
+export pushRatios(array<float> prices, array<int> froms, array<float> ratios, float base, float wave, int fromBar, array<float> ideals) =>
     for i = 0 to array.size(ideals) - 1
         float ratio = array.get(ideals, i)
-        pushLevel(scene, prices, froms, ratios, base + wave * ratio, fromBar, ratio)
+        pushLevel(prices, froms, ratios, base + wave * ratio, fromBar, ratio)
     true
 
 
@@ -420,29 +420,29 @@ export fillOwn(Scene scene, int n, array<float> prices, array<int> froms, array<
         float p4 = nestPivotPrice(scene, n, 4)
         float wave1 = p1 - p0
         float wave3 = p3 - p2
-        pushRatios(scene, prices, froms, ratios, p1, -wave1, pivotBar(scene, n, 1), array.from(0.382, 0.500, 0.618, 0.786))
-        pushRatios(scene, prices, froms, ratios, p3, -wave3, pivotBar(scene, n, 3), array.from(0.236, 0.382))
-        pushRatios(scene, prices, froms, ratios, p2, wave1, pivotBar(scene, n, 2), array.from(1.618, 2.618, 4.236))
-        pushRatios(scene, prices, froms, ratios, p4, wave1, pivotBar(scene, n, 4), array.from(0.618, 1.000, 1.618))
-        pushLevel(scene, prices, froms, ratios, p4 + direction * 0.618 * math.abs(p3 - p0), pivotBar(scene, n, 4), 0.618)
+        pushRatios(prices, froms, ratios, p1, -wave1, pivotBar(scene, n, 1), array.from(0.382, 0.500, 0.618, 0.786))
+        pushRatios(prices, froms, ratios, p3, -wave3, pivotBar(scene, n, 3), array.from(0.236, 0.382))
+        pushRatios(prices, froms, ratios, p2, wave1, pivotBar(scene, n, 2), array.from(1.618, 2.618, 4.236))
+        pushRatios(prices, froms, ratios, p4, wave1, pivotBar(scene, n, 4), array.from(0.618, 1.000, 1.618))
+        pushLevel(prices, froms, ratios, p4 + direction * 0.618 * math.abs(p3 - p0), pivotBar(scene, n, 4), 0.618)
         float len1 = math.abs(p1 - p0)
         float len3 = math.abs(p3 - p2)
         float len5 = math.abs(nestPivotPrice(scene, n, 5) - p4)
-        if extendedLeg(scene, len3, len1, len5)
-            pushLevel(scene, prices, froms, ratios, p4 + direction * len1, pivotBar(scene, n, 4), 1.0)
-        if extendedLeg(scene, len1, len3, len5)
-            pushLevel(scene, prices, froms, ratios, p4 + direction * len3, pivotBar(scene, n, 4), 1.0)
-    else if (family == 2 or isFlatFamily(scene, family)) and array.get(scene.nestLen, n) >= 4
+        if extendedLeg(len3, len1, len5)
+            pushLevel(prices, froms, ratios, p4 + direction * len1, pivotBar(scene, n, 4), 1.0)
+        if extendedLeg(len1, len3, len5)
+            pushLevel(prices, froms, ratios, p4 + direction * len3, pivotBar(scene, n, 4), 1.0)
+    else if (family == 2 or isFlatFamily(family)) and array.get(scene.nestLen, n) >= 4
         float origin = nestPivotPrice(scene, n, 0)
         float endA = nestPivotPrice(scene, n, 1)
         float endB = nestPivotPrice(scene, n, 2)
         float wave = endA - origin
         if family == 2
-            pushRatios(scene, prices, froms, ratios, endB, wave, pivotBar(scene, n, 2), array.from(0.618, 1.000, 1.618))
+            pushRatios(prices, froms, ratios, endB, wave, pivotBar(scene, n, 2), array.from(0.618, 1.000, 1.618))
         else
-            pushRatios(scene, prices, froms, ratios, endB, wave, pivotBar(scene, n, 2), array.from(1.000, 1.618))
+            pushRatios(prices, froms, ratios, endB, wave, pivotBar(scene, n, 2), array.from(1.000, 1.618))
             if family == 6
-                pushRatios(scene, prices, froms, ratios, endA, -wave, pivotBar(scene, n, 1), array.from(1.236, 1.382))
+                pushRatios(prices, froms, ratios, endA, -wave, pivotBar(scene, n, 1), array.from(1.236, 1.382))
     true
 
 
@@ -455,7 +455,7 @@ export fillLevels(Scene scene, int n, array<float> prices, array<int> froms, arr
         int current = array.pop(pending)
         fillOwn(scene, current, prices, froms, ratios)
         int family = array.get(scene.nestFamily, current)
-        if isComboFamily(scene, family) and array.get(scene.nestChildCount, current) > 0
+        if isComboFamily(family) and array.get(scene.nestChildCount, current) > 0
             int previous = -1
             for i = 0 to array.get(scene.nestChildCount, current) - 1
                 int child = nestChildAt(scene, current, i)
@@ -463,8 +463,8 @@ export fillLevels(Scene scene, int n, array<float> prices, array<int> froms, arr
                 if (family == 3 or family == 4) and previous >= 0 and array.get(scene.nestDir, previous) == array.get(scene.nestDir, child)
                     float waveW = nestPivotPrice(scene, previous, array.get(scene.nestLen, previous) - 1) - nestPivotPrice(scene, previous, 0)
                     float y0 = nestPivotPrice(scene, child, 0)
-                    pushLevel(scene, prices, froms, ratios, y0 + waveW * 0.618, pivotBar(scene, child, 0), 0.618)
-                    pushLevel(scene, prices, froms, ratios, y0 + waveW * 1.000, pivotBar(scene, child, 0), 1.000)
+                    pushLevel(prices, froms, ratios, y0 + waveW * 0.618, pivotBar(scene, child, 0), 0.618)
+                    pushLevel(prices, froms, ratios, y0 + waveW * 1.000, pivotBar(scene, child, 0), 1.000)
                     previous := -2
                 else if previous < 0 or array.get(scene.nestDir, previous) == array.get(scene.nestDir, child)
                     previous := child
@@ -524,14 +524,14 @@ export invalidationOf(Scene scene, int n) =>
                 raw := na
             else if len >= 1
                 raw := nestPivotPrice(scene, n, 0)
-        else if isFlatFamily(scene, family)
+        else if isFlatFamily(family)
             if not isOpen and family == 5 and len >= 1
                 raw := nestPivotPrice(scene, n, 0)
             else if not isOpen and len >= 3
                 raw := nestPivotPrice(scene, n, 2)
         else if family >= 8 and family <= 10
             if isOpen and len >= 5
-                raw := linePrice(scene, pivotBar(scene, n, 2), nestPivotPrice(scene, n, 2), pivotBar(scene, n, 4), nestPivotPrice(scene, n, 4), array.size(scene.analysisClose) - 1)
+                raw := linePrice(pivotBar(scene, n, 2), nestPivotPrice(scene, n, 2), pivotBar(scene, n, 4), nestPivotPrice(scene, n, 4), array.size(scene.analysisClose) - 1)
             else if not isOpen and array.get(scene.nestRunning, n) == 1 and len >= 3
                 raw := nestPivotPrice(scene, n, 2)
             else if not isOpen and len >= 1
@@ -552,7 +552,7 @@ export capOf(Scene scene, int n) =>
         if family == 1 and phaseOpen(scene, n) and len >= 5
             float wave1 = math.abs(nestPivotPrice(scene, n, 1) - nestPivotPrice(scene, n, 0))
             float wave3 = math.abs(nestPivotPrice(scene, n, 3) - nestPivotPrice(scene, n, 2))
-            if wave1 > wave3 + priceEpsilon(scene, wave1)
+            if wave1 > wave3 + priceEpsilon(wave1)
                 int sign = nestPivotPrice(scene, n, 1) >= nestPivotPrice(scene, n, 0) ? 1 : -1
                 raw := nestPivotPrice(scene, n, 4) + sign * wave3
         else if family == 13 and len >= 5
@@ -573,7 +573,7 @@ export touchedCount(Scene scene, int n) =>
     bool hit = false
     if level == level and array.size(scene.analysisClose) > 0
         float last = array.get(scene.analysisClose, array.size(scene.analysisClose) - 1)
-        float eps = priceEpsilon(scene, level)
+        float eps = priceEpsilon(level)
         hit := array.get(scene.nestDir, n) > 0 ? last <= level + eps : last >= level - eps
     hit
 
@@ -602,7 +602,7 @@ export nextCode(Scene scene, int n) =>
         else if phase == 7
             code := 8
         else if phase == 8
-            code := family >= 8 and family <= 10 ? 9 : isComboFamily(scene, family) ? (array.get(scene.nestLen, n) == 6 or array.get(scene.nestLen, n) == 10 ? 16 : array.get(scene.nestLen, n) == 7 or array.get(scene.nestLen, n) == 11 ? 17 : 18) : 14
+            code := family >= 8 and family <= 10 ? 9 : isComboFamily(family) ? (array.get(scene.nestLen, n) == 6 or array.get(scene.nestLen, n) == 10 ? 16 : array.get(scene.nestLen, n) == 7 or array.get(scene.nestLen, n) == 11 ? 17 : 18) : 14
         else if phase == 9
             code := 10
         else if phase == 10
@@ -612,11 +612,11 @@ export nextCode(Scene scene, int n) =>
     code
 
 
-export phaseName(Scene scene, int phase) =>
+export phaseName(int phase) =>
     phase == 1 ? "Wave 1" : phase == 2 ? "Wave 2" : phase == 3 ? "Wave 3" : phase == 4 ? "Wave 4" : phase == 5 ? "Wave 5" : phase == 6 ? "Wave A" : phase == 7 ? "Wave B" : phase == 8 ? "Wave C" : phase == 9 ? "Wave D" : phase == 10 ? "Wave E" : phase == 11 ? "Connector" : "Complete"
 
 
-export nextName(Scene scene, int code) =>
+export nextName(int code) =>
     code == 2 ? "wave 2" : code == 3 ? "wave 3" : code == 4 ? "wave 4" : code == 5 ? "wave 5" : code == 7 ? "wave B" : code == 8 ? "wave C" : code == 9 ? "wave D" : code == 10 ? "wave E" : code == 12 ? "the next corrective leg" : code == 14 ? "the end of wave C" : code == 15 ? "the end of wave 5" : code == 16 ? "wave B of the unfinished last leg" : code == 17 ? "wave C of the unfinished last leg" : code == 18 ? "the end of the unfinished last leg" : code == 19 ? "the end of wave E" : code == 20 ? "the pattern is complete, and the next structure is a bearish correction" : code == 21 ? "the pattern is complete, and the next structure is a bullish correction" : code == 22 ? "the pattern is complete, and the next structure is a bearish motive wave in the direction of the larger trend" : code == 23 ? "the pattern is complete, and the next structure is a bullish motive wave in the direction of the larger trend" : "the next wave"
 
 
@@ -632,30 +632,30 @@ export ruleName(Scene scene, int n) =>
             name := "Origin of wave 1"
         else if family == 2
             name := "Origin of A"
-        else if isFlatFamily(scene, family) and not isOpen
+        else if isFlatFamily(family) and not isOpen
             name := family == 5 ? "Origin of A" : "Extreme of B"
         else if family >= 8 and family <= 10
             name := isOpen ? "B-D boundary" : array.get(scene.nestRunning, n) == 1 ? "Extreme of B" : "Origin of A"
     name
 
 
-export beyond(Scene scene, int direction, float price, float limit) =>
-    direction > 0 ? priceGreater(scene, price, limit) : priceLess(scene, price, limit)
+export beyond(int direction, float price, float limit) =>
+    direction > 0 ? priceGreater(price, limit) : priceLess(price, limit)
 
 
-export holdsOrigin(Scene scene, int direction, float price, float origin) =>
-    direction > 0 ? priceGreater(scene, price, origin) : priceLess(scene, price, origin)
+export holdsOrigin(int direction, float price, float origin) =>
+    direction > 0 ? priceGreater(price, origin) : priceLess(price, origin)
 
 
 export originHoldsPhase(Scene scene, array<int> bars, array<float> prices, int direction, int length) =>
     bool ok = true
     if length >= 3
         float origin = array.get(prices, 0)
-        ok := direction > 0 ? lowestLow(scene, scene.analysisLow, array.get(bars, 1) + 1, array.get(bars, length - 1)) > origin + priceEpsilon(scene, origin) : highestHigh(scene, scene.analysisHigh, array.get(bars, 1) + 1, array.get(bars, length - 1)) < origin - priceEpsilon(scene, origin)
+        ok := direction > 0 ? lowestLow(scene.analysisLow, array.get(bars, 1) + 1, array.get(bars, length - 1)) > origin + priceEpsilon(origin) : highestHigh(scene.analysisHigh, array.get(bars, 1) + 1, array.get(bars, length - 1)) < origin - priceEpsilon(origin)
     ok
 
 
-export legsFollowPhase(Scene scene, array<float> prices, int direction, int length) =>
+export legsFollowPhase(array<float> prices, int direction, int length) =>
     bool ok = true
     for i = 1 to length - 1
         if (array.get(prices, i) - array.get(prices, i - 1)) * (i % 2 == 1 ? direction : -direction) <= 0
@@ -667,7 +667,7 @@ export findPhaseChild(Scene scene, int originBar, float originPrice, int endBar,
     int found = -1
     for i = 0 to array.size(scene.nestFound) - 1
         int n = array.get(scene.nestFound, i)
-        if found < 0 and nestBar(scene, array.get(scene.nestOrigin, n)) == originBar and nestBar(scene, array.get(scene.nestEnd, n)) == endBar and math.abs(nestSwingPrice(scene, array.get(scene.nestOrigin, n)) - originPrice) <= priceEpsilon(scene, originPrice) and math.abs(nestSwingPrice(scene, array.get(scene.nestEnd, n)) - endPrice) <= priceEpsilon(scene, endPrice) and (not needKids or array.get(scene.nestChildCount, n) > 0)
+        if found < 0 and nestBar(scene, array.get(scene.nestOrigin, n)) == originBar and nestBar(scene, array.get(scene.nestEnd, n)) == endBar and math.abs(nestSwingPrice(scene, array.get(scene.nestOrigin, n)) - originPrice) <= priceEpsilon(originPrice) and math.abs(nestSwingPrice(scene, array.get(scene.nestEnd, n)) - endPrice) <= priceEpsilon(endPrice) and (not needKids or array.get(scene.nestChildCount, n) > 0)
             found := n
     found
 
@@ -678,7 +678,7 @@ export attachPhase(Scene scene, int n, int depth) =>
         array<int> kids = array.new<int>()
         bool needKids = depth >= 3
         int family = array.get(scene.nestFamily, n)
-        if isComboFamily(scene, family) and array.get(scene.nestLen, n) > 3
+        if isComboFamily(family) and array.get(scene.nestLen, n) > 3
             int child = findPhaseChild(scene, nestBar(scene, nestPivot(scene, n, 0)), nestPivotPrice(scene, n, 0), nestBar(scene, nestPivot(scene, n, 3)), nestPivotPrice(scene, n, 3), needKids)
             ok := child >= 0
             if ok
@@ -704,26 +704,26 @@ export pushPhase(Scene scene, int family, int direction, array<int> pivots, int 
     n
 
 
-export trianglePhaseFamily(Scene scene, int direction, array<int> bars, array<float> prices) =>
+export trianglePhaseFamily(int direction, array<int> bars, array<float> prices) =>
     float endA = array.get(prices, 1)
     float endB = array.get(prices, 2)
     float endC = array.get(prices, 3)
     float endD = array.get(prices, 4)
     float height = math.max(endA, math.max(endB, math.max(endC, endD))) - math.min(endA, math.min(endB, math.min(endC, endD)))
     int family = 0
-    if height > priceEpsilon(scene, endA) and (endA - array.get(prices, 0)) * direction > 0
-        bool cPassesA = beyond(scene, direction, endC, endA)
-        bool dPassesB = beyond(scene, -direction, endD, endB)
-        float cross = boundaryCross(scene, array.get(bars, 1), endA, array.get(bars, 3), endC, array.get(bars, 2), endB, array.get(bars, 4), endD)
+    if height > priceEpsilon(endA) and (endA - array.get(prices, 0)) * direction > 0
+        bool cPassesA = beyond(direction, endC, endA)
+        bool dPassesB = beyond(-direction, endD, endB)
+        float cross = boundaryCross(array.get(bars, 1), endA, array.get(bars, 3), endC, array.get(bars, 2), endB, array.get(bars, 4), endD)
         bool converges = not na(cross) and cross > math.max(array.get(bars, 3), array.get(bars, 4))
         bool diverges = not na(cross) and cross < math.min(array.get(bars, 1), array.get(bars, 2))
         family := diverges and cPassesA and dPassesB ? 10 : (math.abs(endC - endA) <= 0.25 * height) != (math.abs(endD - endB) <= 0.25 * height) and converges ? 9 : converges and not cPassesA and not dPassesB ? 8 : 0
     family
 
 
-export monoSide(Scene scene, int direction, array<float> prices, int start, bool zigzag) =>
+export monoSide(int direction, array<float> prices, int start, bool zigzag) =>
     array<int> families = array.new<int>()
-    classifyMonowave(scene, direction, array.get(prices, start), array.get(prices, start + 1), array.get(prices, start + 2), array.get(prices, start + 3), families)
+    classifyMonowave(direction, array.get(prices, start), array.get(prices, start + 1), array.get(prices, start + 2), array.get(prices, start + 3), families)
     bool hit = false
     for i = 0 to array.size(families) - 1
         int family = array.get(families, i)
@@ -743,19 +743,19 @@ export addComboPhase(Scene scene, array<int> bars, array<float> prices, array<in
             array.push(local, array.get(prices, start + i))
             alternate := alternate and (i == 0 or array.get(kinds, start + i) != array.get(kinds, start + i - 1))
         int direction = array.get(local, 1) > array.get(local, 0) ? 1 : array.get(local, 1) < array.get(local, 0) ? -1 : 0
-        if alternate and direction != 0 and legsFollowPhase(scene, local, direction, take)
-            bool firstZig = monoSide(scene, direction, local, 0, true)
-            bool firstFlat = monoSide(scene, direction, local, 0, false)
-            bool secondZig = take < 9 or monoSide(scene, direction, local, 4, true)
-            bool secondFlat = take >= 9 and monoSide(scene, direction, local, 4, false)
+        if alternate and direction != 0 and legsFollowPhase(local, direction, take)
+            bool firstZig = monoSide(direction, local, 0, true)
+            bool firstFlat = monoSide(direction, local, 0, false)
+            bool secondZig = take < 9 or monoSide(direction, local, 4, true)
+            bool secondFlat = take >= 9 and monoSide(direction, local, 4, false)
             bool laterOk = take < 9 or ((array.get(local, 5) - array.get(local, 4)) * direction > 0 and (secondZig or secondFlat))
             int connector = take >= 9 ? 8 : 4
-            bool xBreaks = firstZig and ((direction > 0 ? priceLess(scene, array.get(local, 4), array.get(local, 0)) : priceGreater(scene, array.get(local, 4), array.get(local, 0))) or (take >= 10 and (direction > 0 ? priceLess(scene, array.get(local, 8), array.get(local, 0)) : priceGreater(scene, array.get(local, 8), array.get(local, 0)))))
+            bool xBreaks = firstZig and ((direction > 0 ? priceLess(array.get(local, 4), array.get(local, 0)) : priceGreater(array.get(local, 4), array.get(local, 0))) or (take >= 10 and (direction > 0 ? priceLess(array.get(local, 8), array.get(local, 0)) : priceGreater(array.get(local, 8), array.get(local, 0)))))
             bool connectorOk = (array.get(local, connector) - array.get(local, connector - 1)) * direction < 0
             if phase != 8
-                connectorOk := (array.get(local, 4) - array.get(local, 3)) * direction < 0 and (take < 9 or (array.get(local, 8) - array.get(local, 7)) * direction < 0) and not xBreaks and not (take == 9 and secondZig and (direction > 0 ? priceLess(scene, array.get(local, 8), array.get(local, 0)) : priceGreater(scene, array.get(local, 8), array.get(local, 0))))
+                connectorOk := (array.get(local, 4) - array.get(local, 3)) * direction < 0 and (take < 9 or (array.get(local, 8) - array.get(local, 7)) * direction < 0) and not xBreaks and not (take == 9 and secondZig and (direction > 0 ? priceLess(array.get(local, 8), array.get(local, 0)) : priceGreater(array.get(local, 8), array.get(local, 0))))
             if phase == 8 and (take == 7 or take == 11)
-                connectorOk := connectorOk and not (direction > 0 ? priceLess(scene, array.get(local, take - 1), array.get(local, connector)) : priceGreater(scene, array.get(local, take - 1), array.get(local, connector)))
+                connectorOk := connectorOk and not (direction > 0 ? priceLess(array.get(local, take - 1), array.get(local, connector)) : priceGreater(array.get(local, take - 1), array.get(local, connector)))
             if phase == 8 and (take == 6 or take == 10)
                 connectorOk := connectorOk and (array.get(local, take - 1) - array.get(local, connector)) * direction > 0
             bool yBeyond = take < 9 or (array.get(local, 7) - array.get(local, 3)) * direction > 0
@@ -773,13 +773,13 @@ export buildPhases(Scene scene, int depth, int degree) =>
     array<int> kinds = array.copy(scene.swingKind)
     array<int> developing = array.copy(scene.swingDeveloping)
     if depth > 1 and array.size(scene.analysisHigh) > 0
-        array<float> atr = wilderAtr(scene, scene.analysisHigh, scene.analysisLow, scene.analysisClose, scene.atrLength)
+        array<float> atr = wilderAtr(scene.analysisHigh, scene.analysisLow, scene.analysisClose, scene.atrLength)
         array<int> majorBars = array.new<int>()
         array<int> majorTimes = array.new<int>()
         array<float> majorPrices = array.new<float>()
         array<int> majorKinds = array.new<int>()
         array<int> majorDeveloping = array.new<int>()
-        detectZigZag(scene, scene.analysisHigh, scene.analysisLow, scene.analysisTime, atr, scene.atrMultiple * 2.5, true, majorBars, majorTimes, majorPrices, majorKinds, majorDeveloping)
+        detectZigZag(scene.analysisHigh, scene.analysisLow, scene.analysisTime, atr, scene.atrMultiple * 2.5, true, majorBars, majorTimes, majorPrices, majorKinds, majorDeveloping)
         if array.size(majorBars) >= 6
             bars := majorBars
             prices := majorPrices
@@ -801,45 +801,45 @@ export buildPhases(Scene scene, int depth, int degree) =>
             alternate := alternate and (i == 0 or array.get(kinds, start + i) != array.get(kinds, start + i - 1))
         int direction = array.get(localPrices, 1) > array.get(localPrices, 0) ? 1 : array.get(localPrices, 1) < array.get(localPrices, 0) ? -1 : 0
         bool openEnd = array.get(developing, start + length - 1) == 1
-        if alternate and direction != 0 and legsFollowPhase(scene, localPrices, direction, length)
-            bool impulse = length < 3 or (holdsOrigin(scene, direction, array.get(localPrices, 2), array.get(localPrices, 0)) and originHoldsPhase(scene, localBars, localPrices, direction, length))
-            impulse := impulse and (length < 4 or beyond(scene, direction, array.get(localPrices, 3), array.get(localPrices, 1)))
+        if alternate and direction != 0 and legsFollowPhase(localPrices, direction, length)
+            bool impulse = length < 3 or (holdsOrigin(direction, array.get(localPrices, 2), array.get(localPrices, 0)) and originHoldsPhase(scene, localBars, localPrices, direction, length))
+            impulse := impulse and (length < 4 or beyond(direction, array.get(localPrices, 3), array.get(localPrices, 1)))
             if impulse and length >= 5
-                float extreme = direction > 0 ? lowestLow(scene, scene.analysisLow, array.get(localBars, 3) + 1, array.get(localBars, 4)) : highestHigh(scene, scene.analysisHigh, array.get(localBars, 3) + 1, array.get(localBars, 4))
-                impulse := beyond(scene, direction, array.get(localPrices, 4), array.get(localPrices, 1)) and (direction > 0 ? extreme > array.get(localPrices, 1) + priceEpsilon(scene, array.get(localPrices, 1)) : extreme < array.get(localPrices, 1) - priceEpsilon(scene, array.get(localPrices, 1)))
+                float extreme = direction > 0 ? lowestLow(scene.analysisLow, array.get(localBars, 3) + 1, array.get(localBars, 4)) : highestHigh(scene.analysisHigh, array.get(localBars, 3) + 1, array.get(localBars, 4))
+                impulse := beyond(direction, array.get(localPrices, 4), array.get(localPrices, 1)) and (direction > 0 ? extreme > array.get(localPrices, 1) + priceEpsilon(array.get(localPrices, 1)) : extreme < array.get(localPrices, 1) - priceEpsilon(array.get(localPrices, 1)))
             if impulse and length == 6
-                impulse := openEnd and acceptImpulse(scene, scene.analysisHigh, scene.analysisLow, localBars, localPrices, localKinds, direction, array.new<int>()) == 1
+                impulse := openEnd and acceptImpulse(scene.analysisHigh, scene.analysisLow, localBars, localPrices, localKinds, direction, array.new<int>()) == 1
             if impulse
                 pushPhase(scene, 1, direction, pivots, degree, length - 1, depth)
-            if length <= 3 and (length < 3 or not (direction > 0 ? priceLess(scene, array.get(localPrices, 2), array.get(localPrices, 0)) : priceGreater(scene, array.get(localPrices, 2), array.get(localPrices, 0))))
+            if length <= 3 and (length < 3 or not (direction > 0 ? priceLess(array.get(localPrices, 2), array.get(localPrices, 0)) : priceGreater(array.get(localPrices, 2), array.get(localPrices, 0))))
                 pushPhase(scene, 2, direction, pivots, degree, length == 2 ? 6 : 7, depth)
             if length >= 3 and length <= 4
                 float waveA = math.abs(array.get(localPrices, 1) - array.get(localPrices, 0))
                 float waveB = math.abs(array.get(localPrices, 2) - array.get(localPrices, 1))
-                if waveA > priceEpsilon(scene, waveA) and waveB + priceEpsilon(scene, waveA) >= 0.90 * waveA
-                    int flat = (direction > 0 ? priceLess(scene, array.get(localPrices, 2), array.get(localPrices, 0)) : priceGreater(scene, array.get(localPrices, 2), array.get(localPrices, 0))) ? 6 : 5
+                if waveA > priceEpsilon(waveA) and waveB + priceEpsilon(waveA) >= 0.90 * waveA
+                    int flat = (direction > 0 ? priceLess(array.get(localPrices, 2), array.get(localPrices, 0)) : priceGreater(array.get(localPrices, 2), array.get(localPrices, 0))) ? 6 : 5
                     bool shaped = length == 3
                     if length == 4
                         array<int> families = array.new<int>()
-                        classifyMonowave(scene, direction, array.get(localPrices, 0), array.get(localPrices, 1), array.get(localPrices, 2), array.get(localPrices, 3), families)
+                        classifyMonowave(direction, array.get(localPrices, 0), array.get(localPrices, 1), array.get(localPrices, 2), array.get(localPrices, 3), families)
                         for f = 0 to array.size(families) - 1
                             if array.get(families, f) >= 5
                                 flat := array.get(families, f)
                                 shaped := true
                     if shaped
                         pushPhase(scene, flat, direction, pivots, degree, length == 3 ? 7 : 8, depth)
-            bool diagonal = length < 3 or holdsOrigin(scene, direction, array.get(localPrices, 2), array.get(localPrices, 0))
-            diagonal := diagonal and (length < 4 or beyond(scene, direction, array.get(localPrices, 3), array.get(localPrices, 1)))
+            bool diagonal = length < 3 or holdsOrigin(direction, array.get(localPrices, 2), array.get(localPrices, 0))
+            diagonal := diagonal and (length < 4 or beyond(direction, array.get(localPrices, 3), array.get(localPrices, 1)))
             if diagonal and length >= 5
-                bool inside = direction > 0 ? not priceGreater(scene, array.get(localPrices, 4), array.get(localPrices, 1)) : not priceLess(scene, array.get(localPrices, 4), array.get(localPrices, 1))
-                bool pastOrigin = direction > 0 ? priceLess(scene, array.get(localPrices, 4), array.get(localPrices, 0)) : priceGreater(scene, array.get(localPrices, 4), array.get(localPrices, 0))
+                bool inside = direction > 0 ? not priceGreater(array.get(localPrices, 4), array.get(localPrices, 1)) : not priceLess(array.get(localPrices, 4), array.get(localPrices, 1))
+                bool pastOrigin = direction > 0 ? priceLess(array.get(localPrices, 4), array.get(localPrices, 0)) : priceGreater(array.get(localPrices, 4), array.get(localPrices, 0))
                 float wave1 = math.abs(array.get(localPrices, 1) - array.get(localPrices, 0))
                 float wave3 = math.abs(array.get(localPrices, 3) - array.get(localPrices, 2))
                 float wave2 = math.abs(array.get(localPrices, 2) - array.get(localPrices, 1))
                 float wave4 = math.abs(array.get(localPrices, 4) - array.get(localPrices, 3))
                 diagonal := inside and not pastOrigin and ((wave3 < wave1 and wave4 < wave2) or (wave3 > wave1 and wave4 > wave2))
                 if diagonal
-                    float apex = boundaryCross(scene, array.get(localBars, 1), array.get(localPrices, 1), array.get(localBars, 3), array.get(localPrices, 3), array.get(localBars, 2), array.get(localPrices, 2), array.get(localBars, 4), array.get(localPrices, 4))
+                    float apex = boundaryCross(array.get(localBars, 1), array.get(localPrices, 1), array.get(localBars, 3), array.get(localPrices, 3), array.get(localBars, 2), array.get(localPrices, 2), array.get(localBars, 4), array.get(localPrices, 4))
                     bool contracting = wave3 < wave1
                     diagonal := not na(apex) and (contracting ? apex > math.max(array.get(localBars, 3), array.get(localBars, 4)) : apex < math.min(array.get(localBars, 1), array.get(localBars, 2)))
             int phaseDiag = 0
@@ -848,11 +848,11 @@ export buildPhases(Scene scene, int depth, int degree) =>
             else if diagonal and length >= 4 and length < 6
                 phaseDiag := math.abs(array.get(localPrices, 3) - array.get(localPrices, 2)) < math.abs(array.get(localPrices, 1) - array.get(localPrices, 0)) ? 13 : math.abs(array.get(localPrices, 3) - array.get(localPrices, 2)) > math.abs(array.get(localPrices, 1) - array.get(localPrices, 0)) ? 14 : 0
             else if diagonal and length == 6 and openEnd
-                phaseDiag := classifyDiagonal(scene, direction, localBars, localPrices)
+                phaseDiag := classifyDiagonal(direction, localBars, localPrices)
             if phaseDiag != 0
                 pushPhase(scene, phaseDiag, direction, pivots, degree, length - 1, depth)
             if length == 5
-                int tri = trianglePhaseFamily(scene, direction, localBars, localPrices)
+                int tri = trianglePhaseFamily(direction, localBars, localPrices)
                 if tri != 0
                     pushPhase(scene, tri, direction, pivots, degree, 9, depth)
     addComboPhase(scene, bars, prices, kinds, degree, depth, 5, 11)
@@ -874,7 +874,7 @@ export visitBars(Scene scene, int n) =>
             measured := pivotBar(scene, n, 1) - pivotBar(scene, n, 0)
         else if (family == 1 or family == 13 or family == 14) and len >= 4 and swingDevelopingAt(scene, nestPivot(scene, n, 3)) == 0
             measured := pivotBar(scene, n, 3) - pivotBar(scene, n, 2)
-        else if (family == 2 or isFlatFamily(scene, family)) and len >= 4 and swingDevelopingAt(scene, nestPivot(scene, n, 1)) == 0
+        else if (family == 2 or isFlatFamily(family)) and len >= 4 and swingDevelopingAt(scene, nestPivot(scene, n, 1)) == 0
             measured := pivotBar(scene, n, 1) - pivotBar(scene, n, 0)
         if measured > 0
             duration := math.max(math.round(measured * 0.618), math.max(measured, math.round(measured * 1.618)))
@@ -887,8 +887,8 @@ export visitBars(Scene scene, int n) =>
     duration
 
 
-export aheadLevel(Scene scene, float level, float endPrice, int sign) =>
-    (level - endPrice) * sign > priceEpsilon(scene, endPrice)
+export aheadLevel(float level, float endPrice, int sign) =>
+    (level - endPrice) * sign > priceEpsilon(endPrice)
 
 
 export chooseTarget(Scene scene, int n, array<float> bounds) =>
@@ -909,9 +909,9 @@ export chooseTarget(Scene scene, int n, array<float> bounds) =>
         fillLevels(scene, n, prices, froms, ratios)
         if family == 1 and len >= 3 and len < 6
             float wave1 = nestPivotPrice(scene, n, 1) - nestPivotPrice(scene, n, 0)
-            pushLevel(scene, prices, froms, ratios, nestPivotPrice(scene, n, 1) - wave1 * 0.618, pivotBar(scene, n, 1), 0.618)
+            pushLevel(prices, froms, ratios, nestPivotPrice(scene, n, 1) - wave1 * 0.618, pivotBar(scene, n, 1), 0.618)
             if len >= 4
-                pushLevel(scene, prices, froms, ratios, nestPivotPrice(scene, n, 2) + wave1 * 1.618, pivotBar(scene, n, 2), 1.618)
+                pushLevel(prices, froms, ratios, nestPivotPrice(scene, n, 2) + wave1 * 1.618, pivotBar(scene, n, 2), 1.618)
         float tolerance = math.max(2.0 * scene.scoreTick, 0.1 * scene.scoreAtr)
         if array.get(scene.nestCluster, n) == 1 and array.size(prices) > 1
             float closest = 1e100
@@ -924,7 +924,7 @@ export chooseTarget(Scene scene, int n, array<float> bounds) =>
                         closest := gap
                         clusterLow := math.min(array.get(prices, i), array.get(prices, j))
                         clusterHigh := math.max(array.get(prices, i), array.get(prices, j))
-            if clusterLow == clusterLow and aheadLevel(scene, (clusterLow + clusterHigh) / 2.0, endPrice, sign)
+            if clusterLow == clusterLow and aheadLevel((clusterLow + clusterHigh) / 2.0, endPrice, sign)
                 targetLow := clusterLow
                 targetHigh := clusterHigh
         if not (targetLow == targetLow) and family >= 8 and family <= 10 and not phaseOpen(scene, n) and len >= 6
@@ -935,7 +935,7 @@ export chooseTarget(Scene scene, int n, array<float> bounds) =>
                 triLow := math.min(triLow, nestPivotPrice(scene, n, slot))
             float half = math.max(2.0 * scene.scoreTick, 0.1 * scene.scoreAtr)
             float center = endPrice + direction * (triHigh - triLow)
-            if aheadLevel(scene, center, endPrice, sign)
+            if aheadLevel(center, endPrice, sign)
                 targetLow := center - half
                 targetHigh := center + half
         if not (targetLow == targetLow) and array.size(prices) > 0
@@ -943,7 +943,7 @@ export chooseTarget(Scene scene, int n, array<float> bounds) =>
             for i = 0 to array.size(prices) - 1
                 float level = array.get(prices, i)
                 float dist = math.abs(level - endPrice)
-                if aheadLevel(scene, level, endPrice, sign) and dist <= 4.0 * scene.scoreAtr and dist < bestDist
+                if aheadLevel(level, endPrice, sign) and dist <= 4.0 * scene.scoreAtr and dist < bestDist
                     bestDist := dist
                     targetLow := level
                     targetHigh := level
