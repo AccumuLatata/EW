@@ -566,6 +566,55 @@ addBeam(Book book, array<int> origins, array<int> ats, array<int> counts, array<
             array.set(legs, slot * 5 + 4, c4)
     true
 
+// Same beam rule as addBeam: at most 8 nodes per origin and end, and a full
+// bucket is replaced only when the new score is strictly higher. Equal scores
+// keep the earlier slot, matching the original scan order.
+addBeamIndexed(array<int> origins, array<int> ats, array<int> counts, array<int> dirs, array<int> legs, array<float> scores, map<int, int> bucketOf, array<int> bucketCount, array<int> bucketSlot, int origin, int at, int count, int direction, int c0, int c1, int c2, int c3, int c4, float score) =>
+    int key = origin * 128 + at
+    int bucket = -1
+    if map.contains(bucketOf, key)
+        bucket := map.get(bucketOf, key)
+    else
+        bucket := array.size(bucketCount)
+        map.put(bucketOf, key, bucket)
+        array.push(bucketCount, 0)
+        for bit = 0 to 7
+            array.push(bucketSlot, -1)
+    int same = array.get(bucketCount, bucket)
+    int worst = -1
+    float worstScore = 0.0
+    if same > 0
+        for bit = 0 to same - 1
+            int slot = array.get(bucketSlot, bucket * 8 + bit)
+            if worst < 0 or array.get(scores, slot) < worstScore
+                worst := slot
+                worstScore := array.get(scores, slot)
+    if same < 8 or score > worstScore
+        if same < 8
+            int slot = array.size(origins)
+            array.push(origins, origin)
+            array.push(ats, at)
+            array.push(counts, count)
+            array.push(dirs, direction)
+            array.push(scores, score)
+            array.push(legs, c0)
+            array.push(legs, c1)
+            array.push(legs, c2)
+            array.push(legs, c3)
+            array.push(legs, c4)
+            array.set(bucketSlot, bucket * 8 + same, slot)
+            array.set(bucketCount, bucket, same + 1)
+        else
+            array.set(counts, worst, count)
+            array.set(dirs, worst, direction)
+            array.set(scores, worst, score)
+            array.set(legs, worst * 5, c0)
+            array.set(legs, worst * 5 + 1, c1)
+            array.set(legs, worst * 5 + 2, c2)
+            array.set(legs, worst * 5 + 3, c3)
+            array.set(legs, worst * 5 + 4, c4)
+    true
+
 beamLeg(Book book, array<int> legs, int slot, int leg) =>
     array.get(legs, slot * 5 + leg)
 
@@ -577,13 +626,16 @@ export chainMode(Book book, int mode, int degree, array<int> assembled) =>
     array<int> dirs = array.new<int>()
     array<int> legs = array.new<int>()
     array<float> scores = array.new<float>()
+    map<int, int> bucketOf = map.new<int, int>()
+    array<int> bucketCount = array.new<int>()
+    array<int> bucketSlot = array.new<int>()
     rebuildPoolBuckets(book)
     int poolCount = array.size(book.nestPool)
     if poolCount > 0
         for i = 0 to poolCount - 1
             int child = array.get(book.nestPool, i)
             if legAllowed(book, mode, slotFor(book, mode, 0), child) and array.get(book.nestEnd, child) > array.get(book.nestOrigin, child)
-                addBeam(book, origins, ats, counts, dirs, legs, scores, array.get(book.nestOrigin, child), array.get(book.nestEnd, child), 1, array.get(book.nestDir, child), child, -1, -1, -1, -1, array.get(book.nestRank, child))
+                addBeamIndexed(origins, ats, counts, dirs, legs, scores, bucketOf, bucketCount, bucketSlot, array.get(book.nestOrigin, child), array.get(book.nestEnd, child), 1, array.get(book.nestDir, child), child, -1, -1, -1, -1, array.get(book.nestRank, child))
     for leg = 1 to legsNeeded - 1
         array<int> nextOrigin = array.new<int>()
         array<int> nextAt = array.new<int>()
@@ -591,6 +643,9 @@ export chainMode(Book book, int mode, int degree, array<int> assembled) =>
         array<int> nextDir = array.new<int>()
         array<int> nextLegs = array.new<int>()
         array<float> nextScores = array.new<float>()
+        map<int, int> nextBucketOf = map.new<int, int>()
+        array<int> nextBucketCount = array.new<int>()
+        array<int> nextBucketSlot = array.new<int>()
         int stage = array.size(origins)
         if stage > 0 and poolCount > 0
             for s = 0 to stage - 1
@@ -614,13 +669,16 @@ export chainMode(Book book, int mode, int degree, array<int> assembled) =>
                                 if not childContained(book, direction, parentOrigin, array.get(path, c))
                                     contained := false
                             if contained and (mode != 1 or impulsePrefix(book, path, direction))
-                                addBeam(book, nextOrigin, nextAt, nextCount, nextDir, nextLegs, nextScores, array.get(origins, s), array.get(book.nestEnd, child), leg + 1, direction, array.get(path, 0), array.size(path) > 1 ? array.get(path, 1) : -1, array.size(path) > 2 ? array.get(path, 2) : -1, array.size(path) > 3 ? array.get(path, 3) : -1, array.size(path) > 4 ? array.get(path, 4) : -1, array.get(scores, s) + array.get(book.nestRank, child))
+                                addBeamIndexed(nextOrigin, nextAt, nextCount, nextDir, nextLegs, nextScores, nextBucketOf, nextBucketCount, nextBucketSlot, array.get(origins, s), array.get(book.nestEnd, child), leg + 1, direction, array.get(path, 0), array.size(path) > 1 ? array.get(path, 1) : -1, array.size(path) > 2 ? array.get(path, 2) : -1, array.size(path) > 3 ? array.get(path, 3) : -1, array.size(path) > 4 ? array.get(path, 4) : -1, array.get(scores, s) + array.get(book.nestRank, child))
         origins := nextOrigin
         ats := nextAt
         counts := nextCount
         dirs := nextDir
         legs := nextLegs
         scores := nextScores
+        bucketOf := nextBucketOf
+        bucketCount := nextBucketCount
+        bucketSlot := nextBucketSlot
         if array.size(origins) == 0
             break
     int done = array.size(origins)

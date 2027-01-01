@@ -74,7 +74,7 @@ The indicator is Pine Script v6. TV-11 is the pull request that first failed the
 
 A published version `/n` is never changed. A later pull request that changes a library updates the git file at the same path and publishes `/n+1`. The indicator keeps the old import until the new publication path is confirmed, then pins that exact version. The commit each published version came from is recorded in the token budget section.
 
-TV-14 does not publish `ElliottWaveScan/2` or `ElliottWaveNest/2`. Orthodox keeps `Accumu_Latata/ElliottWaveScan/1` and `Accumu_Latata/ElliottWaveNest/1`. Strict and log length use the copy libraries `ElliottWaveScanStrict` and `ElliottWaveNestStrict`. TV-14 replaces no Scan or Nest import. It adds the Strict imports and keeps the `/1` imports.
+TV-14 does not publish `ElliottWaveScan/2`. TV-13 prepares `ElliottWaveNest/2` and leaves that publication pending. Orthodox keeps `Accumu_Latata/ElliottWaveScan/1`. Orthodox keeps `Accumu_Latata/ElliottWaveNest/1` until `ElliottWaveNest/2` is published, then pins `Accumu_Latata/ElliottWaveNest/2`. Strict and log length use the copy libraries `ElliottWaveScanStrict` and `ElliottWaveNestStrict`, copied from the Nest source TV-13 leaves. TV-14 replaces no Scan import. It adds the Strict imports.
 
 ## Token budget and library layout
 
@@ -146,7 +146,9 @@ The git file at each path below is the current source. A published `/n` is never
 | --- | --- | --- | --- |
 | ElliottWaveScan | 1 | `7c623d7d544a0e9b96a4987a86e444d35e6732b9` | `Accumu_Latata/ElliottWaveScan/1` |
 | ElliottWaveNest | 1 | `7c623d7d544a0e9b96a4987a86e444d35e6732b9` | `Accumu_Latata/ElliottWaveNest/1` |
+| ElliottWaveNest | 2 | pending publication | `Accumu_Latata/ElliottWaveNest/2` |
 | ElliottWaveScore | 1 | `9806770867b20e0b19d105fec40703100f083a1b` | `Accumu_Latata/ElliottWaveScore/1` |
+| ElliottWaveScore | 2 | pending publication | `Accumu_Latata/ElliottWaveScore/2` |
 | ElliottWavePhase | 1 | `9806770867b20e0b19d105fec40703100f083a1b` | `Accumu_Latata/ElliottWavePhase/1` |
 | ElliottWaveRead | 1 | `9806770867b20e0b19d105fec40703100f083a1b` | `Accumu_Latata/ElliottWaveRead/1` |
 | ElliottWaveRead | 2 | `89615d4a89ebb6cdf66caefe98f40a562b198290` | `Accumu_Latata/ElliottWaveRead/2` |
@@ -610,7 +612,7 @@ In scope:
 
 Out of scope: Strict switches, pins, bias, holds, alerts.
 
-TV-13 changes `pine/libraries/ElliottWaveRead.pine`. `ElliottWaveRead/2` is published from `89615d4a89ebb6cdf66caefe98f40a562b198290` at https://www.tradingview.com/script/CYy6AGHz-ElliottWaveRead/. The published `/1` stays importable. Score, Phase, Scan, and Nest stay on `/1`. The indicator pins `Accumu_Latata/ElliottWaveRead/2`.
+TV-13 changes `pine/libraries/ElliottWaveRead.pine`. `ElliottWaveRead/2` is published from `89615d4a89ebb6cdf66caefe98f40a562b198290` at https://www.tradingview.com/script/CYy6AGHz-ElliottWaveRead/. The published `/1` stays importable. TV-13 also changes `pine/libraries/ElliottWaveNest.pine` and `pine/libraries/ElliottWaveScore.pine`. `ElliottWaveNest/2` and `ElliottWaveScore/2` are pending publication. Until those paths are confirmed, the indicator keeps `Accumu_Latata/ElliottWaveNest/1` and `Accumu_Latata/ElliottWaveScore/1`, and it keeps the same selection with a local `takeBest` and one nested book. Phase and Scan stay on `/1`. The indicator pins `Accumu_Latata/ElliottWaveRead/2`.
 
 Done when toggling Show fibs leaves NestedImpulse pivot bars unchanged, Regular session on a fixture that includes an overnight gap changes duration only when the C# session window does, and Intraday hides a degree the shown count does not use only when Show counted degrees is off. The pull request body records pivot bars before and after the fib toggle.
 
@@ -635,7 +637,7 @@ In scope:
 - Log scale, default Off. When on, GDE-5, GDE-6, GDE-7, GDE-8, GDE-17, GDE-18, GDE-21, and GDE-22 use log length. Hard rules that are about order and overlap stay price-order rules. IMP-3 stays a percent rule. A non-positive price keeps the linear length.
 - Span start and span end, as chart-click time inputs. Empty means the current window. ATR still warms up from the first loaded bar. The notice names the span.
 - Each of these inputs rebuilds the count.
-- Imports: Orthodox keeps `Accumu_Latata/ElliottWaveScan/1` and `Accumu_Latata/ElliottWaveNest/1`. Strict and log length add `ElliottWaveScanStrict` and `ElliottWaveNestStrict`. This pull request replaces no Scan or Nest import. Score, Phase, and Read stay on the version TV-13 pinned, unless this pull request changes one of those git files and publishes the next version from the same path.
+- Imports: Orthodox keeps `Accumu_Latata/ElliottWaveScan/1`. Orthodox keeps the Nest import TV-13 pinned, and pins `Accumu_Latata/ElliottWaveNest/2` once that publication is confirmed. Strict and log length add `ElliottWaveScanStrict` and `ElliottWaveNestStrict`. This pull request replaces no Scan import. Score, Phase, and Read stay on the version TV-13 pinned, unless this pull request changes one of those git files and publishes the next version from the same path.
 
 Out of scope: pins, bias, holds, analyst mode.
 

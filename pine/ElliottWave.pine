@@ -619,35 +619,106 @@ shownDegreeMask(int root) =>
                             array.push(pending, child)
     mask
 
+takeBestSpan(array<int> assembled) =>
+    array<int> source = array.copy(assembled)
+    score.scoreAll(sceneScore)
+    array.clear(nestPool)
+    int count = array.size(source)
+    if count > 0 and count <= 8
+        for i = 0 to count - 1
+            array.push(nestPool, array.get(source, i))
+    else if count > 8
+        map<int, int> groupOf = map.new<int, int>()
+        array<int> groupCount = array.new<int>()
+        array<int> groupIndex = array.new<int>()
+        array<float> groupRank = array.new<float>()
+        for i = 0 to count - 1
+            int n = array.get(source, i)
+            int key = array.get(nestOrigin, n) * 100000 + array.get(nestEnd, n) * 100 + array.get(nestFamily, n)
+            int group = -1
+            if map.contains(groupOf, key)
+                group := map.get(groupOf, key)
+            else
+                group := array.size(groupCount)
+                map.put(groupOf, key, group)
+                array.push(groupCount, 0)
+                for bit = 0 to 7
+                    array.push(groupIndex, -1)
+                    array.push(groupRank, 0.0)
+            int kept = array.get(groupCount, group)
+            float rank = array.get(nestRank, n)
+            int place = kept
+            if kept > 0
+                for bit = 0 to kept - 1
+                    float otherRank = array.get(groupRank, group * 8 + bit)
+                    int otherIndex = array.get(groupIndex, group * 8 + bit)
+                    if place == kept and (rank > otherRank or (rank == otherRank and i < otherIndex))
+                        place := bit
+            if place < 8
+                int last = math.min(kept, 7)
+                if last > place
+                    for bit = 0 to last - place - 1
+                        int from = last - bit - 1
+                        array.set(groupIndex, group * 8 + from + 1, array.get(groupIndex, group * 8 + from))
+                        array.set(groupRank, group * 8 + from + 1, array.get(groupRank, group * 8 + from))
+                array.set(groupIndex, group * 8 + place, i)
+                array.set(groupRank, group * 8 + place, rank)
+                if kept < 8
+                    array.set(groupCount, group, kept + 1)
+        array<int> chosen = array.new<int>()
+        for i = 0 to count - 1
+            array.push(chosen, 0)
+        int groups = array.size(groupCount)
+        if groups > 0
+            for group = 0 to groups - 1
+                int kept = array.get(groupCount, group)
+                if kept > 0
+                    for bit = 0 to kept - 1
+                        array.set(chosen, array.get(groupIndex, group * 8 + bit), 1)
+        for i = 0 to count - 1
+            if array.get(chosen, i) == 1
+                array.push(nestPool, array.get(source, i))
+    array.size(nestPool)
+
+runNestLevel(int level, int clamped, int anchor, nest.Book book) =>
+    int degree = score.lowerDegree(anchor, clamped - level)
+    if level == clamped
+        score.filterMajorPool(sceneScore)
+    array<int> assembled = array.new<int>()
+    nest.chainMode(book, 1, degree, assembled)
+    nest.chainMode(book, 2, degree, assembled)
+    nest.chainMode(book, 3, degree, assembled)
+    nest.chainMode(book, 4, degree, assembled)
+    nest.chainMode(book, 5, degree, assembled)
+    nest.promoteCombos(book, degree, assembled)
+    int kept = 0
+    if array.size(assembled) > 0
+        takeBestSpan(assembled)
+        kept := 1
+        if array.size(swingBar) >= 48 and array.size(nestPool) > 80
+            score.bestFromStart(sceneScore)
+    kept
+
 nestedComplete(int depth, int anchor) =>
     int clamped = math.max(1, math.min(5, depth))
     int finished = 1
     if clamped == 1
         score.buildMonoPool(sceneScore, anchor)
-        score.takeBest(sceneScore, nestPool)
+        takeBestSpan(nestPool)
         finished := 1
     else
         int bottom = score.lowerDegree(anchor, clamped - 1)
         score.buildMonoPool(sceneScore, bottom)
         score.scoreAll(sceneScore)
-        for level = 2 to clamped
-            int degree = score.lowerDegree(anchor, clamped - level)
-            if level == clamped
-                score.filterMajorPool(sceneScore)
-            array<int> assembled = array.new<int>()
-            nest.Book book = nest.Book.new(analysisHigh, analysisLow, foundBucket, foundBucketStart, nestChild, nestChildCount, nestChildStart, nestCluster, nestDegree, nestDen, nestDir, nestEarned, nestEnd, nestFamily, nestFound, nestLen, nestOrigin, nestPath, nestPathStart, nestPen, nestPhase, nestPool, nestRank, nestRunning, nestScore, nestStyle, poolBucket, poolBucketStart, swingBar, swingKind, swingPrice)
-            nest.chainMode(book, 1, degree, assembled)
-            nest.chainMode(book, 2, degree, assembled)
-            nest.chainMode(book, 3, degree, assembled)
-            nest.chainMode(book, 4, degree, assembled)
-            nest.chainMode(book, 5, degree, assembled)
-            nest.promoteCombos(book, degree, assembled)
-            if array.size(assembled) == 0
-                break
-            score.takeBest(sceneScore, assembled)
-            finished := level
-            if array.size(swingBar) >= 48 and array.size(nestPool) > 80
-                score.bestFromStart(sceneScore)
+        nest.Book book = nest.Book.new(analysisHigh, analysisLow, foundBucket, foundBucketStart, nestChild, nestChildCount, nestChildStart, nestCluster, nestDegree, nestDen, nestDir, nestEarned, nestEnd, nestFamily, nestFound, nestLen, nestOrigin, nestPath, nestPathStart, nestPen, nestPhase, nestPool, nestRank, nestRunning, nestScore, nestStyle, poolBucket, poolBucketStart, swingBar, swingKind, swingPrice)
+        if clamped >= 2 and runNestLevel(2, clamped, anchor, book) == 1
+            finished := 2
+            if clamped >= 3 and runNestLevel(3, clamped, anchor, book) == 1
+                finished := 3
+                if clamped >= 4 and runNestLevel(4, clamped, anchor, book) == 1
+                    finished := 4
+                    if clamped >= 5 and runNestLevel(5, clamped, anchor, book) == 1
+                        finished := 5
         score.dropMinorTop(sceneScore, anchor)
     finished
 
