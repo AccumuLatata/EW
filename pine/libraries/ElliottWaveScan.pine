@@ -485,9 +485,9 @@ collectAfter(array<int> startAt, array<int> startBucket, int finish, int clamped
             int start = finish + gap
             if start >= 0 and start + 1 < array.size(startAt)
                 int from = array.get(startAt, start)
-                int to = array.get(startAt, start + 1)
-                if from < to
-                    for p = from to to - 1
+                int stop = array.get(startAt, start + 1)
+                if from < stop
+                    for p = from to stop - 1
                         array.push(found, array.get(startBucket, p))
     sortIndexes(found)
     true
