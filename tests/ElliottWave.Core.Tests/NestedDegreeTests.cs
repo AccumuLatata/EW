@@ -648,6 +648,35 @@ public class NestedDegreeTests
         Assert.Equal(nested.Alternate.GuidelineDenominator, deepenedAlternate.Alternate.GuidelineDenominator);
         Assert.Equal(nested.Alternate.NormalizedScore, deepenedAlternate.Alternate.NormalizedScore);
 
+        var minorLegs = new AnalysisRequest(3, 0.25, 400, 5, 3, Degree.Minute);
+        AnalysisRun minorRun = ElliottWaveAnalyzer.Run(bars, minorLegs);
+        Assert.NotNull(minorRun.MajorSwings);
+        var majorBars = minorRun.MajorSwings.Select(swing => swing.BarIndex).ToHashSet();
+        Assert.DoesNotContain(14, majorBars);
+        Assert.DoesNotContain(15, majorBars);
+        Assert.NotNull(minorRun.Counts.Alternate);
+        Pattern minorAlternate = minorRun.Counts.Alternate;
+        Assert.Empty(minorAlternate.Children[1].Children);
+        CountSet deepenedMinor = ElliottWaveAnalyzer.Analyze(
+            bars,
+            minorLegs with
+            {
+                DeepenOriginUtc = minorAlternate.Origin.TimeUtc,
+                DeepenEndUtc = minorAlternate.End.TimeUtc,
+                DeepenSlot = CountSlot.Alternate,
+                DeepenFamily = minorAlternate.Family,
+            });
+        Assert.NotNull(deepenedMinor.Primary);
+        Assert.NotNull(deepenedMinor.Alternate);
+        Assert.Equal(
+            minorRun.Counts.Primary!.Pivots.Select(pivot => pivot.BarIndex).ToArray(),
+            deepenedMinor.Primary.Pivots.Select(pivot => pivot.BarIndex).ToArray());
+        Pattern deepenedWave = deepenedMinor.Alternate.Children[1];
+        Assert.True(deepenedWave.Children.Count > 0);
+        Assert.Contains(
+            deepenedWave.Children.SelectMany(child => child.Pivots),
+            pivot => !majorBars.Contains(pivot.BarIndex));
+
         Bar[] earlier = bars.Take(12).ToArray();
         CountSet developing = ElliottWaveAnalyzer.Analyze(earlier, request);
         Assert.NotNull(developing.Primary);

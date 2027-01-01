@@ -126,7 +126,7 @@ Each row is the compiled growth if that pull request’s new code landed in the 
 | TV-15 lattice table and clusters | 6,000 to 10,000 | The lattice helpers stay in the indicator. `ElliottWaveRead/3` is already published, and a Read `/4` pin would block the lattice until that publication. The indicator still imports Read `/3`. If a later compile measures the indicator above 85,000, the lattice helpers move to Read. |
 | TV-16 pins and forced pivots | 3,000 to 5,000 | Zigzag change stays in the indicator unless the indicator measurement passes 85,000. Then the zigzag moves to a new swing library in that pull request. |
 | TV-17 higher-timeframe bias | 3,000 to 6,000 | Bar aggregation stays in the indicator, about 1,500. The second analysis calls the existing libraries. |
-| TV-18 analyst check and deepen | 4,000 to 8,000 | The family check and the deepen search join `ElliottWaveScore`. |
+| TV-18 analyst check and deepen | 4,000 to 8,000 | The family check and the deepen search stay in the indicator. Score `/4` cannot be pinned until it is published, and the static check rejects an unpublished pin. The indicator still imports Score `/3`. |
 | TV-19 hold record | 8,000 to 14,000 | `ElliottWaveHold`, created in TV-19. |
 | TV-20 hold update | 6,000 to 10,000 | `ElliottWaveHold`. |
 | TV-21 scenarios, change log, pivot correction | 8,000 to 14,000 | `ElliottWaveHold`. |
@@ -737,7 +737,9 @@ In scope:
 - Analyst mode defaults Off. Analyst family defaults to Impulse. Analyst pivot times are a text input of UTC timestamps, plus one confirm-click time to append the next pivot. A pivot that is not a bar high or low is rejected.
 - The engine checks the marked pivots against the named family. The table shows pass, fail, stored targets, and invalidation. A failed check stays off the drawn primary, and the notice names the rule. A passing check may be drawn. Automatic ranking stays in charge until analyst mode is on.
 - Deepen selected wave defaults Off. The selected wave is the Wave input from TV-12. Deepening searches that wave one degree deeper and leaves the other waves unchanged. It rebuilds the count.
-- Analyst pivots on CleanImpulse bars 0 through 5, the six-pivot impulse in `Manual_count_check_accepts_clean_impulse`, pass. Those bars are not the proposal primary, which starts at bar 2. A marked wave 4 that overlaps wave 1 fails and names IMP-4.
+- Analyst pivots on CleanImpulse bars 0 through 5, the six-pivot impulse in `Manual_count_check_accepts_clean_impulse`, pass. Those bars are not the proposal primary, which starts at bar 2. A marked wave 4 that overlaps wave 1 fails and names IMP-4. The failure notice uses the C# sentence `Wave 4 does not enter wave 1 price territory`.
+- Deepen searches the selected wave with no major-endpoint filter. C# `DeepenParent` calls `NestedSearch.Complete` with `majorEndpointBars: null`. Fixture `DeepenMinorLegs` uses the NestedImpulse prices at ATR multiple 0.25. Chart majors skip bars 14 and 15. Deepening the alternate still gives wave 2 children whose pivots include those bars.
+- The higher-timeframe path runs the coarse recovery from TV-16. C# `HigherPrimary` calls the full `Run`, including recovery when a coarser scale reaches past the minor swing cap.
 
 Out of scope: holds, hover, panel buttons.
 
