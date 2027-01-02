@@ -44,9 +44,14 @@ public class LoopGuardTests
         Assert.DoesNotContain("import Accumu_Latata/ElliottWavePhase/1 as phase", indicator);
         Assert.DoesNotContain("import Accumu_Latata/ElliottWaveRead/3 as read", indicator);
 
-        Assert.Contains("import Accumu_Latata/ElliottWaveScore/3 as score", extras);
-        Assert.Contains("import Accumu_Latata/ElliottWavePhase/1 as phase", extras);
-        Assert.Contains("import Accumu_Latata/ElliottWaveRead/3 as read", extras);
+        Assert.Contains("import Accumu_Latata/ElliottWaveScan/3 as scan", extras);
+        Assert.Contains("import Accumu_Latata/ElliottWaveScore/4 as score", extras);
+        Assert.Contains("import Accumu_Latata/ElliottWavePhase/2 as phase", extras);
+        Assert.Contains("import Accumu_Latata/ElliottWaveRead/4 as read", extras);
+        Assert.DoesNotContain("import Accumu_Latata/ElliottWaveScan/1 as scan", extras);
+        Assert.DoesNotContain("import Accumu_Latata/ElliottWaveScore/3 as score", extras);
+        Assert.DoesNotContain("import Accumu_Latata/ElliottWavePhase/1 as phase", extras);
+        Assert.DoesNotContain("import Accumu_Latata/ElliottWaveRead/3 as read", extras);
 
         Assert.Contains("if array.size(pivots) > 0\n        for i = 0 to array.size(pivots) - 1", nest);
         Assert.Contains("if array.size(bars) > 0\n                        for slot = 0 to array.size(bars) - 1", nest);
