@@ -39,33 +39,34 @@ Scan `/2` is published. The indicator still imports Scan `/1`. PR-C changes that
 | F3 | Scan `/2` is published. The indicator still imports Scan `/1`. The Scan loop guard needs Scan `/3`. | PR-C |
 | F4 | The info table covers the lattice list. The list is clipped on the right, under the legend. | PR-D |
 | F5 | A pin on CleanImpulse bar 2 shows Zigzag, score 66.67, and `Nested waves were not found.` | PR-B, C# parity only |
-| F6 | Unguarded `for … = 0 to array.size(…) - 1` loops that a live chart can reach. | PR-A for Nest and NestStrict. PR-C for Scan. Read, Score, and Phase stay deferred. |
+| F6 | Unguarded `for … = 0 to array.size(…) - 1` loops that a live chart can reach. | PR-A for NestStrict, because that library gets `/2` anyway. PR-C for Scan. Nest `/4`, Read, Score, and Phase stay deferred. |
 | F7 | TV-17 primary and alternate swap, TV-18 IMP-4 fail and Deepen, TV-23 once-per-key. | End run only. No code pull request. |
 
-## PR-A — Strict pivot lookup and Nest loop guards
+## PR-A — Strict recovery lookup
 
-Findings: F1, and the Nest and NestStrict part of F6.
+Findings: F1, and the NestStrict part of F6.
 
 Depends on: this plan merged.
 
 ### Cause
 
-The live error is at `pine/ElliottWave.pine` line 774, `nestStrict.dropStrict`. S-4 only reads `nestTrunc`. S-1, S-2, S-3, and S-5 call `nestPrice`, which does `array.get(book.swingPrice, nestPivot(book, n, slot))`.
+The live Strict path uses NestStrict only in `dropStrict`. `nestedComplete` assembles chains with `nest.chainMode` at `pine/ElliottWave.pine` lines 844 through 848. NestStrict chain helpers are not on that path. Copying Nest `/3` chain code into NestStrict does not fix F1.
 
-`extras.keepRecent` caps `swingBar`, `swingPrice`, and `swingKind` at 64. `score.nestIndexOf` then appends a recovery pivot and returns `array.size(swingBar) + recoverIndex`. With a full cap, that index starts at 64. Live indices 65 through 74 against size 64 are recovery indices 1 through 10. Score already resolves that index:
+The live error is at `pine/ElliottWave.pine` line 774, `nestStrict.dropStrict`. `dropStrict` calls `rejects`, which calls `failsHere`. S-4 only reads `nestTrunc`. S-1, S-2, S-3, and S-5 call `nestPrice` at `ElliottWaveNestStrict.pine` line 740, from `failsHere` lines 749 through 766. `nestPrice` does `array.get(book.swingPrice, nestPivot(book, n, slot))`.
+
+`extras.keepRecent` caps `swingBar`, `swingPrice`, and `swingKind` at 64. `score.nestIndexOf` at `ElliottWaveScore.pine` lines 296 through 308 appends a recovery pivot and returns `array.size(swingBar) + recoverIndex`. With a full cap, that index starts at 64. Live indices 65 through 74 against size 64 are recovery indices 1 through 10. Score already resolves that index:
 
 ```
 index < array.size(swingBar) ? swingPrice[index] : recoverPrice[index - array.size(swingBar)]
 ```
 
-`ElliottWaveNestStrict/1` `nestPrice` does `array.get(book.swingPrice, nestPivot(book, n, slot))`. `dropStrict` calls `nestPrice` for S-1, S-2, S-3, and S-5. S-4 reads only `nestTrunc`, which is why S-4 alone is clean. Orthodox drawing uses `score.nestBar` and `score.nestSwingPrice`, so the same recovery index does not crash the Orthodox path. Syncing the chain body to Nest `/3` does not fix this lookup.
+The default producer of those indices is the higher-timeframe recovery call `extras.pushRecoveryScan` at `pine/ElliottWave.pine` line 1304. That call runs only when Bias is not Off. The chart recovery call at line 1559 uses the same `nestIndexOf` index scheme and runs on the default Depth 3 path. Both calls write recovery pivots into `recoverBar` and `recoverPrice`. Nothing writes a `recoverKind` array. PR-A does not add one.
 
-NestStrict `/1` also still differs from Nest `/3` (about 340 diff lines). PR-A brings the shared chain helpers in NestStrict up to the Nest `/3` behavior, then adds the recovery lookup. Orthodox Nest stays the chain oracle. Strict still drops nodes only inside `dropStrict`.
+Orthodox drawing uses `score.nestBar` and `score.nestSwingPrice`, so the same recovery index does not crash the Orthodox path.
 
 ### Files
 
 - `pine/libraries/ElliottWaveNestStrict.pine`
-- `pine/libraries/ElliottWaveNest.pine`
 - `pine/ElliottWave.pine`
 - `scripts/check_pine.py`
 - `docs/pine-plan.md` host table and publication table
@@ -74,33 +75,28 @@ NestStrict `/1` also still differs from Nest `/3` (about 340 diff lines). PR-A b
 
 ### Exact changes
 
-1. Publish `ElliottWaveNestStrict/2`. Add `recoverBar`, `recoverPrice`, and `recoverKind` to the end of `Book`, after `nestTrunc`. The indicator passes the recovery arrays it already owns. `recoverKind` is filled when a recovery pivot is appended, from the kind of that recovery bar. Score has no `recoverKind` array. NestStrict needs the kind because line 673 reads `swingKind` by pivot index.
-2. Replace every NestStrict read of `book.swingBar` and `book.swingPrice` by a pivot index with one helper, matching Score: if the index is below `array.size(book.swingBar)`, read the swing arrays; otherwise read the recovery arrays at `index - array.size(book.swingBar)`. The sites are lines 316, 430, 447, 504, 505, 507, 630, 671, 672, 678, 698, 699, 719, and 740. A `swingKind` read by pivot index uses the same split. An index outside both lists does not call `array.get`. `dropStrict` rejects that node. The indicator notice stays the existing Strict notice.
-3. Copy Nest `/3` chain behavior into NestStrict `/2` wherever NestStrict `/1` still differs, except the Strict filter, which stays. The recovery lookup in step 2 is required even after that copy, because Nest `/3` also indexes `swingBar` and `swingPrice` directly. Do not change Orthodox chain results.
-4. Guard these Nest `/3` loops so an empty array does not run `for i = 0 to -1`:
-   - `pushNest` line 240, `pivots`
-   - `findPivotMatch` lines 454 and 464, `bars`
-   - `connectorFits` line 475, `actionary`
-   - `chainMode` line 788, `families`
-   `pushNest` line 245 is already behind `array.size(children) > 0`. Keep that guard. Publish `ElliottWaveNest/4` for the new guards. The guard is `if array.size(name) > 0` immediately above the loop. Do not change which chain is assembled. Nest `/4` does not add the recovery lookup unless the PR-A harness shows Nest itself indexing a recovery pivot. If it does, Nest `/4` gets the same lookup and the pull request body says so.
-5. Apply the same empty-loop guards to NestStrict `/2` at lines 241, 446, 457, 679, and 798. Line 246 stays behind its existing size check. Line 631 loops `path`, which the caller fills before the loop; guard it only if that array can be empty.
-6. Pin the indicator to `Accumu_Latata/ElliottWaveNest/4` and `Accumu_Latata/ElliottWaveNestStrict/2`. Leave Scan, Score, Phase, Read, and Extras pins unchanged.
-7. Extend `check_empty_size_loops` to `ElliottWaveNest.pine` and `ElliottWaveNestStrict.pine`.
-8. Update the host table, the publication table, and the README import table. Record Nest `/4` and NestStrict `/2` as pending publication.
+1. Publish `ElliottWaveNestStrict/2`. Add `recoverBar` and `recoverPrice` to the end of `Book`, after `nestTrunc`. Do not add `recoverKind`.
+2. Change `pine/ElliottWave.pine` line 773 so `nestStrict.Book.new` passes the existing `recoverBar` and `recoverPrice` arrays after `nestTrunc`. Do not create new recovery arrays for this call.
+3. Change `nestPrice` only, plus the `failsHere` checks that use it. `nestPrice` returns the swing price when the pivot index is below `array.size(book.swingBar)`. Otherwise it returns the recovery price at `index - array.size(book.swingBar)` when that recovery slot exists. Otherwise it returns `na` and does not call `array.get`. `failsHere` treats a `na` price as a reject: if any `nestPrice` value used by the enabled S-1, S-2, S-3, or S-5 check is `na`, `failsHere` returns true. Do not change the Strict comparisons when every price is present. S-4 still reads only `nestTrunc`.
+4. Do not change the other NestStrict swing lookups. Do not copy Nest `/3` chain code into NestStrict. Do not change `ElliottWaveNest.pine`. Nest `/4` is deferred.
+5. Guard these NestStrict `/2` loops so an empty array does not run `for i = 0 to -1`: lines 241, 446, 457, 679, and 798. Line 246 stays behind its existing size check. The guard is `if array.size(name) > 0` immediately above the loop. These guards do not change which node `dropStrict` rejects when the arrays are non-empty.
+6. Pin the indicator to `Accumu_Latata/ElliottWaveNestStrict/2`. Leave Nest `/3`, Scan, Score, Phase, Read, and Extras pins unchanged.
+7. Extend `check_empty_size_loops` to `ElliottWaveNestStrict.pine`.
+8. Update the host table, the publication table, and the README import table. Record NestStrict `/2` as pending publication.
 
 ### Tests
 
-- `StrictLiveCapTests`: build at least 1,000 bars with live defaults, Profile Strict, S-1 through S-5 on. The C# run returns a primary or the existing empty-count notice. The test reads `ElliottWaveNestStrict.pine` and fails if `nestPrice` still indexes `book.swingPrice` directly, or if `Book` has no `recoverBar`, `recoverPrice`, and `recoverKind`. CI cannot execute Pine. The end run is the live proof that Strict no longer throws `array.get` index 65 through 74.
+- `StrictLiveCapTests`: build at least 1,000 bars with live defaults, Profile Strict, S-1 through S-5 on. The C# run returns a primary or the existing empty-count notice. The test reads `ElliottWaveNestStrict.pine` and fails if `nestPrice` still indexes `book.swingPrice` directly, if `Book` has no `recoverBar` and `recoverPrice`, if `Book` has `recoverKind`, or if `failsHere` does not reject a `na` price. The test reads the indicator and fails unless `Book.new` passes `recoverBar` and `recoverPrice`. CI cannot execute Pine. The end run is the live proof that Strict no longer throws `array.get` index 65 through 74.
 - Existing `dotnet test` corpus stays green. ImpulseTruncatedFifth at corpus inputs, Strict with S-4, stays Impulse, Micro, Wave 2, invalidation 140.
 - `python3 scripts/check_pine.py` passes.
 
 ### Done when
 
-CI is green. The pull request body lists Nest `/4` and NestStrict `/2` as the versions to publish. Orthodox NestedImpulse at corpus inputs is unchanged. The Strict live-default harness does not describe a direct `swingPrice` index.
+CI is green. The pull request body lists NestStrict `/2` as the version to publish. Nest stays `/3`. Orthodox NestedImpulse at corpus inputs is unchanged. The Strict live-default harness does not describe a direct `swingPrice` index.
 
 ### Drift lock
 
-Do not change which Strict rule rejects a node. Do not change Orthodox results. Do not raise the swing cap above 64.
+Do not change which Strict rule rejects a node when every pivot price is present. Do not change Orthodox results. Do not raise the swing cap above 64. Do not publish Nest `/4` in this pull request.
 
 ## PR-B — Pin snap and the before-window notice
 
@@ -110,7 +106,7 @@ Depends on: PR-A merged.
 
 ### Cause
 
-`pine/ElliottWave.pine` lines 1394 through 1416 find a pin only when `swingTime` or `useTime` equals `pinTime` exactly. A typed daily date such as `2025-04-07` is not the daily bar open time, so `pinBar` stays -1. Lines 1619 through 1622 then clear the count and print `Pinned origin admits no valid count.`
+`pine/ElliottWave.pine` lines 1394 through 1416 find a pin only when `swingTime` or `useTime` equals `pinTime` exactly. A typed daily date such as `2025-04-07` is not the daily bar open time, so `pinBar` stays -1. Lines 1619 through 1622 then clear the count and print `Pinned origin admits no valid count.` On a daily, weekly, or monthly chart the pin is a calendar date. On an intraday chart the pin is a timestamp.
 
 Window bars 400 on NQ 1D reaches back only to about mid-2025. A pin before that window is a different case from a pin that matches no count.
 
@@ -126,8 +122,10 @@ C# `ResolvePin` in `src/ElliottWave.Core/ElliottWaveAnalyzer.cs` also requires a
 
 1. Resolve the pin in this order:
    - If a kept swing time equals `pinTime`, use that swing.
-   - Else choose the window bar with the largest `useTime` that is less than or equal to `pinTime`. If that bar exists, snap to the nearest swing by bar index, and keep the existing notice `Pinned origin moved to the swing at …` when the snap moves the click.
-   - Else, if `pinTime` is earlier than the first window bar time, do not clear the count. Leave the unpinned primary and alternate. Set the notice to exactly: `Pinned origin is before the analysis window (N bars). Increase Window bars or clear the pin.` `N` is the active window size: `Window bars`, or the chart cap when Window mode is Chart.
+   - Else, on a daily, weekly, or monthly chart (`timeframe.isdwm`), match by calendar date in `syminfo.timezone`. Use the window bar whose session date equals the pin date. If no window bar has that session date, use the window bar with the nearest earlier session date. Session date means `year`, `month`, and `dayofmonth` of the bar time in `syminfo.timezone`. Pin date means the same three fields of `pinTime`.
+   - Else, on an intraday chart, choose the window bar with the largest `useTime` that is less than or equal to `pinTime`.
+   - If a bar was chosen by either rule, snap to the nearest swing by bar index, and keep the existing notice `Pinned origin moved to the swing at …` when the snap moves the click.
+   - Else, if the pin is before the window, do not clear the count. Leave the unpinned primary and alternate. Set the notice to exactly: `Pinned origin is before the analysis window (N bars). Increase Window bars or clear the pin.` `N` is the active window size: `Window bars`, or the chart cap when Window mode is Chart. On a daily, weekly, or monthly chart, the pin is before the window when the pin date is earlier than the first window bar's session date. On an intraday chart, the pin is before the window when `pinTime` is earlier than the first window bar time.
    - Else keep `pinBar` at -1 and the existing notice `Pinned origin admits no valid count.`
 2. A pin before the window does not call `dropNotAtPin`.
 3. Do not change forced-pivot handling.
@@ -144,7 +142,7 @@ The live-check table currently expects CleanImpulse pin bar 2 to stay origin 2, 
 ### Tests
 
 - `PinWindowTests`: run C# CleanImpulse at the corpus inputs with the pin on bar 2, and print family, score, origin, end, and notice. Run C# with a pin time strictly between two bar times, and with a pin time before the first bar. Print whether C# returns null and clears the count. Do not change C# to match the new Pine snap.
-- A source check fails if the indicator still requires an exact `useTime` match as the only pin path, if the snap does not choose the latest `useTime` less than or equal to `pinTime`, or if the before-window notice text is missing. The source check also fails if a pin before the window still clears `nestedIndex`.
+- A source check fails if the indicator still requires an exact `useTime` match as the only pin path, if the intraday snap does not choose the latest `useTime` less than or equal to `pinTime`, if the daily, weekly, or monthly path does not match by session date and then the nearest earlier session date, or if the before-window notice text is missing. The source check also fails if a pin before the window still clears `nestedIndex`.
 - Unpinned CleanImpulse at corpus inputs stays Impulse, origin 2, end 5.
 - `python3 scripts/check_pine.py` passes.
 
@@ -221,12 +219,12 @@ Depends on: PR-C merged.
 2. Put the lattice and alternate list in a second table at `position.bottom_right`. The info cell no longer contains `latticeText` rows.
 3. Both cells set `text_size = fontSize`. Pine `table.cell` accepts a positive integer size. The Font size input default is 14. Do not map the input onto `size.small` or `size.normal`.
 4. Set `table.cell` `width` on both cells, as a percentage of the chart width. The info cell is at most 40. The lattice cell is at most 40. A lattice id longer than that cell wraps or clips inside the cell. The two tables do not cover each other.
-5. Show chart reading Off still hides the info table. The lattice table follows the same toggle.
+5. Keep the current `showChartReading` semantics. Line 2058 skips only the reading block. Lines 2093 through 2122 still fill `guideTable` when Show chart reading is Off, including lattice rows, notices, and the limit line. Do not hide the lattice table, and do not hide the rest of the info table, when that input is Off. Fix the overlap only by table position, layout, font, and widths.
 6. If the indicator estimate would pass 95,000, move the table writes to `ElliottWaveExtras/4` and pin that version.
 
 ### Tests
 
-- `TableLayoutTests` reads the indicator and fails unless the lattice table position is `bottom_right`, both cells set `text_size`, and `liveText` no longer appends `latticeRows`.
+- `TableLayoutTests` reads the indicator and fails unless the lattice table position is `bottom_right`, both cells set `text_size`, and `liveText` no longer appends `latticeRows`. The test also fails if lattice rows are written only inside `if showChartReading`.
 - NestedImpulse lattice membership is unchanged.
 - `python3 scripts/check_pine.py` passes.
 
@@ -242,6 +240,13 @@ Do not drop lattice members to make the table fit. Do not change the reading tex
 
 These stay out of PR-A through PR-D.
 
+F6 Nest guards, because Nest `/4` is deferred and Nest `/3` stays pinned:
+
+- Nest `pushNest` line 240, `pivots`
+- Nest `findPivotMatch` lines 454 and 464, `bars`
+- Nest `connectorFits` line 475, `actionary`
+- Nest `chainMode` line 788, `families`
+
 F6 Read, Score, and Phase guards, because those libraries do not otherwise need a new version in this plan:
 
 - Read `markPattern` line 427, `bars`
@@ -253,7 +258,7 @@ F6 Read, Score, and Phase guards, because those libraries do not otherwise need 
 - Phase `monoSide` line 728, `families`
 - Phase `buildPhases` line 825, `families`
 
-A later pull request publishes Read `/4`, Score `/4`, and Phase `/2` only when one of those libraries must change for another reason, or when a live chart hits one of these loops.
+A later pull request publishes Nest `/4`, Read `/4`, Score `/4`, and Phase `/2` only when one of those libraries must change for another reason, or when a live chart hits one of these loops.
 
 F7 stays an end-run check:
 
@@ -267,15 +272,14 @@ TV-19 through TV-22 stay on hold.
 
 After PR-D merges, publish in this order, then compile the indicator once:
 
-1. `ElliottWaveNest/4`
-2. `ElliottWaveNestStrict/2`
-3. `ElliottWaveScan/3`
-4. `ElliottWaveExtras/4`, only if PR-B or PR-D required it
+1. `ElliottWaveNestStrict/2`
+2. `ElliottWaveScan/3`
+3. `ElliottWaveExtras/4`, only if PR-B or PR-D required it
 
 Then run the TradingView connector checks:
 
 - GOOG 1D and NQ 30m, default inputs, Profile Strict, S-1 through S-5 on. No `array.get` error. A count or the existing empty notice shows.
-- NQ 1D, pin time `2025-04-07`. If that time is before the 400-bar window, the unpinned count stays and the before-window notice shows. If the time is inside the window, the pin snaps to the latest bar at or before that time.
+- NQ 1D, pin time `2025-04-07`. If that date is before the 400-bar window, the unpinned count stays and the before-window notice shows. If the date is inside the window, the pin matches the daily bar with that session date, or the nearest earlier session date.
 - CleanImpulse pin on bar 2 matches the C# result recorded in PR-B.
 - The lattice list is readable and does not sit under the info table.
 - F7 checks listed above.
