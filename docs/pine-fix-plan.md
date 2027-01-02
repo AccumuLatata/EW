@@ -291,3 +291,13 @@ Then run the TradingView connector checks:
 - ScanStrict
 - Browser tests on each pull request
 - Editing a published library version in place
+
+## Parked
+
+Strict stays parked until after 4.1.
+
+- Strict GOOG 1D score-0 primary. Cause: major swings are not nested. The #153 approach compiled too slowly on TradingView and needs a lighter design.
+- Orthodox-vs-C# MajorNested divergence.
+- F7 checks.
+
+`ElliottWaveExtras/5` is published and unused. The indicator imports `ElliottWaveExtras/4`.
