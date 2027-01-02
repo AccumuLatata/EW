@@ -34,6 +34,8 @@ export type Book
     array<int> swingKind
     array<float> swingPrice
     array<int> nestTrunc
+    array<int> recoverBar
+    array<float> recoverPrice
 
 priceEpsilon(Book book, float scale) =>
     math.max(1e-8, math.abs(scale) * 1e-9)
@@ -238,8 +240,9 @@ pushNest(Book book, int family, int direction, array<int> pivots, array<int> chi
     array.push(book.nestEnd, finish)
     array.push(book.nestPathStart, array.size(book.nestPath))
     array.push(book.nestLen, array.size(pivots))
-    for i = 0 to array.size(pivots) - 1
-        array.push(book.nestPath, array.get(pivots, i))
+    if array.size(pivots) > 0
+        for i = 0 to array.size(pivots) - 1
+            array.push(book.nestPath, array.get(pivots, i))
     array.push(book.nestChildStart, array.size(book.nestChild))
     array.push(book.nestChildCount, array.size(children))
     if array.size(children) > 0
@@ -443,9 +446,10 @@ findPivotMatch(Book book, int family, int direction, array<int> bars) =>
             int n = array.get(book.nestPool, i)
             if found < 0 and array.get(book.nestFamily, n) == family and array.get(book.nestDir, n) == direction and array.get(book.nestLen, n) == array.size(bars)
                 bool same = true
-                for slot = 0 to array.size(bars) - 1
-                    if array.get(book.swingBar, nestPivot(book, n, slot)) != array.get(bars, slot)
-                        same := false
+                if array.size(bars) > 0
+                    for slot = 0 to array.size(bars) - 1
+                        if array.get(book.swingBar, nestPivot(book, n, slot)) != array.get(bars, slot)
+                            same := false
                 if same
                     found := n
     found
@@ -454,9 +458,10 @@ connectorFits(Book book, int family, int slot, int pattern, array<int> actionary
     bool fits = structureAllows(book, family, slot, pattern, 0)
     if fits and slot == 12
         int triangles = isTriangleFamily(book, array.get(book.nestFamily, pattern)) ? 1 : 0
-        for a = 0 to array.size(actionary) - 1
-            if isTriangleFamily(book, array.get(book.nestFamily, array.get(actionary, a)))
-                triangles += 1
+        if array.size(actionary) > 0
+            for a = 0 to array.size(actionary) - 1
+                if isTriangleFamily(book, array.get(book.nestFamily, array.get(actionary, a)))
+                    triangles += 1
         fits := triangles <= 1
         if fits and triangles == 1
             bool lastActionary = isTriangleFamily(book, array.get(book.nestFamily, array.get(actionary, array.size(actionary) - 1)))
@@ -628,9 +633,10 @@ export chainMode(Book book, int mode, int degree, array<int> assembled) =>
                             array.push(path, child)
                             bool contained = true
                             float parentOrigin = array.get(book.swingPrice, array.get(book.nestOrigin, array.get(path, 0)))
-                            for c = 0 to array.size(path) - 1
-                                if not childContained(book, direction, parentOrigin, array.get(path, c))
-                                    contained := false
+                            if array.size(path) > 0
+                                for c = 0 to array.size(path) - 1
+                                    if not childContained(book, direction, parentOrigin, array.get(path, c))
+                                        contained := false
                             if contained and (mode != 1 or impulsePrefix(book, path, direction))
                                 addBeamIndexed(nextOrigin, nextAt, nextCount, nextDir, nextLegs, nextScores, nextBucketOf, nextBucketCount, nextBucketSlot, array.get(origins, s), array.get(book.nestEnd, child), leg + 1, direction, array.get(path, 0), array.size(path) > 1 ? array.get(path, 1) : -1, array.size(path) > 2 ? array.get(path, 2) : -1, array.size(path) > 3 ? array.get(path, 3) : -1, array.size(path) > 4 ? array.get(path, 4) : -1, array.get(scores, s) + array.get(book.nestRank, child))
         origins := nextOrigin
@@ -676,16 +682,17 @@ export chainMode(Book book, int mode, int degree, array<int> assembled) =>
                     else if mode == 2 or mode == 3
                         array<int> families = array.new<int>()
                         classifyMonowave(book, direction, array.get(book.swingPrice, array.get(ends, 0)), array.get(book.swingPrice, array.get(ends, 1)), array.get(book.swingPrice, array.get(ends, 2)), array.get(book.swingPrice, array.get(ends, 3)), families)
-                        for f = 0 to array.size(families) - 1
-                            int family = array.get(families, f)
-                            bool wanted = mode == 2 ? family == 2 : isFlatFamily(book, family)
-                            bool flatLegs = true
-                            if wanted
-                                for c = 0 to 2
-                                    if not structureAllows(book, family, 6 + c, array.get(path, c), 0)
-                                        flatLegs := false
-                            if wanted and flatLegs
-                                array.push(assembled, pushNest(book, family, direction, ends, path, degree, 0, 0))
+                        if array.size(families) > 0
+                            for f = 0 to array.size(families) - 1
+                                int family = array.get(families, f)
+                                bool wanted = mode == 2 ? family == 2 : isFlatFamily(book, family)
+                                bool flatLegs = true
+                                if wanted
+                                    for c = 0 to 2
+                                        if not structureAllows(book, family, 6 + c, array.get(path, c), 0)
+                                            flatLegs := false
+                                if wanted and flatLegs
+                                    array.push(assembled, pushNest(book, family, direction, ends, path, degree, 0, 0))
                     else if mode == 4
                         array<int> runningOut = array.new<int>()
                         int family = classifyTriangle(book, direction, book.swingBar, book.swingPrice, array.get(ends, 0), array.get(ends, 1), array.get(ends, 2), array.get(ends, 3), array.get(ends, 4), array.get(ends, 5), runningOut)
@@ -737,7 +744,15 @@ strictPriceLess(float left, float right) =>
     left < right - math.max(1e-8, math.abs(right) * 1e-9)
 
 nestPrice(Book book, int n, int slot) =>
-    array.get(book.swingPrice, nestPivot(book, n, slot))
+    int pivot = nestPivot(book, n, slot)
+    float foundPrice = na
+    if pivot >= 0 and pivot < array.size(book.swingBar)
+        foundPrice := array.get(book.swingPrice, pivot)
+    else
+        int recovered = pivot - array.size(book.swingBar)
+        if recovered >= 0 and recovered < array.size(book.recoverPrice)
+            foundPrice := array.get(book.recoverPrice, recovered)
+    foundPrice
 
 failsHere(Book book, int n, int s1, int s2, int s3, int s4, int s5) =>
     int family = array.get(book.nestFamily, n)
@@ -746,24 +761,47 @@ failsHere(Book book, int n, int s1, int s2, int s3, int s4, int s5) =>
     bool fail = false
     if family == 1
         if s2 == 1 and len >= 3
-            float wave1S2 = (nestPrice(book, n, 1) - nestPrice(book, n, 0)) * direction
-            float wave2S2 = (nestPrice(book, n, 1) - nestPrice(book, n, 2)) * direction
-            if wave1S2 > 0 and (strictPriceLess(wave2S2, 0.382 * wave1S2) or strictPriceGreater(wave2S2, 0.786 * wave1S2))
+            float price0S2 = nestPrice(book, n, 0)
+            float price1S2 = nestPrice(book, n, 1)
+            float price2S2 = nestPrice(book, n, 2)
+            if na(price0S2) or na(price1S2) or na(price2S2)
                 fail := true
+            else
+                float wave1S2 = (price1S2 - price0S2) * direction
+                float wave2S2 = (price1S2 - price2S2) * direction
+                if wave1S2 > 0 and (strictPriceLess(wave2S2, 0.382 * wave1S2) or strictPriceGreater(wave2S2, 0.786 * wave1S2))
+                    fail := true
         if s5 == 1 and len >= 4
-            float wave1S5 = (nestPrice(book, n, 1) - nestPrice(book, n, 0)) * direction
-            float wave3S5 = (nestPrice(book, n, 3) - nestPrice(book, n, 2)) * direction
-            if wave1S5 > 0 and strictPriceLess(wave3S5, 1.618 * wave1S5)
+            float price0S5 = nestPrice(book, n, 0)
+            float price1S5 = nestPrice(book, n, 1)
+            float price2S5 = nestPrice(book, n, 2)
+            float price3S5 = nestPrice(book, n, 3)
+            if na(price0S5) or na(price1S5) or na(price2S5) or na(price3S5)
                 fail := true
+            else
+                float wave1S5 = (price1S5 - price0S5) * direction
+                float wave3S5 = (price3S5 - price2S5) * direction
+                if wave1S5 > 0 and strictPriceLess(wave3S5, 1.618 * wave1S5)
+                    fail := true
         if s1 == 1 and len >= 5
-            float wave3S1 = (nestPrice(book, n, 3) - nestPrice(book, n, 2)) * direction
-            float wave4S1 = (nestPrice(book, n, 3) - nestPrice(book, n, 4)) * direction
-            if wave3S1 > 0 and strictPriceGreater(wave4S1, 0.5 * wave3S1)
+            float price2S1 = nestPrice(book, n, 2)
+            float price3S1 = nestPrice(book, n, 3)
+            float price4S1 = nestPrice(book, n, 4)
+            if na(price2S1) or na(price3S1) or na(price4S1)
                 fail := true
+            else
+                float wave3S1 = (price3S1 - price2S1) * direction
+                float wave4S1 = (price3S1 - price4S1) * direction
+                if wave3S1 > 0 and strictPriceGreater(wave4S1, 0.5 * wave3S1)
+                    fail := true
         if s4 == 1 and n < array.size(book.nestTrunc) and array.get(book.nestTrunc, n) == 1
             fail := true
     if family == 2 and len >= 4 and s3 == 1
-        if not strictPriceGreater(nestPrice(book, n, 3) * direction, nestPrice(book, n, 1) * direction)
+        float price1S3 = nestPrice(book, n, 1)
+        float price3S3 = nestPrice(book, n, 3)
+        if na(price1S3) or na(price3S3)
+            fail := true
+        else if not strictPriceGreater(price3S3 * direction, price1S3 * direction)
             fail := true
     fail
 
