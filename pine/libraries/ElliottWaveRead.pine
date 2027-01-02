@@ -424,9 +424,10 @@ export markPattern(Scene scene, int n, array<int> bars, array<float> prices, arr
                 pushPaintLabel(scene, bars, prices, texts, degrees, contexts, hollows, tips, n, wave, glyph, tip, degree, context)
     if len >= 1 and swingDevelopingAt(scene, nestPivot(scene, n, len - 1)) == 1
         bool marked = false
-        for i = 0 to array.size(bars) - 1
-            if array.get(degrees, i) == degree and array.get(hollows, i) == 1 and array.get(bars, i) == pivotBar(scene, n, len - 1)
-                marked := true
+        if array.size(bars) > 0
+            for i = 0 to array.size(bars) - 1
+                if array.get(degrees, i) == degree and array.get(hollows, i) == 1 and array.get(bars, i) == pivotBar(scene, n, len - 1)
+                    marked := true
         if not marked
             string glyph = family == 3 or family == 11 ? letterGlyph(degree, "y") : family == 4 or family == 12 ? letterGlyph(degree, len > 8 ? "z" : "y") : glyphOf(degree, math.max(1, math.min(5, len - 1)), motive)
             pushPaintLabel(scene, bars, prices, texts, degrees, contexts, hollows, tips, n, len - 1, glyph, "Wave " + str.tostring(math.max(1, len - 1)), degree, context)
@@ -603,9 +604,10 @@ export pushFib(array<string> names, array<float> ideals, array<float> actuals, a
 
 
 export pushIdeals(array<string> names, array<float> ideals, array<float> actuals, array<float> levels, array<int> froms, array<int> tos, array<float> fromPrices, array<float> devs, string name, float actual, int fromBar, int toBar, float fromPrice, float base, float wave, array<float> ratios) =>
-    for i = 0 to array.size(ratios) - 1
-        float ideal = array.get(ratios, i)
-        pushFib(names, ideals, actuals, levels, froms, tos, fromPrices, devs, name, ideal, actual, base + wave * ideal, fromBar, toBar, fromPrice)
+    if array.size(ratios) > 0
+        for i = 0 to array.size(ratios) - 1
+            float ideal = array.get(ratios, i)
+            pushFib(names, ideals, actuals, levels, froms, tos, fromPrices, devs, name, ideal, actual, base + wave * ideal, fromBar, toBar, fromPrice)
     true
 
 
@@ -818,13 +820,14 @@ export collectFibs(Scene scene, int n, array<string> names, array<float> ideals,
 export keptFib(array<string> names, array<float> devs, int i) =>
     float nearest = array.get(devs, i)
     int first = i
-    for j = 0 to array.size(names) - 1
-        if array.get(names, j) == array.get(names, i)
-            if array.get(devs, j) < nearest
-                nearest := array.get(devs, j)
-                first := j
-            else if array.get(devs, j) == nearest and j < first
-                first := j
+    if array.size(names) > 0
+        for j = 0 to array.size(names) - 1
+            if array.get(names, j) == array.get(names, i)
+                if array.get(devs, j) < nearest
+                    nearest := array.get(devs, j)
+                    first := j
+                else if array.get(devs, j) == nearest and j < first
+                    first := j
     array.get(devs, i) <= 0.12 or i == first
 
 
@@ -1047,10 +1050,11 @@ export drawNested(Scene scene, int n) =>
                     if prior < 0 or nestBar(scene, array.get(scene.nestOrigin, prior)) >= nestBar(scene, array.get(scene.nestOrigin, next))
                         break
                     bool seen = false
-                    for c = 0 to array.size(chain) - 1
-                        int priorSeen = array.get(chain, c)
-                        if nestBar(scene, array.get(scene.nestOrigin, priorSeen)) == nestBar(scene, array.get(scene.nestOrigin, prior)) and nestBar(scene, array.get(scene.nestEnd, priorSeen)) == nestBar(scene, array.get(scene.nestEnd, prior)) and array.get(scene.nestFamily, priorSeen) == array.get(scene.nestFamily, prior)
-                            seen := true
+                    if array.size(chain) > 0
+                        for c = 0 to array.size(chain) - 1
+                            int priorSeen = array.get(chain, c)
+                            if nestBar(scene, array.get(scene.nestOrigin, priorSeen)) == nestBar(scene, array.get(scene.nestOrigin, prior)) and nestBar(scene, array.get(scene.nestEnd, priorSeen)) == nestBar(scene, array.get(scene.nestEnd, prior)) and array.get(scene.nestFamily, priorSeen) == array.get(scene.nestFamily, prior)
+                                seen := true
                     if seen
                         break
                     array.push(chain, prior)

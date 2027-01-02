@@ -276,9 +276,36 @@ EMPTY_SIZE_LOOP = re.compile(
 )
 
 
+def check_shared_import_versions(files: list[Path]) -> list[Finding]:
+    """Two files that import the same library must pin the same version."""
+    seen: dict[str, list[tuple[Path, int, str]]] = {}
+    for path in files:
+        for index, raw in enumerate(path.read_text(encoding="utf-8").splitlines()):
+            match = IMPORT.match(strip_line(raw).strip())
+            if not match:
+                continue
+            pin = f"{match.group(1)}/{match.group(2)}/{match.group(3)}"
+            seen.setdefault(match.group(2), []).append((path, index + 1, pin))
+    findings: list[Finding] = []
+    for library, rows in seen.items():
+        versions = sorted({pin for _, _, pin in rows})
+        if len(versions) < 2:
+            continue
+        listed = ", ".join(versions)
+        for path, line_no, pin in rows:
+            findings.append(
+                Finding(
+                    path,
+                    line_no,
+                    f'import "{pin}" disagrees with another file on {library}: {listed}',
+                )
+            )
+    return findings
+
+
 def check_empty_size_loops(path: Path) -> list[Finding]:
     """Pine runs `for i = 0 to -1` downward, so an empty array throws on get(0)."""
-    if path.name not in {"ElliottWave.pine", "ElliottWaveExtras.pine", "ElliottWaveNestStrict.pine", "ElliottWaveScan.pine"}:
+    if path.name not in {"ElliottWave.pine", "ElliottWaveExtras.pine", "ElliottWaveNest.pine", "ElliottWaveNestStrict.pine", "ElliottWavePhase.pine", "ElliottWaveRead.pine", "ElliottWaveScan.pine", "ElliottWaveScore.pine"}:
         return []
     findings: list[Finding] = []
     lines = path.read_text(encoding="utf-8").splitlines()
@@ -713,6 +740,7 @@ def main() -> int:
                     f"estimated tokens {estimate} ({line_count} lines × {TOKENS_PER_LINE}) exceed {TOKEN_LIMIT}",
                 )
             )
+    findings.extend(check_shared_import_versions(files))
     findings.sort(key=lambda item: (str(item.path), item.line, item.message))
     for item in findings:
         print(item)

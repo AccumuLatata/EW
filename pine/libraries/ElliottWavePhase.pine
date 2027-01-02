@@ -355,8 +355,9 @@ export pushNest(Scene scene, int family, int direction, array<int> pivots, array
     array.push(scene.nestEnd, finish)
     array.push(scene.nestPathStart, array.size(scene.nestPath))
     array.push(scene.nestLen, array.size(pivots))
-    for i = 0 to array.size(pivots) - 1
-        array.push(scene.nestPath, array.get(pivots, i))
+    if array.size(pivots) > 0
+        for i = 0 to array.size(pivots) - 1
+            array.push(scene.nestPath, array.get(pivots, i))
     array.push(scene.nestChildStart, array.size(scene.nestChild))
     array.push(scene.nestChildCount, array.size(children))
     if array.size(children) > 0
@@ -403,9 +404,10 @@ export pushLevel(array<float> prices, array<int> froms, array<float> ratios, flo
 
 
 export pushRatios(array<float> prices, array<int> froms, array<float> ratios, float base, float wave, int fromBar, array<float> ideals) =>
-    for i = 0 to array.size(ideals) - 1
-        float ratio = array.get(ideals, i)
-        pushLevel(prices, froms, ratios, base + wave * ratio, fromBar, ratio)
+    if array.size(ideals) > 0
+        for i = 0 to array.size(ideals) - 1
+            float ratio = array.get(ideals, i)
+            pushLevel(prices, froms, ratios, base + wave * ratio, fromBar, ratio)
     true
 
 
@@ -665,10 +667,11 @@ export legsFollowPhase(array<float> prices, int direction, int length) =>
 
 export findPhaseChild(Scene scene, int originBar, float originPrice, int endBar, float endPrice, bool needKids) =>
     int found = -1
-    for i = 0 to array.size(scene.nestFound) - 1
-        int n = array.get(scene.nestFound, i)
-        if found < 0 and nestBar(scene, array.get(scene.nestOrigin, n)) == originBar and nestBar(scene, array.get(scene.nestEnd, n)) == endBar and math.abs(nestSwingPrice(scene, array.get(scene.nestOrigin, n)) - originPrice) <= priceEpsilon(originPrice) and math.abs(nestSwingPrice(scene, array.get(scene.nestEnd, n)) - endPrice) <= priceEpsilon(endPrice) and (not needKids or array.get(scene.nestChildCount, n) > 0)
-            found := n
+    if array.size(scene.nestFound) > 0
+        for i = 0 to array.size(scene.nestFound) - 1
+            int n = array.get(scene.nestFound, i)
+            if found < 0 and nestBar(scene, array.get(scene.nestOrigin, n)) == originBar and nestBar(scene, array.get(scene.nestEnd, n)) == endBar and math.abs(nestSwingPrice(scene, array.get(scene.nestOrigin, n)) - originPrice) <= priceEpsilon(originPrice) and math.abs(nestSwingPrice(scene, array.get(scene.nestEnd, n)) - endPrice) <= priceEpsilon(endPrice) and (not needKids or array.get(scene.nestChildCount, n) > 0)
+                found := n
     found
 
 
@@ -725,9 +728,10 @@ export monoSide(int direction, array<float> prices, int start, bool zigzag) =>
     array<int> families = array.new<int>()
     classifyMonowave(direction, array.get(prices, start), array.get(prices, start + 1), array.get(prices, start + 2), array.get(prices, start + 3), families)
     bool hit = false
-    for i = 0 to array.size(families) - 1
-        int family = array.get(families, i)
-        hit := hit or (zigzag ? family == 2 : family >= 5 and family <= 7)
+    if array.size(families) > 0
+        for i = 0 to array.size(families) - 1
+            int family = array.get(families, i)
+            hit := hit or (zigzag ? family == 2 : family >= 5 and family <= 7)
     hit
 
 
@@ -822,10 +826,11 @@ export buildPhases(Scene scene, int depth, int degree) =>
                     if length == 4
                         array<int> families = array.new<int>()
                         classifyMonowave(direction, array.get(localPrices, 0), array.get(localPrices, 1), array.get(localPrices, 2), array.get(localPrices, 3), families)
-                        for f = 0 to array.size(families) - 1
-                            if array.get(families, f) >= 5
-                                flat := array.get(families, f)
-                                shaped := true
+                        if array.size(families) > 0
+                            for f = 0 to array.size(families) - 1
+                                if array.get(families, f) >= 5
+                                    flat := array.get(families, f)
+                                    shaped := true
                     if shaped
                         pushPhase(scene, flat, direction, pivots, degree, length == 3 ? 7 : 8, depth)
             bool diagonal = length < 3 or holdsOrigin(direction, array.get(localPrices, 2), array.get(localPrices, 0))

@@ -22,17 +22,16 @@ public class LiveDrawChainTests
         string extras = File.ReadAllText(Path.Combine(root, "pine", "libraries", "ElliottWaveExtras.pine"));
         string read = File.ReadAllText(Path.Combine(root, "pine", "libraries", "ElliottWaveRead.pine"));
 
-        Assert.Contains("import Accumu_Latata/ElliottWaveRead/3 as read", indicator);
+        Assert.Contains("import Accumu_Latata/ElliottWaveRead/4 as read", indicator);
         Assert.Contains("import Accumu_Latata/ElliottWaveExtras/4 as extras", indicator);
         Assert.DoesNotContain("read.drawNested(", indicator);
         Assert.Contains("extras.drawNested(sceneRead, shown)", indicator);
         Assert.Contains("array.size(chain) > 0", extras);
         Assert.Contains("for c = 0 to array.size(chain) - 1", read);
-        Assert.DoesNotContain("if array.size(chain) > 0\n                        for c = 0 to array.size(chain) - 1", read.Replace("\r\n", "\n"));
+        Assert.Contains("if array.size(chain) > 0\n                        for c = 0 to array.size(chain) - 1", read.Replace("\r\n", "\n"));
 
-        // Read/3 starts the context chain empty. The first parent makes that loop run
-        // `for c = 0 to -1`, and array.get(chain, 0) throws. Live defaults reach that
-        // parent on a long chart, which is why the indicator must not call read.drawNested.
+        // The indicator draws the context chain through Extras. Read/4 guards the
+        // same empty chain loop, so a later call cannot run `for c = 0 to -1`.
         if (run.Counts.ContextChain is { Count: > 0 } || run.Counts.Context is not null)
             Assert.Contains("if array.size(chain) > 0", extras);
     }

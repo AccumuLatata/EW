@@ -355,8 +355,9 @@ export pushNest(Scene scene, int family, int direction, array<int> pivots, array
     array.push(scene.nestEnd, finish)
     array.push(scene.nestPathStart, array.size(scene.nestPath))
     array.push(scene.nestLen, array.size(pivots))
-    for i = 0 to array.size(pivots) - 1
-        array.push(scene.nestPath, array.get(pivots, i))
+    if array.size(pivots) > 0
+        for i = 0 to array.size(pivots) - 1
+            array.push(scene.nestPath, array.get(pivots, i))
     array.push(scene.nestChildStart, array.size(scene.nestChild))
     array.push(scene.nestChildCount, array.size(children))
     if array.size(children) > 0
@@ -771,9 +772,10 @@ export pushLevel(array<float> prices, array<int> froms, array<float> ratios, flo
 
 
 export pushRatios(array<float> prices, array<int> froms, array<float> ratios, float base, float wave, int fromBar, array<float> ideals) =>
-    for i = 0 to array.size(ideals) - 1
-        float ratio = array.get(ideals, i)
-        pushLevel(prices, froms, ratios, base + wave * ratio, fromBar, ratio)
+    if array.size(ideals) > 0
+        for i = 0 to array.size(ideals) - 1
+            float ratio = array.get(ideals, i)
+            pushLevel(prices, froms, ratios, base + wave * ratio, fromBar, ratio)
     true
 
 
@@ -790,21 +792,25 @@ export fillOwn(Scene scene, int n, array<float> prices, array<int> froms, array<
         float wave3 = p3 - p2
         if scene.scoreLog == 1
             array<float> wave2Ideals = array.from(0.382, 0.500, 0.618, 0.786)
-            for i = 0 to array.size(wave2Ideals) - 1
-                float ratio = array.get(wave2Ideals, i)
-                pushLevel(prices, froms, ratios, retraceLevel(scene, p0, p1, ratio), pivotBar(scene, n, 1), ratio)
+            if array.size(wave2Ideals) > 0
+                for i = 0 to array.size(wave2Ideals) - 1
+                    float ratio = array.get(wave2Ideals, i)
+                    pushLevel(prices, froms, ratios, retraceLevel(scene, p0, p1, ratio), pivotBar(scene, n, 1), ratio)
             array<float> wave4Ideals = array.from(0.236, 0.382)
-            for i = 0 to array.size(wave4Ideals) - 1
-                float ratio = array.get(wave4Ideals, i)
-                pushLevel(prices, froms, ratios, retraceLevel(scene, p2, p3, ratio), pivotBar(scene, n, 3), ratio)
+            if array.size(wave4Ideals) > 0
+                for i = 0 to array.size(wave4Ideals) - 1
+                    float ratio = array.get(wave4Ideals, i)
+                    pushLevel(prices, froms, ratios, retraceLevel(scene, p2, p3, ratio), pivotBar(scene, n, 3), ratio)
             array<float> wave3Ideals = array.from(1.618, 2.618, 4.236)
-            for i = 0 to array.size(wave3Ideals) - 1
-                float ratio = array.get(wave3Ideals, i)
-                pushLevel(prices, froms, ratios, extensionLevel(scene, p2, p0, p1, ratio), pivotBar(scene, n, 2), ratio)
+            if array.size(wave3Ideals) > 0
+                for i = 0 to array.size(wave3Ideals) - 1
+                    float ratio = array.get(wave3Ideals, i)
+                    pushLevel(prices, froms, ratios, extensionLevel(scene, p2, p0, p1, ratio), pivotBar(scene, n, 2), ratio)
             array<float> wave5Ideals = array.from(0.618, 1.000, 1.618)
-            for i = 0 to array.size(wave5Ideals) - 1
-                float ratio = array.get(wave5Ideals, i)
-                pushLevel(prices, froms, ratios, extensionLevel(scene, p4, p0, p1, ratio), pivotBar(scene, n, 4), ratio)
+            if array.size(wave5Ideals) > 0
+                for i = 0 to array.size(wave5Ideals) - 1
+                    float ratio = array.get(wave5Ideals, i)
+                    pushLevel(prices, froms, ratios, extensionLevel(scene, p4, p0, p1, ratio), pivotBar(scene, n, 4), ratio)
             float netLevel = p4 > 0 and p0 > 0 and p3 > 0 ? p4 * math.pow(p3 / p0, 0.618) : p4 + direction * 0.618 * math.abs(p3 - p0)
             pushLevel(prices, froms, ratios, netLevel, pivotBar(scene, n, 4), 0.618)
         else
@@ -827,14 +833,16 @@ export fillOwn(Scene scene, int n, array<float> prices, array<int> froms, array<
         float wave = endA - origin
         if scene.scoreLog == 1
             array<float> ideals = family == 2 ? array.from(0.618, 1.000, 1.618) : array.from(1.000, 1.618)
-            for i = 0 to array.size(ideals) - 1
-                float ratio = array.get(ideals, i)
-                pushLevel(prices, froms, ratios, extensionLevel(scene, endB, origin, endA, ratio), pivotBar(scene, n, 2), ratio)
+            if array.size(ideals) > 0
+                for i = 0 to array.size(ideals) - 1
+                    float ratio = array.get(ideals, i)
+                    pushLevel(prices, froms, ratios, extensionLevel(scene, endB, origin, endA, ratio), pivotBar(scene, n, 2), ratio)
             if family == 6
                 array<float> bIdeals = array.from(1.236, 1.382)
-                for i = 0 to array.size(bIdeals) - 1
-                    float ratio = array.get(bIdeals, i)
-                    pushLevel(prices, froms, ratios, extensionLevel(scene, endA, endA, origin, ratio), pivotBar(scene, n, 1), ratio)
+                if array.size(bIdeals) > 0
+                    for i = 0 to array.size(bIdeals) - 1
+                        float ratio = array.get(bIdeals, i)
+                        pushLevel(prices, froms, ratios, extensionLevel(scene, endA, endA, origin, ratio), pivotBar(scene, n, 1), ratio)
         else if family == 2
             pushRatios(prices, froms, ratios, endB, wave, pivotBar(scene, n, 2), array.from(0.618, 1.000, 1.618))
         else
@@ -1019,9 +1027,10 @@ export connectorFits(Scene scene, int family, int slot, int pattern, array<int> 
     bool fits = structureAllows(scene, family, slot, pattern, 0)
     if fits and slot == 12
         int triangles = isTriangleFamily(array.get(scene.nestFamily, pattern)) ? 1 : 0
-        for a = 0 to array.size(actionary) - 1
-            if isTriangleFamily(array.get(scene.nestFamily, array.get(actionary, a)))
-                triangles += 1
+        if array.size(actionary) > 0
+            for a = 0 to array.size(actionary) - 1
+                if isTriangleFamily(array.get(scene.nestFamily, array.get(actionary, a)))
+                    triangles += 1
         fits := triangles <= 1
         if fits and triangles == 1
             bool lastActionary = isTriangleFamily(array.get(scene.nestFamily, array.get(actionary, array.size(actionary) - 1)))
