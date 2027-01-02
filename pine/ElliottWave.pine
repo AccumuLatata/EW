@@ -5,7 +5,7 @@ import Accumu_Latata/ElliottWaveNestStrict/2 as nestStrict
 import Accumu_Latata/ElliottWaveScore/4 as score
 import Accumu_Latata/ElliottWavePhase/2 as phase
 import Accumu_Latata/ElliottWaveRead/4 as read
-import Accumu_Latata/ElliottWaveExtras/5 as extras
+import Accumu_Latata/ElliottWaveExtras/4 as extras
 indicator("Elliott Wave", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500)
 
 const int CHART_CAP = 5000
@@ -650,9 +650,6 @@ var table latticeTable = table.new(position.bottom_right, 1, 1, bgcolor = color.
 var array<int> nestPool = array.new<int>()
 var array<int> nestFound = array.new<int>()
 var array<int> majorBar = array.new<int>()
-var array<float> majorPrice = array.new<float>()
-var array<int> majorKind = array.new<int>()
-var array<int> majorDeveloping = array.new<int>()
 var array<int> endpointBar = array.new<int>()
 var array<int> recoverBar = array.new<int>()
 var array<float> recoverPrice = array.new<float>()
@@ -842,10 +839,7 @@ takeBestSpan(array<int> assembled) =>
 
 runNestLevel(int level, int clamped, int anchor, nest.Book book) =>
     int degree = score.lowerDegree(anchor, clamped - level)
-    array<int> heldPool = array.new<int>()
     if level == clamped
-        if profileChoice == "Strict"
-            heldPool := array.copy(nestPool)
         score.filterMajorPool(sceneScore)
     array<int> assembled = array.new<int>()
     nest.chainMode(book, 1, degree, assembled)
@@ -860,8 +854,6 @@ runNestLevel(int level, int clamped, int anchor, nest.Book book) =>
         kept := 1
         if array.size(swingBar) >= 48 and array.size(nestPool) > 80
             score.bestFromStart(sceneScore)
-    else if level == clamped and profileChoice == "Strict"
-        extras.copyInts(heldPool, nestPool)
     kept
 
 nestedComplete(int requestedDepth, int anchor) =>
@@ -926,14 +918,6 @@ holdInts(array<int> source) =>
 holdFloats(array<float> source) =>
     array.copy(source)
 
-addMajorNested(int depth, int anchor) =>
-    extras.beginMajorNest(sceneExtras, majorPrice, majorKind, majorDeveloping)
-    scan.scanAll(analysisHigh, analysisLow, swingBar, swingPrice, swingKind, maxSwingStep, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3)
-    nestedComplete(depth, anchor)
-    int base = extras.finishMajorNest(sceneExtras, majorPrice)
-    scan.scanAll(analysisHigh, analysisLow, swingBar, swingPrice, swingKind, maxSwingStep, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3)
-    base
-
 tryDeepen(int node, int step, int anchor) =>
     int changed = 0
     if node >= 0 and node < array.size(nestFamily)
@@ -979,14 +963,8 @@ tryDeepen(int node, int step, int anchor) =>
             int degree = array.get(nestDegree, node)
             int searchAnchor = degree >= 0 ? degree : anchor
             array<int> heldMajor = holdInts(majorBar)
-            array<float> heldMajorPrice = holdFloats(majorPrice)
-            array<int> heldMajorKind = holdInts(majorKind)
-            array<int> heldMajorDeveloping = holdInts(majorDeveloping)
             array<int> heldEndpoint = holdInts(endpointBar)
             array.clear(majorBar)
-            array.clear(majorPrice)
-            array.clear(majorKind)
-            array.clear(majorDeveloping)
             array.clear(endpointBar)
             scan.scanAll(analysisHigh, analysisLow, swingBar, swingPrice, swingKind, step, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3)
             nestedComplete(deeper, searchAnchor)
@@ -998,9 +976,6 @@ tryDeepen(int node, int step, int anchor) =>
             if match >= 0
                 extras.recordSubtree(sceneExtras, match)
             extras.copyInts(heldMajor, majorBar)
-            extras.copyFloats(heldMajorPrice, majorPrice)
-            extras.copyInts(heldMajorKind, majorKind)
-            extras.copyInts(heldMajorDeveloping, majorDeveloping)
             extras.copyInts(heldEndpoint, endpointBar)
             extras.copyInts(heldSwingBar, swingBar)
             extras.copyInts(heldSwingTime, swingTime)
@@ -1258,9 +1233,6 @@ if runZigZag
                 scan.scanAll(analysisHigh, analysisLow, swingBar, swingPrice, swingKind, maxSwingStep, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3)
                 int higherAnchor = score.degreeIndex(effectiveAnchor)
                 array.clear(majorBar)
-                array.clear(majorPrice)
-                array.clear(majorKind)
-                array.clear(majorDeveloping)
                 array.clear(endpointBar)
                 array.clear(recoverBar)
                 array.clear(recoverPrice)
@@ -1285,9 +1257,6 @@ if runZigZag
                         for i = higherMajorStart to array.size(higherScaleBar) - 1
                             int higherMajorSwing = array.get(higherScaleBar, i)
                             array.push(majorBar, higherMajorSwing)
-                            array.push(majorPrice, array.get(higherScalePrice, i))
-                            array.push(majorKind, array.get(higherScaleKind, i))
-                            array.push(majorDeveloping, array.get(higherScaleDeveloping, i))
                             array.push(endpointBar, higherMajorSwing)
                     else if array.size(swingBar) > 0
                         int higherOldest = array.get(swingBar, 0)
@@ -1511,9 +1480,6 @@ if runZigZag
         int clampedDepth = math.max(1, math.min(5, effectiveDepth))
         int anchorIndex = score.degreeIndex(effectiveAnchor)
         array.clear(majorBar)
-        array.clear(majorPrice)
-        array.clear(majorKind)
-        array.clear(majorDeveloping)
         array.clear(endpointBar)
         array.clear(recoverBar)
         array.clear(recoverPrice)
@@ -1575,9 +1541,6 @@ if runZigZag
                     for i = keptStart to array.size(scaleBar) - 1
                         int majorSwing = array.get(scaleBar, i)
                         array.push(majorBar, majorSwing)
-                        array.push(majorPrice, array.get(scalePrice, i))
-                        array.push(majorKind, array.get(scaleKind, i))
-                        array.push(majorDeveloping, array.get(scaleDeveloping, i))
                         array.push(endpointBar, majorSwing)
                 else if array.size(swingBar) > 0
                     int oldestMinor = array.get(swingBar, 0)
@@ -1593,14 +1556,6 @@ if runZigZag
             finishedDepth := nestedComplete(clampedDepth, anchorIndex)
             if finishedDepth == 1
                 array.clear(nestPool)
-            if profileChoice == "Strict" and clampedDepth > 1 and array.size(majorBar) >= 2
-                bool majorOutside = array.size(nestPool) == 0
-                if not majorOutside and array.size(swingBar) > 0 and array.size(majorBar) > 0
-                    for i = 0 to array.size(majorBar) - 1
-                        if not array.includes(swingBar, array.get(majorBar, i))
-                            majorOutside := true
-                if majorOutside
-                    addMajorNested(clampedDepth, anchorIndex)
             bool recovered = false
             if array.size(swingBar) > 0 and array.size(coarseScaleStart) > 1
                 int oldestMinor = array.get(swingBar, 0)

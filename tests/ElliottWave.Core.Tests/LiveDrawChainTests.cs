@@ -23,7 +23,7 @@ public class LiveDrawChainTests
         string read = File.ReadAllText(Path.Combine(root, "pine", "libraries", "ElliottWaveRead.pine"));
 
         Assert.Contains("import Accumu_Latata/ElliottWaveRead/4 as read", indicator);
-        Assert.Contains("import Accumu_Latata/ElliottWaveExtras/5 as extras", indicator);
+        Assert.Contains("import Accumu_Latata/ElliottWaveExtras/4 as extras", indicator);
         Assert.DoesNotContain("read.drawNested(", indicator);
         Assert.Contains("extras.drawNested(sceneRead, shown)", indicator);
         Assert.Contains("array.size(chain) > 0", extras);
