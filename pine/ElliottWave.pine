@@ -646,6 +646,7 @@ var array<int> recChildStart = array.new<int>()
 var array<int> recChildCount = array.new<int>()
 var array<int> recChild = array.new<int>()
 var table guideTable = table.new(position.bottom_left, 1, 1, bgcolor = color.new(color.black, 20), border_width = 1)
+var table latticeTable = table.new(position.bottom_right, 1, 1, bgcolor = color.new(color.black, 20), border_width = 1)
 var array<int> nestPool = array.new<int>()
 var array<int> nestFound = array.new<int>()
 var array<int> majorBar = array.new<int>()
@@ -1077,7 +1078,8 @@ if barstate.islast and barstate.isrealtime and alertsArmed and alertCacheReady a
             alert(syminfo.ticker + " Invalidation touched at " + invalidationId, alert.freq_all)
 
 if barstate.islast and not formingTick
-    table.cell(guideTable, 0, 0, "no reading", text_color = labelText, bgcolor = labelPlate)
+    table.cell(guideTable, 0, 0, "no reading", text_color = labelText, bgcolor = labelPlate, text_size = fontSize, width = 40)
+    table.cell(latticeTable, 0, 0, "", text_color = labelText, bgcolor = labelPlate, text_size = fontSize, width = 40)
 
 bool runZigZag = barstate.islast and not formingTick and (fixtureName != "" or barstate.isconfirmed or not barstate.isrealtime or barstate.isnew)
 int higherFamily = 0
@@ -2126,8 +2128,7 @@ if barstate.islast and not formingTick
     else if showTargets == "Selected" or showTargets == "Both"
         liveText := liveText + "\ntargets Selected"
     string latticeRows = extras.latticeText(sceneExtras, nestedIndex, priceFormat)
-    if latticeRows != ""
-        liveText := liveText == "" ? latticeRows : liveText + "\n" + latticeRows
+    table.cell(latticeTable, 0, 0, latticeRows, text_color = labelText, bgcolor = labelPlate, text_size = fontSize, width = 40)
     if latticeNotice != ""
         liveText := liveText == "" ? latticeNotice : liveText + "\n" + latticeNotice
     if sessionNotice != ""
@@ -2154,7 +2155,7 @@ if barstate.islast and not formingTick
     if depthNotice != "" and not str.contains(liveText, depthNotice)
         liveText := liveText + "\n" + depthNotice
     liveText := liveText + "\nNo hover. No pixel cull. Hold text must be pasted. Basic plan is unsupported."
-    table.cell(guideTable, 0, 0, liveText, text_color = labelText, bgcolor = labelPlate)
+    table.cell(guideTable, 0, 0, liveText, text_color = labelText, bgcolor = labelPlate, text_size = fontSize, width = 40)
     cachedInvalidation := shownInvalidation
     cachedInvalidationDir := shown >= 0 and shown < array.size(nestDir) ? array.get(nestDir, shown) : 0
     alertCacheReady := true
