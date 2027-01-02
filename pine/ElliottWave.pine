@@ -5,7 +5,7 @@ import Accumu_Latata/ElliottWaveNestStrict/2 as nestStrict
 import Accumu_Latata/ElliottWaveScore/4 as score
 import Accumu_Latata/ElliottWavePhase/2 as phase
 import Accumu_Latata/ElliottWaveRead/4 as read
-import Accumu_Latata/ElliottWaveExtras/4 as extras
+import Accumu_Latata/ElliottWaveExtras/5 as extras
 indicator("Elliott Wave", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500)
 
 const int CHART_CAP = 5000
@@ -844,7 +844,8 @@ runNestLevel(int level, int clamped, int anchor, nest.Book book) =>
     int degree = score.lowerDegree(anchor, clamped - level)
     array<int> heldPool = array.new<int>()
     if level == clamped
-        heldPool := array.copy(nestPool)
+        if profileChoice == "Strict"
+            heldPool := array.copy(nestPool)
         score.filterMajorPool(sceneScore)
     array<int> assembled = array.new<int>()
     nest.chainMode(book, 1, degree, assembled)
@@ -859,7 +860,7 @@ runNestLevel(int level, int clamped, int anchor, nest.Book book) =>
         kept := 1
         if array.size(swingBar) >= 48 and array.size(nestPool) > 80
             score.bestFromStart(sceneScore)
-    else if level == clamped
+    else if level == clamped and profileChoice == "Strict"
         extras.copyInts(heldPool, nestPool)
     kept
 
@@ -926,113 +927,10 @@ holdFloats(array<float> source) =>
     array.copy(source)
 
 addMajorNested(int depth, int anchor) =>
-    array<int> heldSwingBar = holdInts(swingBar)
-    array<int> heldSwingTime = holdInts(swingTime)
-    array<float> heldSwingPrice = holdFloats(swingPrice)
-    array<int> heldSwingKind = holdInts(swingKind)
-    array<int> heldSwingDeveloping = holdInts(swingDeveloping)
-    array<int> heldRecoverBar = holdInts(recoverBar)
-    array<float> heldRecoverPrice = holdFloats(recoverPrice)
-    array<int> heldFamily = holdInts(nestFamily)
-    array<int> heldDir = holdInts(nestDir)
-    array<int> heldOrigin = holdInts(nestOrigin)
-    array<int> heldEnd = holdInts(nestEnd)
-    array<int> heldPathStart = holdInts(nestPathStart)
-    array<int> heldLen = holdInts(nestLen)
-    array<int> heldPath = holdInts(nestPath)
-    array<int> heldChildStart = holdInts(nestChildStart)
-    array<int> heldChildCount = holdInts(nestChildCount)
-    array<int> heldChild = holdInts(nestChild)
-    array<int> heldDegree = holdInts(nestDegree)
-    array<int> heldStyle = holdInts(nestStyle)
-    array<int> heldRunning = holdInts(nestRunning)
-    array<float> heldScore = holdFloats(nestScore)
-    array<float> heldEarned = holdFloats(nestEarned)
-    array<float> heldDen = holdFloats(nestDen)
-    array<float> heldPen = holdFloats(nestPen)
-    array<float> heldRank = holdFloats(nestRank)
-    array<int> heldCluster = holdInts(nestCluster)
-    array<int> heldPhase = holdInts(nestPhase)
-    array<int> heldPool = holdInts(nestPool)
-    array<int> heldFound = holdInts(nestFound)
-    extras.copyInts(majorBar, swingBar)
-    extras.copyFloats(majorPrice, swingPrice)
-    extras.copyInts(majorKind, swingKind)
-    extras.copyInts(majorDeveloping, swingDeveloping)
-    array.clear(swingTime)
-    if array.size(majorBar) > 0
-        for i = 0 to array.size(majorBar) - 1
-            array.push(swingTime, array.get(analysisTime, array.get(majorBar, i)))
+    extras.beginMajorNest(sceneExtras, majorPrice, majorKind, majorDeveloping)
     scan.scanAll(analysisHigh, analysisLow, swingBar, swingPrice, swingKind, maxSwingStep, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3)
     nestedComplete(depth, anchor)
-    array<int> majorFamily = holdInts(nestFamily)
-    array<int> majorDir = holdInts(nestDir)
-    array<int> majorPathStart = holdInts(nestPathStart)
-    array<int> majorLen = holdInts(nestLen)
-    array<int> majorPath = holdInts(nestPath)
-    array<int> majorChildStart = holdInts(nestChildStart)
-    array<int> majorChildCount = holdInts(nestChildCount)
-    array<int> majorChild = holdInts(nestChild)
-    array<int> majorDegree = holdInts(nestDegree)
-    array<int> majorStyle = holdInts(nestStyle)
-    array<int> majorRunning = holdInts(nestRunning)
-    array<int> majorPool = holdInts(nestPool)
-    array<int> majorFound = holdInts(nestFound)
-    extras.copyInts(heldSwingBar, swingBar)
-    extras.copyInts(heldSwingTime, swingTime)
-    extras.copyFloats(heldSwingPrice, swingPrice)
-    extras.copyInts(heldSwingKind, swingKind)
-    extras.copyInts(heldSwingDeveloping, swingDeveloping)
-    extras.copyInts(heldRecoverBar, recoverBar)
-    extras.copyFloats(heldRecoverPrice, recoverPrice)
-    extras.copyInts(heldFamily, nestFamily)
-    extras.copyInts(heldDir, nestDir)
-    extras.copyInts(heldOrigin, nestOrigin)
-    extras.copyInts(heldEnd, nestEnd)
-    extras.copyInts(heldPathStart, nestPathStart)
-    extras.copyInts(heldLen, nestLen)
-    extras.copyInts(heldPath, nestPath)
-    extras.copyInts(heldChildStart, nestChildStart)
-    extras.copyInts(heldChildCount, nestChildCount)
-    extras.copyInts(heldChild, nestChild)
-    extras.copyInts(heldDegree, nestDegree)
-    extras.copyInts(heldStyle, nestStyle)
-    extras.copyInts(heldRunning, nestRunning)
-    extras.copyFloats(heldScore, nestScore)
-    extras.copyFloats(heldEarned, nestEarned)
-    extras.copyFloats(heldDen, nestDen)
-    extras.copyFloats(heldPen, nestPen)
-    extras.copyFloats(heldRank, nestRank)
-    extras.copyInts(heldCluster, nestCluster)
-    extras.copyInts(heldPhase, nestPhase)
-    extras.copyInts(heldPool, nestPool)
-    extras.copyInts(heldFound, nestFound)
-    int base = array.size(nestFamily)
-    int nodes = array.size(majorFamily)
-    if nodes > 0
-        for n = 0 to nodes - 1
-            array<int> pivots = array.new<int>()
-            int len = array.get(majorLen, n)
-            int start = array.get(majorPathStart, n)
-            if len >= 2 and start >= 0
-                for slot = 0 to len - 1
-                    int majorIndex = array.get(majorPath, start + slot)
-                    if majorIndex >= 0 and majorIndex < array.size(majorBar)
-                        array.push(pivots, score.nestIndexOf(sceneScore, array.get(majorBar, majorIndex), array.get(majorPrice, majorIndex)))
-            array<int> kids = array.new<int>()
-            int kidCount = array.get(majorChildCount, n)
-            int kidStart = array.get(majorChildStart, n)
-            if kidCount > 0 and kidStart >= 0
-                for c = 0 to kidCount - 1
-                    array.push(kids, array.get(majorChild, kidStart + c) + base)
-            if array.size(pivots) == len and len >= 2
-                int pushed = score.pushNest(sceneScore, array.get(majorFamily, n), array.get(majorDir, n), pivots, kids, array.get(majorDegree, n), array.get(majorStyle, n), array.get(majorRunning, n))
-                if array.includes(majorPool, n)
-                    array.push(nestPool, pushed)
-                if array.includes(majorFound, n)
-                    array.push(nestFound, pushed)
-    score.rebuildFoundBuckets(sceneScore)
-    score.rebuildPoolBuckets(sceneScore)
+    int base = extras.finishMajorNest(sceneExtras, majorPrice)
     scan.scanAll(analysisHigh, analysisLow, swingBar, swingPrice, swingKind, maxSwingStep, impulseDir, impulseTrunc, impulseP0, impulseP1, impulseP2, impulseP3, impulseP4, impulseP5, diagFamily, diagDir, diagP0, diagP1, diagP2, diagP3, diagP4, diagP5, corrFamily, corrDir, corrP0, corrP1, corrP2, corrP3, corrEnd, corrLen, corrPathStart, corrPath, corrRunning, corrKid1, corrKid2, corrKid3)
     base
 
@@ -1695,7 +1593,7 @@ if runZigZag
             finishedDepth := nestedComplete(clampedDepth, anchorIndex)
             if finishedDepth == 1
                 array.clear(nestPool)
-            if clampedDepth > 1 and array.size(majorBar) >= 2
+            if profileChoice == "Strict" and clampedDepth > 1 and array.size(majorBar) >= 2
                 bool majorOutside = array.size(nestPool) == 0
                 if not majorOutside and array.size(swingBar) > 0 and array.size(majorBar) > 0
                     for i = 0 to array.size(majorBar) - 1

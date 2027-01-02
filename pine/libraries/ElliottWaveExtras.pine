@@ -1445,3 +1445,60 @@ export drawNested(read.Scene scene, int n) =>
                         array.push(scene.waveLabels, label.new(array.get(scene.analysisTime, array.get(bars, i)), array.get(prices, i), array.get(texts, i), xloc = xloc.bar_time, yloc = yloc.price, style = hollow ? label.style_circle : swingHigh ? label.style_label_down : label.style_label_up, color = hollow ? color.new(scene.labelPlate, 100) : scene.labelPlate, textcolor = scene.labelText, size = painted >= 16 ? size.large : painted >= 12 ? size.normal : size.small, tooltip = array.get(tips, i)))
     [labels, channels, fibs, contextCount, fibLevel, capped]
 
+
+export beginMajorNest(Scene scene, array<float> majorPrice, array<int> majorKind, array<int> majorDeveloping) =>
+    saveAnalysis(scene)
+    copyInts(scene.majorBar, scene.swingBar)
+    copyFloats(majorPrice, scene.swingPrice)
+    copyInts(majorKind, scene.swingKind)
+    copyInts(majorDeveloping, scene.swingDeveloping)
+    array.clear(scene.swingTime)
+    if array.size(scene.majorBar) > 0
+        for i = 0 to array.size(scene.majorBar) - 1
+            array.push(scene.swingTime, array.get(scene.analysisTime, array.get(scene.majorBar, i)))
+    array.size(scene.swingBar)
+
+
+export finishMajorNest(Scene scene, array<float> majorPrice) =>
+    array<int> majorFamily = array.copy(scene.nestFamily)
+    array<int> majorDir = array.copy(scene.nestDir)
+    array<int> majorPathStart = array.copy(scene.nestPathStart)
+    array<int> majorLen = array.copy(scene.nestLen)
+    array<int> majorPath = array.copy(scene.nestPath)
+    array<int> majorChildStart = array.copy(scene.nestChildStart)
+    array<int> majorChildCount = array.copy(scene.nestChildCount)
+    array<int> majorChild = array.copy(scene.nestChild)
+    array<int> majorDegree = array.copy(scene.nestDegree)
+    array<int> majorStyle = array.copy(scene.nestStyle)
+    array<int> majorRunning = array.copy(scene.nestRunning)
+    array<int> majorPool = array.copy(scene.nestPool)
+    array<int> majorFound = array.copy(scene.nestFound)
+    restoreAnalysis(scene)
+    int base = array.size(scene.nestFamily)
+    int nodes = array.size(majorFamily)
+    if nodes > 0
+        for n = 0 to nodes - 1
+            array<int> pivots = array.new<int>()
+            int len = array.get(majorLen, n)
+            int start = array.get(majorPathStart, n)
+            if len >= 2 and start >= 0
+                for slot = 0 to len - 1
+                    int majorIndex = array.get(majorPath, start + slot)
+                    if majorIndex >= 0 and majorIndex < array.size(scene.majorBar) and majorIndex < array.size(majorPrice)
+                        array.push(pivots, score.nestIndexOf(scene.scoreScene, array.get(scene.majorBar, majorIndex), array.get(majorPrice, majorIndex)))
+            array<int> kids = array.new<int>()
+            int kidCount = array.get(majorChildCount, n)
+            int kidStart = array.get(majorChildStart, n)
+            if kidCount > 0 and kidStart >= 0
+                for c = 0 to kidCount - 1
+                    array.push(kids, array.get(majorChild, kidStart + c) + base)
+            if array.size(pivots) == len and len >= 2
+                int pushed = score.pushNest(scene.scoreScene, array.get(majorFamily, n), array.get(majorDir, n), pivots, kids, array.get(majorDegree, n), array.get(majorStyle, n), array.get(majorRunning, n))
+                if array.includes(majorPool, n)
+                    array.push(scene.nestPool, pushed)
+                if array.includes(majorFound, n)
+                    array.push(scene.nestFound, pushed)
+    score.rebuildFoundBuckets(scene.scoreScene)
+    score.rebuildPoolBuckets(scene.scoreScene)
+    base
+

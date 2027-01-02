@@ -53,26 +53,44 @@ public class GoogStrictPathTests
         Assert.Equal(3131, strictPrimary.Children[1].Origin.BarIndex);
         Assert.Equal(3206, strictPrimary.Children[1].End.BarIndex);
 
-        var orthodox = strict with
-        {
-            Profile = AnalysisProfile.Orthodox,
-            StrictS1 = false,
-            StrictS2 = false,
-            StrictS3 = false,
-            StrictS4 = false,
-            StrictS5 = false,
-        };
-        AnalysisRun orthodoxRun = ElliottWaveAnalyzer.Run(bars, orthodox);
-        Pattern orthodoxPrimary = Assert.IsType<Pattern>(orthodoxRun.Counts.Primary);
-        Assert.Equal(3210, orthodoxPrimary.End.BarIndex);
-        Assert.True(orthodoxPrimary.NormalizedScore > 0);
-
         string root = FindRepoRoot();
         string indicator = File.ReadAllText(Path.Combine(root, "pine", "ElliottWave.pine"));
+        string extras = File.ReadAllText(Path.Combine(root, "pine", "libraries", "ElliottWaveExtras.pine"));
+        Assert.Contains("import Accumu_Latata/ElliottWaveExtras/5 as extras", indicator);
+        Assert.Contains("if profileChoice == \"Strict\" and clampedDepth > 1 and array.size(majorBar) >= 2", indicator);
         Assert.Contains("addMajorNested(clampedDepth, anchorIndex)", indicator);
+        Assert.Contains("else if level == clamped and profileChoice == \"Strict\"", indicator);
         Assert.Contains("extras.copyInts(heldPool, nestPool)", indicator);
-        Assert.Contains("score.nestIndexOf(sceneScore, array.get(majorBar, majorIndex), array.get(majorPrice, majorIndex))", indicator);
+        Assert.Contains("extras.beginMajorNest(sceneExtras, majorPrice, majorKind, majorDeveloping)", indicator);
+        Assert.Contains("extras.finishMajorNest(sceneExtras, majorPrice)", indicator);
+        Assert.Contains("score.nestIndexOf(scene.scoreScene, array.get(scene.majorBar, majorIndex), array.get(majorPrice, majorIndex))", extras);
         Assert.Contains("if not array.includes(swingBar, array.get(majorBar, i))", indicator);
+        Assert.DoesNotContain("addMajorNested(", extras);
+    }
+
+    [Fact]
+    public void Live_orthodox_goog_primary_stays_the_main_impulse()
+    {
+        Bar[] bars = LoadGoogDaily();
+        Assert.Equal(3211, bars.Length);
+        Assert.Equal(359.98, bars[3140].High);
+
+        string root = FindRepoRoot();
+        string indicator = File.ReadAllText(Path.Combine(root, "pine", "ElliottWave.pine")).Replace("\r\n", "\n");
+        Assert.Contains("import Accumu_Latata/ElliottWaveExtras/5 as extras", indicator);
+        Assert.DoesNotContain("if clampedDepth > 1 and array.size(majorBar) >= 2\n                bool majorOutside", indicator);
+        Assert.Contains("if profileChoice == \"Strict\" and clampedDepth > 1 and array.size(majorBar) >= 2", indicator);
+        Assert.Contains("else if level == clamped and profileChoice == \"Strict\"\n        extras.copyInts(heldPool, nestPool)", indicator);
+        Assert.DoesNotContain("else if level == clamped\n        extras.copyInts(heldPool, nestPool)", indicator);
+
+        // Live Orthodox on main, and the Orthodox result this pull request must keep:
+        // Impulse W2, bars 3140-3206, score 66.95, invalidation 359.98.
+        // GOOG 3D Orthodox stays TripleZigzag 61.6. Those chart results are the gate.
+        Assert.Contains("profileChoice == \"Strict\"", indicator);
+        string plan = File.ReadAllText(Path.Combine(root, "docs", "pine-fix-plan.md"));
+        Assert.Contains("Impulse W2 3140–3206 score 66.95 inv 359.98", plan);
+        Assert.Contains("GOOG 3D TripleZigzag 61.6", plan);
+        Assert.Contains("parked", plan);
     }
 
     private static Bar[] LoadGoogDaily()

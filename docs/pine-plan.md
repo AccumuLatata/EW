@@ -72,9 +72,9 @@ The indicator is Pine Script v6. TV-11 is the pull request that first failed the
 | ElliottWaveScore | `pine/libraries/ElliottWaveScore.pine` | `Accumu_Latata/ElliottWaveScore/4` | pending publication |
 | ElliottWavePhase | `pine/libraries/ElliottWavePhase.pine` | `Accumu_Latata/ElliottWavePhase/2` | pending publication |
 | ElliottWaveRead | `pine/libraries/ElliottWaveRead.pine` | `Accumu_Latata/ElliottWaveRead/4` | pending publication |
-| ElliottWaveExtras | `pine/libraries/ElliottWaveExtras.pine` | `Accumu_Latata/ElliottWaveExtras/4` | pending publication |
+| ElliottWaveExtras | `pine/libraries/ElliottWaveExtras.pine` | `Accumu_Latata/ElliottWaveExtras/5` | pending publication |
 
-`ElliottWaveExtras/3` is published from `62ea2c1d035d947f66121ae334e86fa4cd794b91` at https://www.tradingview.com/script/AlOR0p11-ElliottWaveExtras/. The indicator pins `/4` until that publication is confirmed.
+`ElliottWaveExtras/3` is published from `62ea2c1d035d947f66121ae334e86fa4cd794b91` at https://www.tradingview.com/script/AlOR0p11-ElliottWaveExtras/. The indicator pins `/5` until that publication is confirmed. `/4` stays the previous library source. `/5` keeps the `/4` imports and adds the Strict major-search hold, copy, and remap.
 
 `ElliottWaveNest/3` is published from `0822e1bac35390498d74a4a851930996c9d216a7` at https://www.tradingview.com/script/qdZc1oZJ-ElliottWaveNest/. `ElliottWaveScore/3` is published from `09d54887034653b11b9d29c27dea16024b8bd1fb` at https://www.tradingview.com/script/fNFzBnKZ-ElliottWaveScore/. `ElliottWavePhase/1` is published from `9806770867b20e0b19d105fec40703100f083a1b` at https://www.tradingview.com/script/rQGsOlyi-ElliottWavePhase/. `ElliottWaveRead/3` is published from `56359443631a498c915f4d4fce98628363693427` at https://www.tradingview.com/script/CYy6AGHz-ElliottWaveRead/. The size guards publish Nest `/4`, Score `/4`, Phase `/2`, and Read `/4`. The indicator pins those versions. `ElliottWaveExtras/4` is not published yet, so that library imports Scan `/3`, Score `/4`, Phase `/2`, and Read `/4`, the same versions the indicator imports.
 
@@ -170,6 +170,7 @@ The git file at each path below is the current source. A published `/n` is never
 | ElliottWaveExtras | 2 | `deebfceb9cb88f77b4b2128b4414e74710877e81` | `Accumu_Latata/ElliottWaveExtras/2` |
 | ElliottWaveExtras | 3 | `62ea2c1d035d947f66121ae334e86fa4cd794b91` | https://www.tradingview.com/script/AlOR0p11-ElliottWaveExtras/ |
 | ElliottWaveExtras | 4 | pending publication | `Accumu_Latata/ElliottWaveExtras/4` |
+| ElliottWaveExtras | 5 | pending publication | `Accumu_Latata/ElliottWaveExtras/5` |
 | ElliottWaveNest | 4 | pending publication | `Accumu_Latata/ElliottWaveNest/4` |
 | ElliottWaveScore | 4 | pending publication | `Accumu_Latata/ElliottWaveScore/4` |
 | ElliottWavePhase | 2 | pending publication | `Accumu_Latata/ElliottWavePhase/2` |
@@ -186,7 +187,7 @@ The import path is the expected path after a private publication. The publisher 
 | ElliottWaveNestStrict | `pine/libraries/ElliottWaveNestStrict.pine` | `Accumu_Latata/ElliottWaveNestStrict/1` | TV-14 | Copy of the Nest source, plus the nested checks Strict needs. Nest `/3` stays imported for the chain. | Nest size plus 3,000 to 6,000 |
 | ElliottWaveHold | `pine/libraries/ElliottWaveHold.pine` | `Accumu_Latata/ElliottWaveHold/1` | TV-19 | Hold text, hold update, scenarios, change log, pivot correction, pasted frame | 30,000 to 50,000 |
 | ElliottWaveChecklist | `pine/libraries/ElliottWaveChecklist.pine` | `Accumu_Latata/ElliottWaveChecklist/1` | The pull request that measures Read above 85,000 | Checklist text and fib guideline text moved out of `ElliottWaveRead` | the tokens removed from Read |
-| ElliottWaveExtras | `pine/libraries/ElliottWaveExtras.pine` | `Accumu_Latata/ElliottWaveExtras/4` | The token-limit split after TV-25 | Lattice and cluster computation, pin and forced-pivot resolution, coarse recovery, higher-timeframe aggregation and reselect helpers, analyst check and deepen helpers, and nested drawing that skips an empty context chain | under 95,000. `/3` is published from `62ea2c1d035d947f66121ae334e86fa4cd794b91`. `/4` is pending publication. |
+| ElliottWaveExtras | `pine/libraries/ElliottWaveExtras.pine` | `Accumu_Latata/ElliottWaveExtras/5` | The token-limit split after TV-25 | Lattice and cluster computation, pin and forced-pivot resolution, coarse recovery, higher-timeframe aggregation and reselect helpers, analyst check and deepen helpers, nested drawing that skips an empty context chain, and the Strict major-search hold, copy, and remap | under 95,000. `/3` is published from `62ea2c1d035d947f66121ae334e86fa4cd794b91`. `/5` is pending publication. |
 
 The Score forecast follows the TV-12 split at `3a7704f`: 1,513 lines, 74,035 bytes, and 107 `export` lines, including helper copies. Exported functions always count toward the library. A helper stays unexported unless the indicator calls it. The Read forecast is source-based on the same split: 1,069 lines and 68,579 bytes. If a Read measurement is above 85,000, the overflow library is `pine/libraries/ElliottWaveChecklist.pine`.
 
