@@ -66,7 +66,7 @@ The indicator is Pine Script v6. TV-11 is the pull request that first failed the
 
 | Library | File | Import | Publication |
 | --- | --- | --- | --- |
-| ElliottWaveScan | `pine/libraries/ElliottWaveScan.pine` | `Accumu_Latata/ElliottWaveScan/1` | https://www.tradingview.com/script/kLwJLBR1-ElliottWaveScan/ |
+| ElliottWaveScan | `pine/libraries/ElliottWaveScan.pine` | `Accumu_Latata/ElliottWaveScan/3` | pending publication |
 | ElliottWaveNest | `pine/libraries/ElliottWaveNest.pine` | `Accumu_Latata/ElliottWaveNest/3` | https://www.tradingview.com/script/qdZc1oZJ-ElliottWaveNest/ |
 | ElliottWaveNestStrict | `pine/libraries/ElliottWaveNestStrict.pine` | `Accumu_Latata/ElliottWaveNestStrict/2` | pending publication |
 | ElliottWaveScore | `pine/libraries/ElliottWaveScore.pine` | `Accumu_Latata/ElliottWaveScore/3` | https://www.tradingview.com/script/fNFzBnKZ-ElliottWaveScore/ |
@@ -160,7 +160,8 @@ The git file at each path below is the current source. A published `/n` is never
 | ElliottWaveNestStrict | 2 | pending publication | `Accumu_Latata/ElliottWaveNestStrict/2` |
 | ElliottWaveScore | 3 | `09d54887034653b11b9d29c27dea16024b8bd1fb` | `Accumu_Latata/ElliottWaveScore/3` |
 | ElliottWaveNest | 3 | `0822e1bac35390498d74a4a851930996c9d216a7` | `Accumu_Latata/ElliottWaveNest/3` |
-| ElliottWaveScan | 2 | pending publication | `Accumu_Latata/ElliottWaveScan/2` |
+| ElliottWaveScan | 2 | `ded12c6f655ee453301a48eb62ffae1842546dea` | `Accumu_Latata/ElliottWaveScan/2` |
+| ElliottWaveScan | 3 | pending publication | `Accumu_Latata/ElliottWaveScan/3` |
 | ElliottWaveExtras | 1 | pending publication | `Accumu_Latata/ElliottWaveExtras/1` |
 | ElliottWaveExtras | 2 | `deebfceb9cb88f77b4b2128b4414e74710877e81` | `Accumu_Latata/ElliottWaveExtras/2` |
 | ElliottWaveExtras | 3 | pending publication | `Accumu_Latata/ElliottWaveExtras/3` |

@@ -1,5 +1,5 @@
 //@version=6
-import Accumu_Latata/ElliottWaveScan/1 as scan
+import Accumu_Latata/ElliottWaveScan/3 as scan
 import Accumu_Latata/ElliottWaveNest/3 as nest
 import Accumu_Latata/ElliottWaveNestStrict/2 as nestStrict
 import Accumu_Latata/ElliottWaveScore/3 as score
