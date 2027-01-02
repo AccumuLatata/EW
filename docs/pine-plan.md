@@ -67,14 +67,16 @@ The indicator is Pine Script v6. TV-11 is the pull request that first failed the
 | Library | File | Import | Publication |
 | --- | --- | --- | --- |
 | ElliottWaveScan | `pine/libraries/ElliottWaveScan.pine` | `Accumu_Latata/ElliottWaveScan/3` | pending publication |
-| ElliottWaveNest | `pine/libraries/ElliottWaveNest.pine` | `Accumu_Latata/ElliottWaveNest/3` | https://www.tradingview.com/script/qdZc1oZJ-ElliottWaveNest/ |
+| ElliottWaveNest | `pine/libraries/ElliottWaveNest.pine` | `Accumu_Latata/ElliottWaveNest/4` | pending publication |
 | ElliottWaveNestStrict | `pine/libraries/ElliottWaveNestStrict.pine` | `Accumu_Latata/ElliottWaveNestStrict/2` | pending publication |
-| ElliottWaveScore | `pine/libraries/ElliottWaveScore.pine` | `Accumu_Latata/ElliottWaveScore/3` | https://www.tradingview.com/script/fNFzBnKZ-ElliottWaveScore/ |
-| ElliottWavePhase | `pine/libraries/ElliottWavePhase.pine` | `Accumu_Latata/ElliottWavePhase/1` | https://www.tradingview.com/script/rQGsOlyi-ElliottWavePhase/ |
-| ElliottWaveRead | `pine/libraries/ElliottWaveRead.pine` | `Accumu_Latata/ElliottWaveRead/3` | https://www.tradingview.com/script/CYy6AGHz-ElliottWaveRead/ |
+| ElliottWaveScore | `pine/libraries/ElliottWaveScore.pine` | `Accumu_Latata/ElliottWaveScore/4` | pending publication |
+| ElliottWavePhase | `pine/libraries/ElliottWavePhase.pine` | `Accumu_Latata/ElliottWavePhase/2` | pending publication |
+| ElliottWaveRead | `pine/libraries/ElliottWaveRead.pine` | `Accumu_Latata/ElliottWaveRead/4` | pending publication |
 | ElliottWaveExtras | `pine/libraries/ElliottWaveExtras.pine` | `Accumu_Latata/ElliottWaveExtras/4` | pending publication |
 
 `ElliottWaveExtras/3` is published from `62ea2c1d035d947f66121ae334e86fa4cd794b91` at https://www.tradingview.com/script/AlOR0p11-ElliottWaveExtras/. The indicator pins `/4` until that publication is confirmed.
+
+`ElliottWaveNest/3` is published from `0822e1bac35390498d74a4a851930996c9d216a7` at https://www.tradingview.com/script/qdZc1oZJ-ElliottWaveNest/. `ElliottWaveScore/3` is published from `09d54887034653b11b9d29c27dea16024b8bd1fb` at https://www.tradingview.com/script/fNFzBnKZ-ElliottWaveScore/. `ElliottWavePhase/1` is published from `9806770867b20e0b19d105fec40703100f083a1b` at https://www.tradingview.com/script/rQGsOlyi-ElliottWavePhase/. `ElliottWaveRead/3` is published from `56359443631a498c915f4d4fce98628363693427` at https://www.tradingview.com/script/CYy6AGHz-ElliottWaveRead/. The size guards publish Nest `/4`, Score `/4`, Phase `/2`, and Read `/4`. The indicator pins those versions. `ElliottWaveExtras` still imports Score `/3`, Phase `/1`, and Read `/3`.
 
 A published version `/n` is never changed. A later pull request that changes a library updates the git file at the same path and publishes `/n+1`. The indicator keeps the old import until the new publication path is confirmed, then pins that exact version. The commit each published version came from is recorded in the token budget section.
 
@@ -168,6 +170,10 @@ The git file at each path below is the current source. A published `/n` is never
 | ElliottWaveExtras | 2 | `deebfceb9cb88f77b4b2128b4414e74710877e81` | `Accumu_Latata/ElliottWaveExtras/2` |
 | ElliottWaveExtras | 3 | `62ea2c1d035d947f66121ae334e86fa4cd794b91` | https://www.tradingview.com/script/AlOR0p11-ElliottWaveExtras/ |
 | ElliottWaveExtras | 4 | pending publication | `Accumu_Latata/ElliottWaveExtras/4` |
+| ElliottWaveNest | 4 | pending publication | `Accumu_Latata/ElliottWaveNest/4` |
+| ElliottWaveScore | 4 | pending publication | `Accumu_Latata/ElliottWaveScore/4` |
+| ElliottWavePhase | 2 | pending publication | `Accumu_Latata/ElliottWavePhase/2` |
+| ElliottWaveRead | 4 | pending publication | `Accumu_Latata/ElliottWaveRead/4` |
 
 The import path is the expected path after a private publication. The publisher confirms the exact path. Until that confirmation, the pull request records the expected path and does not claim the script compiles on TradingView. After publication, this table records the commit the published source came from.
 

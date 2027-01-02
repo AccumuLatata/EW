@@ -1,10 +1,10 @@
 //@version=6
 import Accumu_Latata/ElliottWaveScan/3 as scan
-import Accumu_Latata/ElliottWaveNest/3 as nest
+import Accumu_Latata/ElliottWaveNest/4 as nest
 import Accumu_Latata/ElliottWaveNestStrict/2 as nestStrict
-import Accumu_Latata/ElliottWaveScore/3 as score
-import Accumu_Latata/ElliottWavePhase/1 as phase
-import Accumu_Latata/ElliottWaveRead/3 as read
+import Accumu_Latata/ElliottWaveScore/4 as score
+import Accumu_Latata/ElliottWavePhase/2 as phase
+import Accumu_Latata/ElliottWaveRead/4 as read
 import Accumu_Latata/ElliottWaveExtras/4 as extras
 indicator("Elliott Wave", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500)
 

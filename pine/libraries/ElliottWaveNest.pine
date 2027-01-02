@@ -237,8 +237,9 @@ pushNest(Book book, int family, int direction, array<int> pivots, array<int> chi
     array.push(book.nestEnd, finish)
     array.push(book.nestPathStart, array.size(book.nestPath))
     array.push(book.nestLen, array.size(pivots))
-    for i = 0 to array.size(pivots) - 1
-        array.push(book.nestPath, array.get(pivots, i))
+    if array.size(pivots) > 0
+        for i = 0 to array.size(pivots) - 1
+            array.push(book.nestPath, array.get(pivots, i))
     array.push(book.nestChildStart, array.size(book.nestChild))
     array.push(book.nestChildCount, array.size(children))
     if array.size(children) > 0
@@ -451,9 +452,10 @@ findPivotMatch(Book book, int family, int direction, array<int> bars) =>
                 int n = array.get(book.nestPool, i)
                 if found < 0 and array.get(book.nestFamily, n) == family and array.get(book.nestDir, n) == direction and array.get(book.nestLen, n) == array.size(bars)
                     bool same = true
-                    for slot = 0 to array.size(bars) - 1
-                        if array.get(book.swingBar, nestPivot(book, n, slot)) != array.get(bars, slot)
-                            same := false
+                    if array.size(bars) > 0
+                        for slot = 0 to array.size(bars) - 1
+                            if array.get(book.swingBar, nestPivot(book, n, slot)) != array.get(bars, slot)
+                                same := false
                     if same
                         found := n
     else if start < stop
@@ -461,9 +463,10 @@ findPivotMatch(Book book, int family, int direction, array<int> bars) =>
             int n = array.get(book.poolBucket, p)
             if found < 0 and array.get(book.nestFamily, n) == family and array.get(book.nestDir, n) == direction and array.get(book.nestLen, n) == array.size(bars)
                 bool same = true
-                for slot = 0 to array.size(bars) - 1
-                    if array.get(book.swingBar, nestPivot(book, n, slot)) != array.get(bars, slot)
-                        same := false
+                if array.size(bars) > 0
+                    for slot = 0 to array.size(bars) - 1
+                        if array.get(book.swingBar, nestPivot(book, n, slot)) != array.get(bars, slot)
+                            same := false
                 if same
                     found := n
     found
@@ -472,9 +475,10 @@ connectorFits(Book book, int family, int slot, int pattern, array<int> actionary
     bool fits = structureAllows(book, family, slot, pattern, 0)
     if fits and slot == 12
         int triangles = isTriangleFamily(book, array.get(book.nestFamily, pattern)) ? 1 : 0
-        for a = 0 to array.size(actionary) - 1
-            if isTriangleFamily(book, array.get(book.nestFamily, array.get(actionary, a)))
-                triangles += 1
+        if array.size(actionary) > 0
+            for a = 0 to array.size(actionary) - 1
+                if isTriangleFamily(book, array.get(book.nestFamily, array.get(actionary, a)))
+                    triangles += 1
         fits := triangles <= 1
         if fits and triangles == 1
             bool lastActionary = isTriangleFamily(book, array.get(book.nestFamily, array.get(actionary, array.size(actionary) - 1)))
@@ -785,16 +789,17 @@ export chainMode(Book book, int mode, int degree, array<int> assembled) =>
                     else if mode == 2 or mode == 3
                         array<int> families = array.new<int>()
                         classifyMonowave(book, direction, array.get(book.swingPrice, array.get(ends, 0)), array.get(book.swingPrice, array.get(ends, 1)), array.get(book.swingPrice, array.get(ends, 2)), array.get(book.swingPrice, array.get(ends, 3)), families)
-                        for f = 0 to array.size(families) - 1
-                            int family = array.get(families, f)
-                            bool wanted = mode == 2 ? family == 2 : isFlatFamily(book, family)
-                            bool flatLegs = true
-                            if wanted
-                                for c = 0 to 2
-                                    if not structureAllows(book, family, 6 + c, array.get(path, c), 0)
-                                        flatLegs := false
-                            if wanted and flatLegs
-                                array.push(assembled, pushNest(book, family, direction, ends, path, degree, 0, 0))
+                        if array.size(families) > 0
+                            for f = 0 to array.size(families) - 1
+                                int family = array.get(families, f)
+                                bool wanted = mode == 2 ? family == 2 : isFlatFamily(book, family)
+                                bool flatLegs = true
+                                if wanted
+                                    for c = 0 to 2
+                                        if not structureAllows(book, family, 6 + c, array.get(path, c), 0)
+                                            flatLegs := false
+                                if wanted and flatLegs
+                                    array.push(assembled, pushNest(book, family, direction, ends, path, degree, 0, 0))
                     else if mode == 4
                         array<int> runningOut = array.new<int>()
                         int family = classifyTriangle(book, direction, book.swingBar, book.swingPrice, array.get(ends, 0), array.get(ends, 1), array.get(ends, 2), array.get(ends, 3), array.get(ends, 4), array.get(ends, 5), runningOut)

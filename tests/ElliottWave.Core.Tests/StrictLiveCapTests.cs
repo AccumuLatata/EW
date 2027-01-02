@@ -41,7 +41,7 @@ public class StrictLiveCapTests
         Assert.Contains("array.get(book.recoverPrice, recovered)", strict);
         Assert.Contains("na(price0S2) or na(price1S2) or na(price2S2)", strict);
         Assert.Contains("fail := true", strict);
-        Assert.Contains("import Accumu_Latata/ElliottWaveNest/3 as nest", indicator);
+        Assert.Contains("import Accumu_Latata/ElliottWaveNest/4 as nest", indicator);
         Assert.Contains("import Accumu_Latata/ElliottWaveNestStrict/2 as nestStrict", indicator);
         Assert.Contains("nestTrunc, recoverBar, recoverPrice)", indicator);
     }
