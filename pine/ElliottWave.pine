@@ -5,7 +5,7 @@ import Accumu_Latata/ElliottWaveNestStrict/2 as nestStrict
 import Accumu_Latata/ElliottWaveScore/3 as score
 import Accumu_Latata/ElliottWavePhase/1 as phase
 import Accumu_Latata/ElliottWaveRead/3 as read
-import Accumu_Latata/ElliottWaveExtras/3 as extras
+import Accumu_Latata/ElliottWaveExtras/4 as extras
 indicator("Elliott Wave", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500)
 
 const int CHART_CAP = 5000

@@ -262,6 +262,42 @@ keepRecoverySpan(int originBar, int endBar, int oldestMinor, int windowStart) =>
     endBar >= windowStart and (originBar < oldestMinor or endBar < oldestMinor)
 
 
+recoveryComboKeeps(Scene scene, array<int> bars, int n, int oldestMinor, int windowStart) =>
+    int len = array.get(scene.corrLen, n)
+    bool mapped = len >= 2
+    int originSwing = mapped ? score.corrPivot(scene.scoreScene, n, 0) : -1
+    int endSwing = mapped ? score.corrPivot(scene.scoreScene, n, len - 1) : -1
+    mapped and originSwing >= 0 and endSwing >= 0 and originSwing < array.size(bars) and endSwing < array.size(bars) and keepRecoverySpan(array.get(bars, originSwing), array.get(bars, endSwing), oldestMinor, windowStart)
+
+
+recoveryChildSpan(Scene scene, array<int> bars, int n, int fromSlot, int length, int originBar, int endBar) =>
+    bool hit = false
+    if length > 1 and fromSlot >= 0 and fromSlot + length - 1 < array.get(scene.corrLen, n)
+        int originSwing = score.corrPivot(scene.scoreScene, n, fromSlot)
+        int endSwing = score.corrPivot(scene.scoreScene, n, fromSlot + length - 1)
+        hit := originSwing >= 0 and endSwing >= 0 and originSwing < array.size(bars) and endSwing < array.size(bars) and array.get(bars, originSwing) == originBar and array.get(bars, endSwing) == endBar
+    hit
+
+
+recoveryComboNeeds(Scene scene, array<int> bars, int family, int direction, int originBar, int endBar, int oldestMinor, int windowStart) =>
+    bool needed = false
+    if array.size(scene.corrFamily) > 0
+        for n = 0 to array.size(scene.corrFamily) - 1
+            int combo = array.get(scene.corrFamily, n)
+            if not needed and score.isComboFamily(combo) and array.get(scene.corrDir, n) == direction and recoveryComboKeeps(scene, bars, n, oldestMinor, windowStart)
+                int len = array.get(scene.corrLen, n)
+                if combo == 3 and len == 8
+                    needed := family == 2 and (recoveryChildSpan(scene, bars, n, 0, 4, originBar, endBar) or recoveryChildSpan(scene, bars, n, 4, 4, originBar, endBar))
+                else if combo == 4 and len == 12
+                    needed := family == 2 and (recoveryChildSpan(scene, bars, n, 0, 4, originBar, endBar) or recoveryChildSpan(scene, bars, n, 4, 4, originBar, endBar) or recoveryChildSpan(scene, bars, n, 8, 4, originBar, endBar))
+                else
+                    int kid1 = array.get(scene.corrKid1, n)
+                    int kid2 = array.get(scene.corrKid2, n)
+                    int kid3 = array.get(scene.corrKid3, n)
+                    needed := (kid1 > 1 and recoveryChildSpan(scene, bars, n, 0, kid1, originBar, endBar)) or (kid2 > 1 and recoveryChildSpan(scene, bars, n, kid1, kid2, originBar, endBar)) or (kid3 > 1 and recoveryChildSpan(scene, bars, n, kid1 + kid2, kid3, originBar, endBar))
+    needed
+
+
 export pushRecoveryScan(Scene scene, array<int> bars, array<float> prices, int degree, int oldestMinor, int windowStart) =>
     int firstNode = array.size(scene.nestFamily)
     int added = 0
@@ -294,9 +330,15 @@ export pushRecoveryScan(Scene scene, array<int> bars, array<float> prices, int d
                         array.push(pivots, node)
                 int originSwing = mapped ? score.corrPivot(scene.scoreScene, n, 0) : -1
                 int endSwing = mapped ? score.corrPivot(scene.scoreScene, n, len - 1) : -1
-                if mapped and originSwing >= 0 and endSwing >= 0 and originSwing < array.size(bars) and endSwing < array.size(bars) and keepRecoverySpan(array.get(bars, originSwing), array.get(bars, endSwing), oldestMinor, windowStart)
-                    score.pushMono(scene.scoreScene, family, array.get(scene.corrDir, n), pivots, degree, 0, array.get(scene.corrRunning, n))
-                    added += 1
+                if mapped and originSwing >= 0 and endSwing >= 0 and originSwing < array.size(bars) and endSwing < array.size(bars)
+                    int originBar = array.get(bars, originSwing)
+                    int endBar = array.get(bars, endSwing)
+                    if keepRecoverySpan(originBar, endBar, oldestMinor, windowStart)
+                        score.pushMono(scene.scoreScene, family, array.get(scene.corrDir, n), pivots, degree, 0, array.get(scene.corrRunning, n))
+                        added += 1
+                    else if recoveryComboNeeds(scene, bars, family, array.get(scene.corrDir, n), originBar, endBar, oldestMinor, windowStart)
+                        array<int> childOnly = array.new<int>()
+                        score.pushNest(scene.scoreScene, family, array.get(scene.corrDir, n), pivots, childOnly, degree, 0, array.get(scene.corrRunning, n))
     if array.size(scene.diagFamily) > 0
         for n = 0 to array.size(scene.diagFamily) - 1
             array<int> pivots = array.new<int>()
