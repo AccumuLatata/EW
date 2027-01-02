@@ -51,6 +51,9 @@ public class PinWindowTests
         Assert.Contains("month(pinTime, syminfo.timezone)", indicator);
         Assert.Contains("dayofmonth(pinTime, syminfo.timezone)", indicator);
         Assert.Contains("array.get(useTime, i) <= pinTime", indicator);
+        Assert.Contains("for i = windowStart to array.size(useTime) - 1", indicator);
+        Assert.Contains("array.get(useTime, windowStart)", indicator);
+        Assert.DoesNotContain("pinBeforeWindow := pinTime < array.get(useTime, 0)", indicator);
         Assert.Contains("Pinned origin is before the analysis window (", indicator);
         Assert.Contains("Increase Window bars or clear the pin.", indicator);
         Assert.Contains("if pinBeforeWindow", indicator);
@@ -62,6 +65,61 @@ public class PinWindowTests
         string kept = indicator[beforeBranch..clearBranch];
         Assert.DoesNotContain("nestedIndex := -1", kept);
         Assert.DoesNotContain("dropNotAtPin", kept);
+    }
+
+    [Fact]
+    public void Pin_before_windowStart_does_not_snap_to_a_loaded_bar_outside_the_window()
+    {
+        // NQ 1D, Window 400, older bars still loaded. 2025-04-07 is after the first
+        // loaded bar and before the analysis window.
+        DateTime[] useTime = DailyTimes(500, new DateTime(2025, 1, 2, 0, 0, 0, DateTimeKind.Utc));
+        int windowSize = 400;
+        int windowStart = useTime.Length <= windowSize ? 0 : useTime.Length - windowSize;
+        DateTime pin = new(2025, 4, 7, 0, 0, 0, DateTimeKind.Utc);
+
+        Assert.Equal(100, windowStart);
+        Assert.True(pin > useTime[0]);
+        Assert.True(pin.Date < useTime[windowStart].Date);
+
+        int clickedFromLoadedStart = LastDailyBarOnOrBefore(useTime, 0, pin);
+        int clickedFromWindow = LastDailyBarOnOrBefore(useTime, windowStart, pin);
+        Assert.True(clickedFromLoadedStart >= 0);
+        Assert.True(clickedFromLoadedStart < windowStart);
+        Assert.Equal(-1, clickedFromWindow);
+
+        bool beforeWindow = pin.Date < useTime[windowStart].Date;
+        Assert.True(beforeWindow);
+
+        string indicator = File.ReadAllText(Path.Combine(FindRepoRoot(), "pine", "ElliottWave.pine"));
+        Assert.Contains("for i = windowStart to array.size(useTime) - 1", indicator);
+        Assert.Contains("array.get(useTime, windowStart)", indicator);
+        Assert.Contains("if pinBeforeWindow", indicator);
+    }
+
+    private static DateTime[] DailyTimes(int count, DateTime first)
+    {
+        var times = new DateTime[count];
+        for (int i = 0; i < count; i++)
+            times[i] = first.AddDays(i);
+        return times;
+    }
+
+    private static int LastDailyBarOnOrBefore(DateTime[] useTime, int start, DateTime pin)
+    {
+        int clicked = -1;
+        for (int i = start; i < useTime.Length; i++)
+        {
+            if (useTime[i].Date == pin.Date)
+                return i;
+        }
+
+        for (int i = start; i < useTime.Length; i++)
+        {
+            if (useTime[i].Date < pin.Date)
+                clicked = i;
+        }
+
+        return clicked;
     }
 
     private static Bar[] Points(double[] prices)
