@@ -278,7 +278,7 @@ EMPTY_SIZE_LOOP = re.compile(
 
 def check_empty_size_loops(path: Path) -> list[Finding]:
     """Pine runs `for i = 0 to -1` downward, so an empty array throws on get(0)."""
-    if path.name not in {"ElliottWave.pine", "ElliottWaveExtras.pine"}:
+    if path.name not in {"ElliottWave.pine", "ElliottWaveExtras.pine", "ElliottWaveNestStrict.pine"}:
         return []
     findings: list[Finding] = []
     lines = path.read_text(encoding="utf-8").splitlines()

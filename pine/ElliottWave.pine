@@ -1,7 +1,7 @@
 //@version=6
 import Accumu_Latata/ElliottWaveScan/1 as scan
 import Accumu_Latata/ElliottWaveNest/3 as nest
-import Accumu_Latata/ElliottWaveNestStrict/1 as nestStrict
+import Accumu_Latata/ElliottWaveNestStrict/2 as nestStrict
 import Accumu_Latata/ElliottWaveScore/3 as score
 import Accumu_Latata/ElliottWavePhase/1 as phase
 import Accumu_Latata/ElliottWaveRead/3 as read
@@ -770,7 +770,7 @@ storeNestTrunc() =>
 dropStrictPools() =>
     if profileChoice == "Strict"
         storeNestTrunc()
-        nestStrict.Book book = nestStrict.Book.new(analysisHigh, analysisLow, foundBucket, foundBucketStart, nestChild, nestChildCount, nestChildStart, nestCluster, nestDegree, nestDen, nestDir, nestEarned, nestEnd, nestFamily, nestFound, nestLen, nestOrigin, nestPath, nestPathStart, nestPen, nestPhase, nestPool, nestRank, nestRunning, nestScore, nestStyle, poolBucket, poolBucketStart, swingBar, swingKind, swingPrice, nestTrunc)
+        nestStrict.Book book = nestStrict.Book.new(analysisHigh, analysisLow, foundBucket, foundBucketStart, nestChild, nestChildCount, nestChildStart, nestCluster, nestDegree, nestDen, nestDir, nestEarned, nestEnd, nestFamily, nestFound, nestLen, nestOrigin, nestPath, nestPathStart, nestPen, nestPhase, nestPool, nestRank, nestRunning, nestScore, nestStyle, poolBucket, poolBucketStart, swingBar, swingKind, swingPrice, nestTrunc, recoverBar, recoverPrice)
         nestStrict.dropStrict(book, nestPool, 1, strictS1 ? 1 : 0, strictS2 ? 1 : 0, strictS3 ? 1 : 0, strictS4 ? 1 : 0, strictS5 ? 1 : 0)
         nestStrict.dropStrict(book, nestFound, 1, strictS1 ? 1 : 0, strictS2 ? 1 : 0, strictS3 ? 1 : 0, strictS4 ? 1 : 0, strictS5 ? 1 : 0)
     array.size(nestPool)

@@ -68,7 +68,7 @@ The indicator is Pine Script v6. TV-11 is the pull request that first failed the
 | --- | --- | --- | --- |
 | ElliottWaveScan | `pine/libraries/ElliottWaveScan.pine` | `Accumu_Latata/ElliottWaveScan/1` | https://www.tradingview.com/script/kLwJLBR1-ElliottWaveScan/ |
 | ElliottWaveNest | `pine/libraries/ElliottWaveNest.pine` | `Accumu_Latata/ElliottWaveNest/3` | https://www.tradingview.com/script/qdZc1oZJ-ElliottWaveNest/ |
-| ElliottWaveNestStrict | `pine/libraries/ElliottWaveNestStrict.pine` | `Accumu_Latata/ElliottWaveNestStrict/1` | https://www.tradingview.com/script/TObrZpb6-ElliottWaveNestStrict/ |
+| ElliottWaveNestStrict | `pine/libraries/ElliottWaveNestStrict.pine` | `Accumu_Latata/ElliottWaveNestStrict/2` | pending publication |
 | ElliottWaveScore | `pine/libraries/ElliottWaveScore.pine` | `Accumu_Latata/ElliottWaveScore/3` | https://www.tradingview.com/script/fNFzBnKZ-ElliottWaveScore/ |
 | ElliottWavePhase | `pine/libraries/ElliottWavePhase.pine` | `Accumu_Latata/ElliottWavePhase/1` | https://www.tradingview.com/script/rQGsOlyi-ElliottWavePhase/ |
 | ElliottWaveRead | `pine/libraries/ElliottWaveRead.pine` | `Accumu_Latata/ElliottWaveRead/3` | https://www.tradingview.com/script/CYy6AGHz-ElliottWaveRead/ |
@@ -157,6 +157,7 @@ The git file at each path below is the current source. A published `/n` is never
 | ElliottWaveRead | 3 | `56359443631a498c915f4d4fce98628363693427` | `Accumu_Latata/ElliottWaveRead/3` |
 | ElliottWaveScanStrict | 1 | pending publication | `Accumu_Latata/ElliottWaveScanStrict/1` |
 | ElliottWaveNestStrict | 1 | `09d54887034653b11b9d29c27dea16024b8bd1fb` | `Accumu_Latata/ElliottWaveNestStrict/1` |
+| ElliottWaveNestStrict | 2 | pending publication | `Accumu_Latata/ElliottWaveNestStrict/2` |
 | ElliottWaveScore | 3 | `09d54887034653b11b9d29c27dea16024b8bd1fb` | `Accumu_Latata/ElliottWaveScore/3` |
 | ElliottWaveNest | 3 | `0822e1bac35390498d74a4a851930996c9d216a7` | `Accumu_Latata/ElliottWaveNest/3` |
 | ElliottWaveScan | 2 | pending publication | `Accumu_Latata/ElliottWaveScan/2` |
