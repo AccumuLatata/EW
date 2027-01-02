@@ -1388,6 +1388,7 @@ if runZigZag
                 array.push(swingKind, array.get(spanSwingKind, i))
                 array.push(swingDeveloping, array.get(spanSwingDeveloping, i))
     int pinBar = -1
+    bool pinBeforeWindow = false
     bool pinActive = not clearPin and pinTime > 0
     if clearPin and pinTime > 0
         pinNotice := pinNotice == "" ? "The pin returns when Clear pin is turned Off. A lasting removal also sets Pin time back to empty." : pinNotice + " The pin returns when Clear pin is turned Off. A lasting removal also sets Pin time back to empty."
@@ -1399,9 +1400,27 @@ if runZigZag
                     pinSwing := i
         if pinSwing < 0
             int clicked = -1
-            if array.size(useTime) > 0
+            if timeframe.isdwm
+                int pinYear = year(pinTime, syminfo.timezone)
+                int pinMonth = month(pinTime, syminfo.timezone)
+                int pinDay = dayofmonth(pinTime, syminfo.timezone)
+                if array.size(useTime) > 0
+                    for i = 0 to array.size(useTime) - 1
+                        int barTime = array.get(useTime, i)
+                        if clicked < 0 and year(barTime, syminfo.timezone) == pinYear and month(barTime, syminfo.timezone) == pinMonth and dayofmonth(barTime, syminfo.timezone) == pinDay
+                            clicked := i
+                if clicked < 0 and array.size(useTime) > 0
+                    for i = 0 to array.size(useTime) - 1
+                        int earlierTime = array.get(useTime, i)
+                        int earlierYear = year(earlierTime, syminfo.timezone)
+                        int earlierMonth = month(earlierTime, syminfo.timezone)
+                        int earlierDay = dayofmonth(earlierTime, syminfo.timezone)
+                        bool earlierDate = earlierYear < pinYear or (earlierYear == pinYear and earlierMonth < pinMonth) or (earlierYear == pinYear and earlierMonth == pinMonth and earlierDay < pinDay)
+                        if earlierDate
+                            clicked := i
+            else if array.size(useTime) > 0
                 for i = 0 to array.size(useTime) - 1
-                    if array.get(useTime, i) == pinTime
+                    if array.get(useTime, i) <= pinTime
                         clicked := i
             if clicked >= 0
                 pinSwing := 0
@@ -1412,6 +1431,17 @@ if runZigZag
                         best := gap
                         pinSwing := i
                 pinNotice := pinNotice == "" ? "Pinned origin moved to the swing at " + str.format_time(array.get(swingTime, pinSwing), "yyyy-MM-dd'T'HH:mm:ss'Z'", "UTC") + "." : pinNotice + " Pinned origin moved to the swing at " + str.format_time(array.get(swingTime, pinSwing), "yyyy-MM-dd'T'HH:mm:ss'Z'", "UTC") + "."
+            else if timeframe.isdwm
+                int firstTime = array.get(useTime, 0)
+                int firstYear = year(firstTime, syminfo.timezone)
+                int firstMonth = month(firstTime, syminfo.timezone)
+                int firstDay = dayofmonth(firstTime, syminfo.timezone)
+                int pinYearBefore = year(pinTime, syminfo.timezone)
+                int pinMonthBefore = month(pinTime, syminfo.timezone)
+                int pinDayBefore = dayofmonth(pinTime, syminfo.timezone)
+                pinBeforeWindow := pinYearBefore < firstYear or (pinYearBefore == firstYear and pinMonthBefore < firstMonth) or (pinYearBefore == firstYear and pinMonthBefore == firstMonth and pinDayBefore < firstDay)
+            else
+                pinBeforeWindow := pinTime < array.get(useTime, 0)
         if pinSwing >= 0
             pinBar := array.get(swingBar, pinSwing)
     bool pinOnCoarse = false
@@ -1616,7 +1646,9 @@ if runZigZag
                     score.relabelNest(sceneScore, nestedIndex, measuredDegree)
                 extras.measureFoundDegrees(sceneExtras, nestedIndex, alternateIndex)
         if pinActive
-            if pinBar < 0
+            if pinBeforeWindow
+                pinNotice := pinNotice == "" ? "Pinned origin is before the analysis window (" + str.tostring(windowSize) + " bars). Increase Window bars or clear the pin." : pinNotice + " Pinned origin is before the analysis window (" + str.tostring(windowSize) + " bars). Increase Window bars or clear the pin."
+            else if pinBar < 0
                 nestedIndex := -1
                 alternateIndex := -1
                 pinNotice := pinNotice == "" ? "Pinned origin admits no valid count." : pinNotice + " Pinned origin admits no valid count."
