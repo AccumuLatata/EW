@@ -292,8 +292,12 @@ Then run the TradingView connector checks:
 - Browser tests on each pull request
 - Editing a published library version in place
 
-## Parked — Orthodox MajorNested
+## Parked
 
-The Strict major search and the Strict pool restore stay off the Orthodox path. Orthodox output stays the `main` result: GOOG 1D Impulse W2 3140–3206 score 66.95 inv 359.98, and GOOG 3D TripleZigzag 61.6.
+Strict stays parked until after 4.1.
 
-C# Orthodox on the same GOOG 1D series still runs MajorNested and does not keep that Pine primary. That Orthodox-vs-C# MajorNested divergence is parked. A later pull request does not change Orthodox to match C# unless a new decision says so. The C# test does not lock an Orthodox end bar.
+- Strict GOOG 1D score-0 primary. Cause: major swings are not nested. The #153 approach compiled too slowly on TradingView and needs a lighter design.
+- Orthodox-vs-C# MajorNested divergence.
+- F7 checks.
+
+`ElliottWaveExtras/5` is published and unused. The indicator imports `ElliottWaveExtras/4`.

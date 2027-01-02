@@ -38,7 +38,7 @@ public class RecoveryScoreTests
         Assert.Contains("recoveryComboNeeds(", extras);
         Assert.Contains("score.pushNest(scene.scoreScene, family, array.get(scene.corrDir, n), pivots, childOnly, degree, 0, array.get(scene.corrRunning, n))", extras);
         Assert.Contains("keepRecoverySpan(originBar, endBar, oldestMinor, windowStart)", extras);
-        Assert.Contains("import Accumu_Latata/ElliottWaveExtras/5 as extras", indicator);
+        Assert.Contains("import Accumu_Latata/ElliottWaveExtras/4 as extras", indicator);
         Assert.DoesNotContain("import Accumu_Latata/ElliottWaveExtras/3 as extras", indicator);
         Assert.Contains("https://www.tradingview.com/script/AlOR0p11-ElliottWaveExtras/", plan);
         Assert.Contains("`62ea2c1d035d947f66121ae334e86fa4cd794b91`", plan);
